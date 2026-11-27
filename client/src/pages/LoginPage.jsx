@@ -264,20 +264,6 @@ export default function LoginPage() {
             Sign in via QR code →
           </Link>
         </div>
-
-        {/* Demo credentials hint */}
-        {!otpMode && (
-          <div style={{
-            marginTop: 20, padding: "12px 14px",
-            background: "var(--bg-tertiary)", borderRadius: "var(--radius-md)",
-            fontSize: 12, color: "var(--text-tertiary)", lineHeight: 1.6,
-          }}>
-            <strong style={{ color: "var(--text-secondary)" }}>Demo accounts:</strong><br />
-            alex@linguachat.io / password123 (English)<br />
-            elif@linguachat.io / password123 (Türkçe)<br />
-            ayumi@linguachat.io / password123 (日本語)
-          </div>
-        )}
       </div>
     </div>
   );

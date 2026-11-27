@@ -1,3 +1,6 @@
+// ⚠️  UYARI: Bu script tüm kullanıcı, sohbet ve mesaj verilerini SİLER.
+// PRODUCTION'DA ASLA ÇALIŞTIRMA. Sadece yerel geliştirme için.
+// npm run seed → TÜM VERİ SİLİNİR
 const store = require("./store");
 const { hashPassword } = require("../utils/hash");
 
