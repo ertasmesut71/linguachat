@@ -23,7 +23,7 @@ describe("Media API", () => {
 
   beforeEach(async () => {
     ({ app } = buildApp());
-    const res = await request(app).post("/api/auth/register").send({
+    const res = await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
       email: "media@test.io", password: "verysecure123",
       displayName: "Media Tester", primaryLang: "en",
     });

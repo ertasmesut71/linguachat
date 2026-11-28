@@ -9,7 +9,7 @@ const request = require("supertest");
 const { buildApp } = require("../helpers/buildApp");
 
 async function registerPhone(app, phone, displayName = "OTP User") {
-  const r = await request(app).post("/api/auth/register").send({
+  const r = await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
     phoneNumber: phone, password: "otptest123", displayName, primaryLang: "en",
   });
   return { token: r.body.data.accessToken, user: r.body.data.user };

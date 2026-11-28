@@ -16,7 +16,7 @@ const { buildApp } = require("../helpers/buildApp");
  */
 
 async function registerUser(app, email = "doc@t.io") {
-  const res = await request(app).post("/api/auth/register").send({
+  const res = await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
     email, password: "verysecure123", displayName: "Doc Tester", primaryLang: "en",
   });
   return { token: res.body.data.accessToken, user: res.body.data.user };

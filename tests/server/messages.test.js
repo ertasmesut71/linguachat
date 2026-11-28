@@ -13,7 +13,7 @@ const { buildApp } = require("../helpers/buildApp");
  */
 
 async function registerUser(app, email) {
-  const res = await request(app).post("/api/auth/register").send({
+  const res = await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
     email, password: "verysecure123",
     displayName: email.split("@")[0],
     primaryLang: "en",

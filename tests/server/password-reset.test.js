@@ -15,7 +15,7 @@ const { buildApp } = require("../helpers/buildApp");
  */
 
 async function register(app, email = "reset@t.io", password = "originalpass123") {
-  const r = await request(app).post("/api/auth/register").send({
+  const r = await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
     email, password, displayName: "Reset User", primaryLang: "en",
   });
   return { token: r.body.data.accessToken, user: r.body.data.user, cookies: r.headers["set-cookie"] };

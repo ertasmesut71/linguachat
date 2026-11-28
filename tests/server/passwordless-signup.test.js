@@ -35,7 +35,7 @@ describe("Passwordless Phone Registration", () => {
     const code = req1.body.data.dev.code;
 
     // Verify → creates account
-    const res = await request(app).post("/api/auth/otp/verify").send({
+    const res = await request(app).post("/api/auth/otp/verify").send({ kvkkAccepted: true,
       phone: "+90 555 900 2000", code, purpose: "signup",
       displayName: "Passwordless User", primaryLang: "tr",
     });
@@ -52,7 +52,7 @@ describe("Passwordless Phone Registration", () => {
     const req1 = await request(app).post("/api/auth/otp/request").send({
       phone: "+90 555 900 3000", purpose: "signup",
     });
-    const res = await request(app).post("/api/auth/otp/verify").send({
+    const res = await request(app).post("/api/auth/otp/verify").send({ kvkkAccepted: true,
       phone: "+90 555 900 3000", code: req1.body.data.dev.code, purpose: "signup",
       displayName: "Auth Test",
     });
@@ -68,7 +68,7 @@ describe("Passwordless Phone Registration", () => {
     const req1 = await request(app).post("/api/auth/otp/request").send({
       phone: "+90 555 900 4000", purpose: "signup",
     });
-    const res = await request(app).post("/api/auth/otp/verify").send({
+    const res = await request(app).post("/api/auth/otp/verify").send({ kvkkAccepted: true,
       phone: "+90 555 900 4000", code: req1.body.data.dev.code, purpose: "signup",
     });
     expect(res.status).toBe(201);
@@ -81,7 +81,7 @@ describe("Passwordless Phone Registration", () => {
     await request(app).post("/api/auth/otp/request").send({
       phone: "+90 555 900 5000", purpose: "signup",
     });
-    const res = await request(app).post("/api/auth/otp/verify").send({
+    const res = await request(app).post("/api/auth/otp/verify").send({ kvkkAccepted: true,
       phone: "+90 555 900 5000", code: "000000", purpose: "signup",
       displayName: "Bad Code",
     });
@@ -95,13 +95,13 @@ describe("Passwordless Phone Registration", () => {
     const code = req1.body.data.dev.code;
 
     // First use succeeds
-    const res1 = await request(app).post("/api/auth/otp/verify").send({
+    const res1 = await request(app).post("/api/auth/otp/verify").send({ kvkkAccepted: true,
       phone: "+90 555 900 6000", code, purpose: "signup", displayName: "First",
     });
     expect(res1.status).toBe(201);
 
     // Second use fails (code consumed + phone now registered)
-    const res2 = await request(app).post("/api/auth/otp/verify").send({
+    const res2 = await request(app).post("/api/auth/otp/verify").send({ kvkkAccepted: true,
       phone: "+90 555 900 6000", code, purpose: "signup", displayName: "Second",
     });
     expect(res2.status).toBeGreaterThanOrEqual(400);
@@ -111,7 +111,7 @@ describe("Passwordless Phone Registration", () => {
 
   test("signup OTP request rejected for already-registered phone", async () => {
     // Register via password first
-    await request(app).post("/api/auth/register").send({
+    await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
       phoneNumber: "+90 555 900 7000", password: "existing123",
       displayName: "Existing", primaryLang: "en",
     });
@@ -126,7 +126,7 @@ describe("Passwordless Phone Registration", () => {
 
   test("login OTP cannot be used for signup", async () => {
     // Register first so login OTP works
-    await request(app).post("/api/auth/register").send({
+    await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
       phoneNumber: "+90 555 900 8000", password: "pw12345678",
       displayName: "ExistUser",
     });
@@ -137,7 +137,7 @@ describe("Passwordless Phone Registration", () => {
     const code = req1.body.data.dev.code;
 
     // Try to use login code for signup → purpose mismatch → no_code
-    const res = await request(app).post("/api/auth/otp/verify").send({
+    const res = await request(app).post("/api/auth/otp/verify").send({ kvkkAccepted: true,
       phone: "+90 555 900 8000", code, purpose: "signup", displayName: "Hacker",
     });
     // Should fail: either no code for signup purpose, or phone already registered
@@ -164,7 +164,7 @@ describe("Passwordless Phone Registration", () => {
     const req1 = await request(app).post("/api/auth/otp/request").send({
       phone: "+90 555 800 1000", purpose: "signup",
     });
-    await request(app).post("/api/auth/otp/verify").send({
+    await request(app).post("/api/auth/otp/verify").send({ kvkkAccepted: true,
       phone: "+90 555 800 1000", code: req1.body.data.dev.code, purpose: "signup",
       displayName: "NoPassword",
     });
@@ -180,7 +180,7 @@ describe("Passwordless Phone Registration", () => {
   // ─── Existing flows preserved ───
 
   test("email + password registration still works", async () => {
-    const res = await request(app).post("/api/auth/register").send({
+    const res = await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
       email: "preserved@test.io", password: "emailpass123",
       displayName: "Email User",
     });
@@ -189,7 +189,7 @@ describe("Passwordless Phone Registration", () => {
   });
 
   test("phone + password registration still works", async () => {
-    const res = await request(app).post("/api/auth/register").send({
+    const res = await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
       phoneNumber: "+90 555 800 2000", password: "phonepass123",
       displayName: "Phone PW User",
     });
@@ -197,7 +197,7 @@ describe("Passwordless Phone Registration", () => {
   });
 
   test("existing OTP login still works", async () => {
-    await request(app).post("/api/auth/register").send({
+    await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
       phoneNumber: "+90 555 800 3000", password: "loginpw123",
       displayName: "OTP Login User",
     });
@@ -212,7 +212,7 @@ describe("Passwordless Phone Registration", () => {
   });
 
   test("email + password login still works", async () => {
-    await request(app).post("/api/auth/register").send({
+    await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
       email: "logintest@test.io", password: "loginpass123",
       displayName: "Login Test",
     });

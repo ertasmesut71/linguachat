@@ -39,7 +39,7 @@ const TINY_WEBM = Buffer.from(
 async function reg(app, email, primaryLang = "en") {
   const res = await request(app)
     .post("/api/auth/register")
-    .send({ email, password: "secret1234", displayName: email.split("@")[0], primaryLang });
+    .send({ kvkkAccepted: true, email, password: "secret1234", displayName: email.split("@")[0], primaryLang });
   if (res.status !== 201) throw new Error(`register ${email}: ${res.status} ${JSON.stringify(res.body)}`);
   return { token: res.body.data.accessToken, user: res.body.data.user };
 }

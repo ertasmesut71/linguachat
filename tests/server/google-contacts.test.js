@@ -47,7 +47,7 @@ afterEach(() => {
 });
 
 async function registerUser(app, opts) {
-  const r = await request(app).post("/api/auth/register").send({
+  const r = await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
     email: opts.email || undefined,
     phoneNumber: opts.phone || undefined,
     password: "testpass123",

@@ -4,6 +4,7 @@ const { signAccessToken, signRefreshToken, verifyToken } = require("../../utils/
 const ApiError = require("../../utils/ApiError");
 const crypto = require("crypto");
 const { normalizePhone } = require("../../utils/phone");
+const { KVKK_VERSION } = require("../../utils/kvkk");
 
 // Password reset tokens expire in 1 hour
 const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;
@@ -14,9 +15,13 @@ class AuthService {
    * Accepts email and/or phoneNumber. At least one identifier is required.
    * @returns {{ user, accessToken, refreshToken }}
    */
-  async register({ email, phoneNumber, password, displayName, primaryLang }) {
+  async register({ email, phoneNumber, password, displayName, primaryLang, kvkkAccepted }) {
     if (!email && !phoneNumber) {
       throw ApiError.badRequest("Email or phone number is required");
+    }
+    // Second guard behind the route schemas: no account without KVKK consent.
+    if (kvkkAccepted !== true) {
+      throw ApiError.badRequest("KVKK consent is required");
     }
 
     // Check email uniqueness
@@ -42,6 +47,8 @@ class AuthService {
       passwordHash,
       displayName,
       primaryLang: primaryLang || "en",
+      kvkkAcceptedAt: new Date(),
+      kvkkVersion: KVKK_VERSION,
     });
 
     const accessToken = signAccessToken({ id: user.id, role: user.role });

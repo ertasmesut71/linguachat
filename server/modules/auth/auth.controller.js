@@ -22,13 +22,14 @@ const authController = {
    */
   async register(req, res, next) {
     try {
-      const { email, phoneNumber, password, displayName, primaryLang } = req.body;
+      const { email, phoneNumber, password, displayName, primaryLang, kvkkAccepted } = req.body;
       const { user, accessToken, refreshToken } = await authService.register({
         email,
         phoneNumber,
         password,
         displayName,
         primaryLang,
+        kvkkAccepted,
       });
 
       // Set refresh token as httpOnly cookie
@@ -220,7 +221,7 @@ const authController = {
    */
   async verifyOtp(req, res, next) {
     try {
-      const { phone, code, purpose, displayName, primaryLang } = req.body;
+      const { phone, code, purpose, displayName, primaryLang, kvkkAccepted } = req.body;
       await otpService.verifyOtp(phone, code, purpose);
 
       if (purpose === "login") {
@@ -260,6 +261,7 @@ const authController = {
           password: null, // passwordless
           displayName: displayName || `+${normalized}`,
           primaryLang: primaryLang || "en",
+          kvkkAccepted,
         });
 
         res.cookie("refreshToken", refreshToken, REFRESH_COOKIE_OPTIONS);

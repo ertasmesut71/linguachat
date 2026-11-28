@@ -32,6 +32,8 @@ const store = {
         role: data.role || "user",
         status: "offline",
         primaryLang: data.primaryLang || "en",
+        kvkkAcceptedAt: data.kvkkAcceptedAt || null,
+        kvkkVersion: data.kvkkVersion || null,
       },
     });
     return sanitizeUser(user);

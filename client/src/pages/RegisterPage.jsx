@@ -56,6 +56,7 @@ export default function RegisterPage() {
         password: vals.password,
         displayName: vals.displayName.trim(),
         primaryLang: vals.primaryLang,
+        kvkkAccepted,
       });
       navigate("/", { replace: true });
     },
@@ -84,7 +85,7 @@ export default function RegisterPage() {
     try {
       const res = await api.post("/auth/otp/verify", {
         phone: smsPhone.trim(), code: smsCode, purpose: "signup",
-        displayName: smsName.trim(), primaryLang: smsLang,
+        displayName: smsName.trim(), primaryLang: smsLang, kvkkAccepted,
       });
       if (res.data?.accessToken) {
         setAccessToken(res.data.accessToken);

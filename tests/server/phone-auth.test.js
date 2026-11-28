@@ -62,7 +62,7 @@ describe("Phone auth API", () => {
   // ─── Register by phone ───
 
   test("register with phone number (no email)", async () => {
-    const res = await request(app).post("/api/auth/register").send({
+    const res = await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
       phoneNumber: "+90 555 123 4567",
       password: "securepass123",
       displayName: "Phone User",
@@ -76,7 +76,7 @@ describe("Phone auth API", () => {
   });
 
   test("register with both email and phone", async () => {
-    const res = await request(app).post("/api/auth/register").send({
+    const res = await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
       email: "dual@test.io",
       phoneNumber: "+1 202 555 0100",
       password: "securepass123",
@@ -88,7 +88,7 @@ describe("Phone auth API", () => {
   });
 
   test("register fails without email or phone", async () => {
-    const res = await request(app).post("/api/auth/register").send({
+    const res = await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
       password: "securepass123",
       displayName: "No Identity",
     });
@@ -96,7 +96,7 @@ describe("Phone auth API", () => {
   });
 
   test("register fails with invalid phone format", async () => {
-    const res = await request(app).post("/api/auth/register").send({
+    const res = await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
       phoneNumber: "123",
       password: "securepass123",
       displayName: "Bad Phone",
@@ -105,12 +105,12 @@ describe("Phone auth API", () => {
   });
 
   test("register fails with duplicate phone", async () => {
-    await request(app).post("/api/auth/register").send({
+    await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
       phoneNumber: "+90 555 999 8888",
       password: "securepass123",
       displayName: "First",
     });
-    const res = await request(app).post("/api/auth/register").send({
+    const res = await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
       phoneNumber: "+90 555 999 8888",
       password: "otherpass123",
       displayName: "Second",
@@ -121,7 +121,7 @@ describe("Phone auth API", () => {
   // ─── Login by phone ───
 
   test("login with phone number", async () => {
-    await request(app).post("/api/auth/register").send({
+    await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
       phoneNumber: "+90 555 111 2222",
       password: "logintest123",
       displayName: "Phone Login",
@@ -136,7 +136,7 @@ describe("Phone auth API", () => {
   });
 
   test("login with phone using spaces/dashes", async () => {
-    await request(app).post("/api/auth/register").send({
+    await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
       phoneNumber: "+49 30 12345678",
       password: "germanpass123",
       displayName: "Berlin User",
@@ -150,7 +150,7 @@ describe("Phone auth API", () => {
   });
 
   test("login by phone fails with wrong password", async () => {
-    await request(app).post("/api/auth/register").send({
+    await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
       phoneNumber: "+90 555 333 4444",
       password: "correctpass123",
       displayName: "WrongPW",
@@ -165,7 +165,7 @@ describe("Phone auth API", () => {
   // ─── Email auth preserved ───
 
   test("register with email still works", async () => {
-    const res = await request(app).post("/api/auth/register").send({
+    const res = await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
       email: "classic@test.io",
       password: "emailpass123",
       displayName: "Email User",
@@ -175,7 +175,7 @@ describe("Phone auth API", () => {
   });
 
   test("login with email still works (via identifier)", async () => {
-    await request(app).post("/api/auth/register").send({
+    await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
       email: "login@test.io",
       password: "emaillogin123",
       displayName: "Email Login",
@@ -189,7 +189,7 @@ describe("Phone auth API", () => {
   });
 
   test("login with email via legacy email field still works", async () => {
-    await request(app).post("/api/auth/register").send({
+    await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
       email: "legacy@test.io",
       password: "legacypass123",
       displayName: "Legacy",
@@ -204,7 +204,7 @@ describe("Phone auth API", () => {
   // ─── Phone-based user search ───
 
   test("search finds user by phone number", async () => {
-    const reg = await request(app).post("/api/auth/register").send({
+    const reg = await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
       phoneNumber: "+90 555 777 6666",
       password: "searchtest123",
       displayName: "Findable",
@@ -212,7 +212,7 @@ describe("Phone auth API", () => {
     const token = reg.body.data.accessToken;
 
     // Register another user who will search
-    const reg2 = await request(app).post("/api/auth/register").send({
+    const reg2 = await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
       email: "searcher@test.io",
       password: "searcherpass",
       displayName: "Searcher",

@@ -56,7 +56,7 @@ function getPushUtil() {
 }
 
 async function registerUser(app, email) {
-  const r = await request(app).post("/api/auth/register").send({
+  const r = await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
     email, password: "verysecure123", displayName: email.split("@")[0], primaryLang: "en",
   });
   return { token: r.body.data.accessToken, user: r.body.data.user };

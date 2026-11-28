@@ -5,7 +5,7 @@
  * (user lists, search, chat members, message senders). The user's own record
  * (/auth/me, login, register, profile updates) keeps these fields.
  */
-const PRIVATE_FIELDS = ["passwordHash", "email", "phoneNumber", "subscriptionStatus"];
+const PRIVATE_FIELDS = ["passwordHash", "email", "phoneNumber", "subscriptionStatus", "kvkkAcceptedAt", "kvkkVersion"];
 
 function publicUser(user) {
   if (!user) return null;

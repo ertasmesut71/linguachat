@@ -63,6 +63,8 @@ function createMemoryStore() {
         role: data.role || "user",
         status: "offline",
         primaryLang: data.primaryLang || "en",
+        kvkkAcceptedAt: data.kvkkAcceptedAt ? new Date(data.kvkkAcceptedAt).toISOString() : null,
+        kvkkVersion: data.kvkkVersion || null,
         lastSeenAt: now,
         createdAt: now,
         updatedAt: now,

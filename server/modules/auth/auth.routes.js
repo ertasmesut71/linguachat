@@ -41,6 +41,10 @@ const registerSchema = z.object({
       errorMap: () => ({ message: "Unsupported language" }),
     })
     .default("en"),
+  // KVKK consent is mandatory for every signup; only a real boolean true passes.
+  kvkkAccepted: z.literal(true, {
+    errorMap: () => ({ message: "KVKK consent is required" }),
+  }),
 }).refine((data) => data.email || data.phoneNumber, {
   message: "Email or phone number is required",
 });
@@ -90,6 +94,11 @@ const otpVerifySchema = z.object({
   purpose: z.enum(["verify", "login", "signup"]).default("verify"),
   displayName: z.string().min(1).max(100).optional(),
   primaryLang: z.string().max(10).optional(),
+  kvkkAccepted: z.boolean().optional(),
+}).refine((data) => data.purpose !== "signup" || data.kvkkAccepted === true, {
+  // Checked here (before the OTP is consumed) so a missing consent does not burn the code.
+  message: "KVKK consent is required",
+  path: ["kvkkAccepted"],
 });
 
 router.post("/otp/request", validate(otpRequestSchema), authController.requestOtp);
