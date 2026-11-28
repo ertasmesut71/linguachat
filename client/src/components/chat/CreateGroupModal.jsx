@@ -18,7 +18,7 @@ export default function CreateGroupModal({ onClose, onCreated }) {
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
-    return userList.filter((u) => u.id !== me?.id && (u.displayName.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)));
+    return userList.filter((u) => u.id !== me?.id && (u.displayName.toLowerCase().includes(q) || (u.email || "").toLowerCase().includes(q)));
   }, [userList, search, me]);
 
   const toggle = (id) => {

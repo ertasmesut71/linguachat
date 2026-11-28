@@ -3,6 +3,7 @@ const mediaService = require("../media/media.service");
 const store = require("../../db/store");
 const ApiError = require("../../utils/ApiError");
 const pubsub = require("../../utils/pubsub");
+const { publicUser } = require("../../utils/publicUser");
 
 const AVATAR_MIME = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 
@@ -96,7 +97,8 @@ const usersController = {
   async getUserById(req, res, next) {
     try {
       const user = await usersService.getProfile(req.params.id);
-      res.json({ status: "success", data: { user } });
+      // Another user's profile never includes their email / phone / subscription.
+      res.json({ status: "success", data: { user: req.params.id === req.userId ? user : publicUser(user) } });
     } catch (err) {
       next(err);
     }

@@ -1,5 +1,6 @@
 const store = require("../../db/store");
 const ApiError = require("../../utils/ApiError");
+const { publicUser } = require("../../utils/publicUser");
 
 class SearchService {
   /**
@@ -12,7 +13,7 @@ class SearchService {
     const enriched = [];
     for (const msg of results.slice(0, limit)) {
       const sender = await store.findUserById(msg.senderId);
-      enriched.push({ ...msg, sender });
+      enriched.push({ ...msg, sender: publicUser(sender) });
     }
     return enriched;
   }
@@ -29,7 +30,7 @@ class SearchService {
       for (const msg of msgs) {
         const sender = await store.findUserById(msg.senderId);
         const chat = await store.findChatById(msg.chatId);
-        all.push({ ...msg, sender, chat });
+        all.push({ ...msg, sender: publicUser(sender), chat });
       }
     }
     all.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));

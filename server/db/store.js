@@ -1,4 +1,6 @@
 const { PrismaClient } = require("@prisma/client");
+const { normalizePhone } = require("../utils/phone");
+const { publicUser: stripPrivate } = require("../utils/publicUser");
 
 const prisma = new PrismaClient({
   log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
@@ -118,20 +120,21 @@ const store = {
       take: limit,
       skip: offset,
     });
-    return users.map(sanitizeUser);
+    return users.map(publicUser);
   },
 
   async searchUsers(query, excludeId) {
     const q = query.toLowerCase().trim();
-    // Normalize query for phone matching (strip non-digits)
-    const phoneQuery = q.replace(/[^\d]/g, "");
+    // Name: partial match. Email / phone: exact match only, so a partial
+    // email or number cannot be used to discover who owns it.
     const orConditions = [
       { displayName: { contains: q, mode: "insensitive" } },
-      { email: { contains: q, mode: "insensitive" } },
+      { email: { equals: q, mode: "insensitive" } },
     ];
-    // If the query looks like a phone number (≥4 digits), also search by phone
-    if (phoneQuery.length >= 4) {
-      orConditions.push({ phoneNumber: { contains: phoneQuery } });
+    // Same normalization used when phone numbers are stored (utils/phone.js)
+    const phoneQuery = normalizePhone(q);
+    if (phoneQuery) {
+      orConditions.push({ phoneNumber: { equals: phoneQuery } });
     }
     const users = await prisma.user.findMany({
       where: {
@@ -141,7 +144,7 @@ const store = {
         ],
       },
     });
-    return users.map(sanitizeUser);
+    return users.map(publicUser);
   },
 
   // ─────────────────────────────────────────────
@@ -275,7 +278,7 @@ const store = {
         // Pack A+B: expose archive/favorite state
         archivedAt: m.archivedAt?.toISOString() || null,
         favoritedAt: m.favoritedAt?.toISOString() || null,
-        user: m.user ? sanitizeUser(m.user) : null,
+        user: m.user ? publicUser(m.user) : null,
       }));
 
       return {
@@ -295,7 +298,7 @@ const store = {
           ? {
               ...lastMessage,
               createdAt: lastMessage.createdAt?.toISOString(),
-              sender: lastMessage.sender ? sanitizeUser(lastMessage.sender) : null,
+              sender: lastMessage.sender ? publicUser(lastMessage.sender) : null,
             }
           : null,
         unreadCount,
@@ -344,7 +347,7 @@ const store = {
     });
     return members.map((m) => ({
       ...m,
-      user: m.user ? sanitizeUser(m.user) : null,
+      user: m.user ? publicUser(m.user) : null,
     }));
   },
 
@@ -1407,6 +1410,12 @@ function sanitizeUser(user) {
   if (safe.updatedAt instanceof Date) safe.updatedAt = safe.updatedAt.toISOString();
   if (safe.lastSeenAt instanceof Date) safe.lastSeenAt = safe.lastSeenAt.toISOString();
   return safe;
+}
+
+// Public-facing user object for OTHER users: sanitized, then private fields removed
+// (see utils/publicUser.js). The user's own record keeps using sanitizeUser.
+function publicUser(user) {
+  return user ? stripPrivate(sanitizeUser(user)) : null;
 }
 
 module.exports = store;

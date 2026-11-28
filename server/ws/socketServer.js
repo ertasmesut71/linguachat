@@ -3,6 +3,7 @@ const crypto = require("crypto");
 const { verifyToken } = require("../utils/jwt");
 const { sanitizeText } = require("../utils/sanitize");
 const store = require("../db/store");
+const { publicUser } = require("../utils/publicUser");
 const messagesService = require("../modules/messages/messages.service");
 const translationService = require("../modules/translation/translation.service");
 const voiceService = require("../modules/voice/voice.service");
@@ -442,7 +443,7 @@ async function handleSyncSince(ws, userId, payload) {
       for (const msg of toSend) {
         let sender = senderCache.get(msg.senderId);
         if (!sender) {
-          sender = await store.findUserById(msg.senderId);
+          sender = publicUser(await store.findUserById(msg.senderId));
           senderCache.set(msg.senderId, sender);
         }
 

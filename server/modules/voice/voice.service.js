@@ -3,6 +3,7 @@ const config = require("../../config");
 const store = require("../../db/store");
 const storage = require("../../utils/storage");
 const translationService = require("../translation/translation.service");
+const { publicUser } = require("../../utils/publicUser");
 
 const LANG_NAMES = {
   en: "English", tr: "Turkish", es: "Spanish", fr: "French", de: "German",
@@ -151,7 +152,7 @@ class VoiceService {
 
     const senderInfo = await store.findUserById(senderId);
     return {
-      message: { ...message, sender: senderInfo, metadata: { ...message.metadata, translationStatus } },
+      message: { ...message, sender: publicUser(senderInfo), metadata: { ...message.metadata, translationStatus } },
       recipientTranslations,
     };
   }

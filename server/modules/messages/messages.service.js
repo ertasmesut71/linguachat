@@ -1,6 +1,7 @@
 const store = require("../../db/store");
 const ApiError = require("../../utils/ApiError");
 const { sanitizeText } = require("../../utils/sanitize");
+const { publicUser } = require("../../utils/publicUser");
 
 const MAX_MESSAGE_LENGTH = 10000;
 
@@ -28,7 +29,7 @@ class MessagesService {
       }
     }
     const sender = await store.findUserById(senderId);
-    return { ...message, sender };
+    return { ...message, sender: publicUser(sender) };
   }
 
   async listMessages(chatId, userId, { limit = 50, before } = {}) {
@@ -45,7 +46,7 @@ class MessagesService {
         translation = await store.findTranslation(msg.id, receiveLang);
       }
       enriched.push({
-        ...msg, sender,
+        ...msg, sender: publicUser(sender),
         translation: translation ? { translatedText: translation.translatedText, sourceLang: translation.sourceLang, targetLang: translation.targetLang } : null,
       });
     }
@@ -149,7 +150,7 @@ class MessagesService {
     const enriched = [];
     for (const msg of messages) {
       const sender = await store.findUserById(msg.senderId);
-      enriched.push({ ...msg, sender });
+      enriched.push({ ...msg, sender: publicUser(sender) });
     }
     return enriched;
   }
