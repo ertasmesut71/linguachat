@@ -103,7 +103,16 @@ app.use("/api", apiLimiter, messagesRoutes);
 if (config.env === "production") {
   const path = require("path");
   const clientDist = path.join(__dirname, "../client/dist");
-  app.use(express.static(clientDist, { maxAge: "7d", immutable: true }));
+  // Hashed /assets/* stay cached for 7d (immutable). The HTML shell, service worker and
+  // manifest must be revalidated on every load, or browsers keep serving a stale build.
+  const NO_CACHE_FILES = new Set(["index.html", "service-worker.js", "manifest.webmanifest"]);
+  app.use(express.static(clientDist, {
+    maxAge: "7d",
+    immutable: true,
+    setHeaders: (res, filePath) => {
+      if (NO_CACHE_FILES.has(path.basename(filePath))) res.setHeader("Cache-Control", "no-cache");
+    },
+  }));
   app.get("*", (req, res) => {
     res.sendFile(path.join(clientDist, "index.html"));
   });
