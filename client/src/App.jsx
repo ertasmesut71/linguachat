@@ -15,6 +15,7 @@ import AppLayout from "./components/AppLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import ErrorBoundary from "./components/ErrorBoundary";
 import Spinner from "./components/ui/Spinner";
+import KvkkPage from "./pages/KvkkPage";
 
 function AppInner() {
   const { user, isLoading, initialize } = useAuthStore();
@@ -60,6 +61,7 @@ function AppInner() {
         <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
         <Route path="/payment/success" element={<PaymentSuccess />} />
         <Route path="/payment/cancel" element={<PaymentCancel />} />
+        <Route path="/kvkk" element={<KvkkPage />} />
         <Route path="/*" element={<ProtectedRoute><AppLayout /></ProtectedRoute>} />
       </Routes>
       {toast && (

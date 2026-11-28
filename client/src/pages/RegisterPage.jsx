@@ -10,6 +10,7 @@ export default function RegisterPage() {
   const navigate = useNavigate();
   const { register, error: authError, clearError } = useAuthStore();
   const [mode, setMode] = useState("sms"); // "email" | "phone" | "sms"
+  const [kvkkAccepted, setKvkkAccepted] = useState(false);
 
   // ─── SMS passwordless state ───
   const [smsStep, setSmsStep] = useState("phone"); // "phone" | "code" | "profile"
@@ -193,8 +194,14 @@ export default function RegisterPage() {
               </div>
             </div>
 
+            <div style={{ display: "flex", alignItems: "flex-start", gap: 8, marginBottom: 12 }}>
+              <input type="checkbox" id="kvkk-sms" checked={kvkkAccepted} onChange={e => setKvkkAccepted(e.target.checked)} style={{ marginTop: 3, cursor: "pointer" }} />
+              <label htmlFor="kvkk-sms" style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.5, cursor: "pointer" }}>
+                <a href="/kvkk" target="_blank" rel="noreferrer" style={{ color: "var(--accent)" }}>KVKK Aydınlatma Metni</a>'ni okudum ve kabul ediyorum.
+              </label>
+            </div>
             <button onClick={handleSmsVerify}
-              disabled={smsLoading || smsCode.length !== 6 || !smsName.trim()}
+              disabled={smsLoading || smsCode.length !== 6 || !smsName.trim() || !kvkkAccepted}
               className="btn btn-primary btn-block btn-lg" style={{ marginTop: 8 }}>
               {smsLoading ? <><Spinner size="sm" /> Creating account...</> : "Verify & Create Account"}
             </button>
@@ -265,7 +272,13 @@ export default function RegisterPage() {
               </div>
             </div>
 
-            <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={isSubmitting} style={{ marginTop: 8 }}>
+            <div style={{ display: "flex", alignItems: "flex-start", gap: 8, marginBottom: 12 }}>
+              <input type="checkbox" id="kvkk-pw" checked={kvkkAccepted} onChange={e => setKvkkAccepted(e.target.checked)} style={{ marginTop: 3, cursor: "pointer" }} />
+              <label htmlFor="kvkk-pw" style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.5, cursor: "pointer" }}>
+                <a href="/kvkk" target="_blank" rel="noreferrer" style={{ color: "var(--accent)" }}>KVKK Aydınlatma Metni</a>'ni okudum ve kabul ediyorum.
+              </label>
+            </div>
+            <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={isSubmitting || !kvkkAccepted} style={{ marginTop: 8 }}>
               {isSubmitting ? <><Spinner size="sm" /> Creating account...</> : "Create Account"}
             </button>
           </form>
