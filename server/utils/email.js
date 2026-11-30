@@ -15,6 +15,8 @@
  *   - If SMTP_HOST is NOT set: sendMail() resolves with { sent: false,
  *     logged: true, messageId: null } after printing the email to stdout.
  *     This keeps dev flows and tests working without a real SMTP server.
+ *     In production (NODE_ENV=production) the email is NOT printed — only a
+ *     warning — and it resolves with { sent: false, logged: false, messageId: null }.
  *   - Any transport error is caught and surfaced as a rejected promise so
  *     the caller (controller) can decide whether to fail the request or
  *     continue silently. The caller currently continues silently so the
@@ -82,6 +84,12 @@ async function sendMail({ to, subject, text, html, from } = {}) {
   const transport = getTransport();
 
   if (!transport) {
+    // Production without SMTP: never print the message — it can carry secrets
+    // (a password-reset link is a working credential). Only a warning is logged.
+    if (process.env.NODE_ENV === "production") {
+      console.warn("[email] SMTP is not configured (SMTP_HOST not set) — email was not sent.");
+      return { sent: false, logged: false, messageId: null };
+    }
     // Log-only mode — dev and tests run through this path when SMTP_HOST is unset.
     if (process.env.NODE_ENV !== "test") {
       console.log("───────── EMAIL (log-only, SMTP_HOST not set) ─────────");

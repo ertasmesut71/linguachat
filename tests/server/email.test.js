@@ -93,6 +93,67 @@ describe("email utility", () => {
     });
   });
 
+  describe("no SMTP_HOST — production vs development logging", () => {
+    let logSpy, warnSpy, errorSpy;
+    const savedNodeEnv = process.env.NODE_ENV;
+    const TOKEN = "SECRET-reset-token-abc123";
+
+    beforeEach(() => {
+      logSpy = jest.spyOn(console, "log").mockImplementation(() => {});
+      warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
+      errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+    });
+    afterEach(() => {
+      process.env.NODE_ENV = savedNodeEnv;
+      logSpy.mockRestore(); warnSpy.mockRestore(); errorSpy.mockRestore();
+    });
+
+    const allOutput = () => [...logSpy.mock.calls, ...warnSpy.mock.calls, ...errorSpy.mock.calls]
+      .map((args) => args.join(" ")).join("\n");
+
+    test("production: reset email is NOT printed — no link, token, recipient or body; one warning only", async () => {
+      process.env.NODE_ENV = "production";
+      const res = await emailModule.sendPasswordResetEmail({
+        to: "victim@test.io", token: TOKEN, expiresAt: new Date().toISOString(), appUrl: "https://app.example",
+      });
+      expect(res).toEqual({ sent: false, logged: false, messageId: null });
+      expect(logSpy).not.toHaveBeenCalled();
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      expect(warnSpy.mock.calls[0][0]).toMatch(/SMTP is not configured.*not sent/);
+      const out = allOutput();
+      expect(out).not.toContain(TOKEN);
+      expect(out).not.toContain("reset-password");
+      expect(out).not.toContain("victim@test.io");
+      expect(nodemailer.createTransport).not.toHaveBeenCalled();
+    });
+
+    test("production: plain sendMail is not printed either", async () => {
+      process.env.NODE_ENV = "production";
+      await emailModule.sendMail({ to: "x@test.io", subject: "Hello", text: "secret body" });
+      expect(logSpy).not.toHaveBeenCalled();
+      expect(allOutput()).not.toContain("secret body");
+    });
+
+    test("development: existing log-only behaviour is unchanged (email incl. link printed)", async () => {
+      process.env.NODE_ENV = "development";
+      const res = await emailModule.sendPasswordResetEmail({ to: "dev@test.io", token: TOKEN, appUrl: "https://app.example" });
+      expect(res).toEqual({ sent: false, logged: true, messageId: null });
+      expect(warnSpy).not.toHaveBeenCalled();
+      const out = logSpy.mock.calls.map((a) => a.join(" ")).join("\n");
+      expect(out).toContain("SMTP_HOST not set");
+      expect(out).toContain(`https://app.example/reset-password?token=${TOKEN}`);
+    });
+
+    test("production WITH SMTP_HOST still sends normally", async () => {
+      process.env.NODE_ENV = "production";
+      process.env.SMTP_HOST = "smtp.example.com";
+      const res = await emailModule.sendPasswordResetEmail({ to: "u@test.io", token: TOKEN, appUrl: "https://app.example" });
+      expect(res.sent).toBe(true);
+      expect(nodemailer.__state.sentMessages[0].text).toContain(TOKEN);
+      expect(warnSpy).not.toHaveBeenCalled();
+    });
+  });
+
   describe("sendMail() — with SMTP_HOST set", () => {
     test("builds a transport with parsed host/port/secure/auth and sends the message", async () => {
       process.env.SMTP_HOST = "smtp.example.com";
