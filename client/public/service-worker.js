@@ -123,8 +123,29 @@ self.addEventListener("message", (event) => {
 });
 
 // ─── E2 — Web Push notification handler ───
-// The server sends a JSON payload via web-push when a recipient has no
-// open WebSocket connection. We parse it and display a native notification.
+// The server pushes every message (an open WebSocket does not mean the app is on
+// screen). Here we hide it when a LinguaChat window is visible and focused — but
+// only on browsers known to allow that (Chromium, Firefox). Safari/iOS may revoke
+// the subscription for pushes that show nothing, so there (and on any browser we
+// cannot identify) the notification is always shown, quietly replacing the
+// previous one for the same chat.
+function canSuppressWhenFocused(ua) {
+  if (!ua) return false;
+  if (/iPhone|iPad|iPod|CriOS|FxiOS|EdgiOS/i.test(ua)) return false; // every iOS browser is WebKit
+  if (/Chrome\/|Chromium\/|Edg\//.test(ua)) return true;
+  if (/Firefox\//.test(ua)) return true;
+  return false; // Safari or unknown
+}
+
+async function hasFocusedWindow() {
+  try {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    return windows.some((c) => c.visibilityState === "visible" && c.focused);
+  } catch {
+    return false;
+  }
+}
+
 self.addEventListener("push", (event) => {
   let data = { title: "LinguaChat", body: "New message" };
   try {
@@ -142,7 +163,15 @@ self.addEventListener("push", (event) => {
     data: { url: data.url || "/" },
   };
 
-  event.waitUntil(self.registration.showNotification(data.title || "LinguaChat", options));
+  event.waitUntil((async () => {
+    if (await hasFocusedWindow()) {
+      if (canSuppressWhenFocused(self.navigator && self.navigator.userAgent)) return;
+      // Must still show (Safari/iOS/unknown): one quiet notification per chat.
+      options.renotify = false;
+      options.silent = true;
+    }
+    await self.registration.showNotification(data.title || "LinguaChat", options);
+  })());
 });
 
 // ─── Notification click → focus or open the app at the right chat ───

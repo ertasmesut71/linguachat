@@ -199,9 +199,10 @@ async function handleSendMessage(ws, userId, payload) {
       sendToUser(m.userId, "message:new", {
         message: { ...message, translation: recipientTranslations[m.userId] || null },
       });
-      // E2 — push notification for offline recipients (skip muted chats)
-      if (connections.has(m.userId)) pushService.logPushSkip(m.userId, "connected");
-      else if (m.muted) pushService.logPushSkip(m.userId, "muted");
+      // E2 — push to every recipient (skip muted chats). An open socket is not proof the
+      // app is on screen (Android keeps it alive after close); the service worker hides
+      // the notification when a focused window exists.
+      if (m.muted) pushService.logPushSkip(m.userId, "muted");
       else {
         const translatedText = recipientTranslations[m.userId] || message.content || "";
         pushService.sendPushToUser(m.userId, {
@@ -260,9 +261,8 @@ async function handleVoiceSend(ws, userId, payload) {
       sendToUser(m.userId, "message:new", {
         message: { ...message, translation: recipientTranslations[m.userId] || null },
       });
-      // E2 — push for offline recipients (skip muted chats)
-      if (connections.has(m.userId)) pushService.logPushSkip(m.userId, "connected");
-      else if (m.muted) pushService.logPushSkip(m.userId, "muted");
+      // E2 — push to every recipient (skip muted chats); the service worker decides display.
+      if (m.muted) pushService.logPushSkip(m.userId, "muted");
       else {
         pushService.sendPushToUser(m.userId, {
           type: "message:new",

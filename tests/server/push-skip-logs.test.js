@@ -6,9 +6,9 @@ const { signAccessToken } = require("../../server/utils/jwt");
 
 /**
  * Push diagnostic logs from the real WebSocket send path:
- * a recipient with an open socket → "skipped: connected", a muted chat →
- * "skipped: muted", otherwise the push is attempted ("skipped: no subscription"
- * here, because the recipient never subscribed). Only the 8-char user id
+ * a muted chat → "skipped: muted", otherwise the push is attempted even when the
+ * recipient has an open socket ("skipped: no subscription" here, because the
+ * recipient never subscribed). Only the 8-char user id
  * prefix appears — never the message content.
  */
 describe("Push skip logs on WebSocket message send", () => {
@@ -78,13 +78,25 @@ describe("Push skip logs on WebSocket message send", () => {
     if (httpServer && httpServer.listening) await new Promise((r) => httpServer.close(() => r()));
   });
 
-  test("recipient with an open socket → skipped: connected", async () => {
+  test("recipient with an open socket still gets a push attempt (no 'connected' skip)", async () => {
     await setupServer();
     const bobSock = await openSocket(bob.id);
     const aliceSock = await sendFromAlice("secret hello");
-    const line = `[push] skipped: connected user=${bob.id.slice(0, 8)}`;
+    const line = `[push] skipped: no subscription user=${bob.id.slice(0, 8)}`;
     await waitFor(() => pushLines().includes(line), line);
+    expect(pushLines().some((l) => l.includes("skipped: connected"))).toBe(false);
     expect(pushLines().join("\n")).not.toContain("secret hello");
+    aliceSock.close(); bobSock.close();
+  });
+
+  test("muted chat with an open socket → skipped: muted, sender never pushed", async () => {
+    await setupServer();
+    await store.updateChatMember(chat.id, bob.id, { muted: true });
+    const bobSock = await openSocket(bob.id);
+    const aliceSock = await sendFromAlice("secret hello");
+    const line = `[push] skipped: muted user=${bob.id.slice(0, 8)}`;
+    await waitFor(() => pushLines().includes(line), line);
+    expect(pushLines().some((l) => l.includes(`user=${alice.id.slice(0, 8)}`))).toBe(false);
     aliceSock.close(); bobSock.close();
   });
 
