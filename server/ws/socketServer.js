@@ -1,6 +1,7 @@
 const { WebSocketServer } = require("ws");
 const crypto = require("crypto");
 const { verifyToken } = require("../utils/jwt");
+const { isTokenRevoked, WS_CLOSE_SESSION_REVOKED } = require("../utils/sessions");
 const { sanitizeText } = require("../utils/sanitize");
 const store = require("../db/store");
 const { publicUser } = require("../utils/publicUser");
@@ -58,6 +59,7 @@ function createSocketServer(httpServer) {
     const user = await store.findUserById(userId);
     if (!user) { ws.close(4001, "User not found"); return; }
     if (user.deletedAt) { ws.close(4003, "Account deleted"); return; }
+    if (isTokenRevoked(decoded, user)) { ws.close(WS_CLOSE_SESSION_REVOKED, "Session revoked"); return; }
 
     ws.userId = userId;
     ws.isAlive = true;
@@ -595,13 +597,16 @@ function _initPubsub() {
     }
   });
 
-  // Account deletion — close every open connection of that user on this instance.
-  // 4003 tells the client not to reconnect and to sign out.
+  // Close every open connection of that user on this instance.
+  // 4003 = account deleted (default), 4002 = session revoked (password reset/change).
+  // Both tell the client to sign out instead of reconnecting.
   pubsub.subscribe("ws:force-logout", (msg) => {
     const conns = connections.get(msg.userId);
     if (!conns) return;
+    const code = msg.code === WS_CLOSE_SESSION_REVOKED ? WS_CLOSE_SESSION_REVOKED : 4003;
+    const reason = code === 4003 ? "Account deleted" : "Session revoked";
     for (const ws of [...conns]) {
-      try { ws.close(4003, "Account deleted"); } catch (_) {}
+      try { ws.close(code, reason); } catch (_) {}
     }
   });
 

@@ -1,6 +1,7 @@
 const { verifyToken } = require("../utils/jwt");
 const ApiError = require("../utils/ApiError");
 const store = require("../db/store");
+const { isTokenRevoked } = require("../utils/sessions");
 
 /**
  * Extracts JWT from (in order):
@@ -57,6 +58,10 @@ async function authenticate(req, res, next) {
     // still be rejected here.
     if (!user || user.deletedAt) {
       throw ApiError.unauthorized("User no longer exists");
+    }
+    // Token issued before the last password reset/change → session revoked
+    if (isTokenRevoked(decoded, user)) {
+      throw ApiError.unauthorized("Session expired. Please log in again.");
     }
 
     // Attach to request

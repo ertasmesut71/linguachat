@@ -2,6 +2,7 @@ const { Router } = require("express");
 const { z } = require("zod");
 const { validate } = require("../../middleware/validate");
 const { authenticate } = require("../../middleware/authenticate");
+const { otpLimiter } = require("../../middleware/rateLimit");
 const authController = require("./auth.controller");
 
 const router = Router();
@@ -81,6 +82,21 @@ router.post("/refresh", authController.refresh);
 // D3 — Password reset (public)
 router.post("/request-password-reset", validate(requestPasswordResetSchema), authController.requestPasswordReset);
 router.post("/reset-password", validate(resetPasswordSchema), authController.resetPassword);
+
+// Password reset by SMS (accounts with a phone number). otpLimiter: 5 / 10 min / IP.
+const smsResetRequestSchema = z.object({
+  phone: z.string().min(7).max(20),
+});
+const smsResetConfirmSchema = z.object({
+  phone: z.string().min(7).max(20),
+  code: z.string().length(6, "Code must be 6 digits"),
+  newPassword: z
+    .string()
+    .min(8, "Password must be at least 8 characters")
+    .max(128, "Password too long"),
+});
+router.post("/password-reset/sms/request", otpLimiter, validate(smsResetRequestSchema), authController.requestPasswordResetSms);
+router.post("/password-reset/sms/confirm", otpLimiter, validate(smsResetConfirmSchema), authController.resetPasswordWithSms);
 
 // OTP — phone verification and OTP-based login
 const otpRequestSchema = z.object({

@@ -1,6 +1,7 @@
 const { PrismaClient } = require("@prisma/client");
 const { normalizePhone } = require("../utils/phone");
 const { publicUser: stripPrivate } = require("../utils/publicUser");
+const { passwordChangeTimestamp } = require("../utils/sessions");
 
 const prisma = new PrismaClient({
   log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
@@ -169,7 +170,8 @@ const store = {
     try {
       const user = await prisma.user.update({
         where: { id },
-        data: { passwordHash },
+        // Access tokens issued before this moment stop working (utils/sessions.js)
+        data: { passwordHash, passwordChangedAt: passwordChangeTimestamp() },
       });
       return sanitizeUser(user);
     } catch {
@@ -1491,6 +1493,7 @@ function sanitizeUser(user) {
   if (safe.createdAt instanceof Date) safe.createdAt = safe.createdAt.toISOString();
   if (safe.updatedAt instanceof Date) safe.updatedAt = safe.updatedAt.toISOString();
   if (safe.lastSeenAt instanceof Date) safe.lastSeenAt = safe.lastSeenAt.toISOString();
+  if (safe.passwordChangedAt instanceof Date) safe.passwordChangedAt = safe.passwordChangedAt.toISOString();
   return safe;
 }
 

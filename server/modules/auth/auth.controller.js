@@ -204,6 +204,33 @@ const authController = {
   },
 
   /**
+   * POST /api/auth/password-reset/sms/request  Body: { phone }
+   * Always the same answer (no enumeration). Dev code only outside production.
+   */
+  async requestPasswordResetSms(req, res, next) {
+    try {
+      const result = await authService.requestPasswordResetSms(req.body.phone);
+      const response = {
+        status: "success",
+        message: "If this number is registered, a verification code has been sent.",
+      };
+      if (config.env !== "production" && result.dev) response.dev = result.dev;
+      res.json(response);
+    } catch (err) { next(err); }
+  },
+
+  /**
+   * POST /api/auth/password-reset/sms/confirm  Body: { phone, code, newPassword }
+   */
+  async resetPasswordWithSms(req, res, next) {
+    try {
+      const { phone, code, newPassword } = req.body;
+      await authService.resetPasswordWithSms(phone, code, newPassword);
+      res.json({ status: "success", message: "Password reset successfully. Please log in with your new password." });
+    } catch (err) { next(err); }
+  },
+
+  /**
    * POST /api/auth/otp/request
    * Request an OTP code for phone verification or OTP-based login.
    */

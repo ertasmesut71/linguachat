@@ -5,6 +5,10 @@ const ApiError = require("../../utils/ApiError");
 const crypto = require("crypto");
 const { normalizePhone } = require("../../utils/phone");
 const { KVKK_VERSION } = require("../../utils/kvkk");
+const otpService = require("../../utils/otp");
+const { revokeAllSessions } = require("../../utils/sessions");
+
+const SMS_RESET_PURPOSE = "reset_password";
 
 // Password reset tokens expire in 1 hour
 const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;
@@ -258,10 +262,60 @@ class AuthService {
     // Mark the token consumed so it can't be reused
     await store.consumePasswordResetToken(tokenHash);
 
-    // Force-logout all existing sessions for security
-    await store.revokeAllUserRefreshTokens(user.id);
+    // Force-logout all existing sessions: refresh tokens, access tokens
+    // (password_changed_at) and open sockets.
+    await revokeAllSessions(user.id);
 
     return { userId: user.id, email: user.email };
+  }
+
+  // ═══════════════════════════════════════════════
+  // SMS password reset (accounts with a phone number)
+  // ═══════════════════════════════════════════════
+
+  /**
+   * Send a reset code by SMS. Same answer whether or not the number is
+   * registered (no enumeration); a code is only created/sent for an existing,
+   * non-deleted account. A send failure is logged, not revealed.
+   * @returns {{ dev?: { code } }} dev code only outside production
+   */
+  async requestPasswordResetSms(rawPhone) {
+    const phone = normalizePhone(rawPhone);
+    if (!phone) throw ApiError.badRequest("Invalid phone number");
+    const user = await store.findUserByPhone(phone);
+    if (!user || user.deletedAt) return {};
+    try {
+      const result = await otpService.requestOtp(phone, SMS_RESET_PURPOSE);
+      return result.dev ? { dev: result.dev } : {};
+    } catch (err) {
+      if (err?.statusCode === 400) throw err; // e.g. "Too many OTP requests" for this number
+      console.error("[auth] SMS password reset send failed:", err?.message || err);
+      return {};
+    }
+  }
+
+  /**
+   * Verify the SMS code and set the new password. Works for accounts with or
+   * without a password (an SMS-only account sets its first password this way).
+   * Revokes every session afterwards.
+   */
+  async resetPasswordWithSms(rawPhone, code, newPassword) {
+    const phone = normalizePhone(rawPhone);
+    if (!phone) throw ApiError.badRequest("Invalid phone number");
+    if (!newPassword || typeof newPassword !== "string" || newPassword.length < 8) {
+      throw ApiError.badRequest("New password must be at least 8 characters");
+    }
+    const user = await store.findUserByPhone(phone);
+    // Unknown number: same error as a wrong code (no enumeration)
+    if (!user || user.deletedAt) throw ApiError.badRequest("Invalid verification code.");
+    await otpService.verifyOtp(phone, code, SMS_RESET_PURPOSE);
+
+    const passwordHash = await hashPassword(newPassword);
+    const updated = await store.updateUserPassword(user.id, passwordHash);
+    if (!updated) throw ApiError.internal("Could not update the password. Please try again.");
+    await store.revokeUserPasswordResetTokens(user.id); // pending email links are void too
+    await revokeAllSessions(user.id);
+    return { userId: user.id };
   }
 
   // ─── Internal helpers ───

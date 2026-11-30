@@ -115,8 +115,9 @@ class SocketClient {
     this.ws.onclose = (ev) => {
       this.isConnecting = false;
       this.emit("_disconnected", { code: ev.code });
-      // 4003 = account deleted (server closes every session): sign out, never reconnect.
-      if (ev.code === 4003) {
+      // 4003 = account deleted, 4002 = session revoked (password reset/changed):
+      // sign out, never reconnect.
+      if (ev.code === 4003 || ev.code === 4002) {
         this.intentionalClose = true;
         clearTokens();
         if (window.location.pathname !== "/login") window.location.assign("/login");

@@ -121,6 +121,7 @@ function createMemoryStore() {
       const u = users.get(id);
       if (!u) return null;
       u.passwordHash = passwordHash;
+      u.passwordChangedAt = require("../../server/utils/sessions").passwordChangeTimestamp().toISOString();
       u.updatedAt = new Date().toISOString();
       return sanitize(u);
     },

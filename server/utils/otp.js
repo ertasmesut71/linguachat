@@ -92,11 +92,12 @@ async function requestOtp(rawPhone, purpose = "verify") {
   // "delete_account" is only requested internally (POST /api/users/me/delete/otp,
   // always to the signed-in user's own number); the public /auth/otp route's
   // schema does not accept it.
-  if (!["verify", "login", "signup", "delete_account"].includes(purpose)) {
+  // "reset_password" is requested only via POST /api/auth/password-reset/sms/request.
+  if (!["verify", "login", "signup", "delete_account", "reset_password"].includes(purpose)) {
     throw ApiError.badRequest("Invalid OTP purpose");
   }
 
-  if (purpose === "login" || purpose === "delete_account") {
+  if (purpose === "login" || purpose === "delete_account" || purpose === "reset_password") {
     const user = await store.findUserByPhone(phone);
     if (!user) throw ApiError.notFound("No account found with this phone number");
   }
