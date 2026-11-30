@@ -583,12 +583,7 @@ export default function ProfilePage() {
 
               {!pushServerReady ? (
                 <div style={{ fontSize: 13, color: "var(--text-tertiary)", lineHeight: 1.5 }}>
-                  Push notifications are not configured on this server.
-                  <br />
-                  <span style={{ fontSize: 11 }}>
-                    The server operator can enable them by setting <code>VAPID_PUBLIC_KEY</code>,{" "}
-                    <code>VAPID_PRIVATE_KEY</code>, and <code>VAPID_SUBJECT</code> environment variables.
-                  </span>
+                  Bildirimler şu an kullanılamıyor
                 </div>
               ) : (
                 <>
