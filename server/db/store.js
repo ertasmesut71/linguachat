@@ -1,7 +1,6 @@
 const { PrismaClient } = require("@prisma/client");
 const { normalizePhone } = require("../utils/phone");
 const { publicUser: stripPrivate } = require("../utils/publicUser");
-const { passwordChangeTimestamp } = require("../utils/sessions");
 
 const prisma = new PrismaClient({
   log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
@@ -151,6 +150,8 @@ const store = {
           bio: "",
           subscriptionStatus: null,
           status: "offline",
+          // Every token still in circulation is rejected (utils/sessions.js)
+          tokenVersion: { increment: 1 },
         },
       });
 
@@ -170,13 +171,30 @@ const store = {
     try {
       const user = await prisma.user.update({
         where: { id },
-        // Access tokens issued before this moment stop working (utils/sessions.js)
-        data: { passwordHash, passwordChangedAt: passwordChangeTimestamp() },
+        data: { passwordHash },
       });
       return sanitizeUser(user);
     } catch {
       return null;
     }
+  },
+
+  /**
+   * Password reset / change in ONE transaction: new hash, token_version + 1
+   * (every older access/refresh token is rejected from now on — utils/sessions.js),
+   * all refresh tokens revoked, outstanding email reset links consumed.
+   * @returns {Promise<object>} the sanitized user (with the new tokenVersion)
+   */
+  async changePasswordAndRevokeSessions(id, passwordHash) {
+    return prisma.$transaction(async (tx) => {
+      const user = await tx.user.update({
+        where: { id },
+        data: { passwordHash, passwordChangedAt: new Date(), tokenVersion: { increment: 1 } },
+      });
+      await tx.refreshToken.updateMany({ where: { userId: id }, data: { revoked: true } });
+      await tx.passwordResetToken.updateMany({ where: { userId: id, consumedAt: null }, data: { consumedAt: new Date() } });
+      return sanitizeUser(user);
+    });
   },
 
   async updateUserStatus(id, status) {

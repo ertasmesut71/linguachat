@@ -67,6 +67,7 @@ function createMemoryStore() {
         kvkkAcceptedAt: data.kvkkAcceptedAt ? new Date(data.kvkkAcceptedAt).toISOString() : null,
         kvkkVersion: data.kvkkVersion || null,
         deletedAt: null,
+        tokenVersion: 0,
         lastSeenAt: now,
         createdAt: now,
         updatedAt: now,
@@ -121,8 +122,18 @@ function createMemoryStore() {
       const u = users.get(id);
       if (!u) return null;
       u.passwordHash = passwordHash;
-      u.passwordChangedAt = require("../../server/utils/sessions").passwordChangeTimestamp().toISOString();
       u.updatedAt = new Date().toISOString();
+      return sanitize(u);
+    },
+
+    // Mirrors store.changePasswordAndRevokeSessions (one transaction in the real store)
+    async changePasswordAndRevokeSessions(id, passwordHash) {
+      const u = users.get(id);
+      if (!u) throw new Error("User not found");
+      const now = new Date().toISOString();
+      Object.assign(u, { passwordHash, passwordChangedAt: now, tokenVersion: (u.tokenVersion || 0) + 1, updatedAt: now });
+      for (const t of refreshTokens.values()) if (t.userId === id) t.revoked = true;
+      for (const t of passwordResetTokens.values()) if (t.userId === id && !t.consumedAt) t.consumedAt = now;
       return sanitize(u);
     },
 
@@ -684,6 +695,7 @@ function createMemoryStore() {
       Object.assign(u, {
         deletedAt: new Date().toISOString(), displayName, email: null, phoneNumber: null, passwordHash: null,
         avatarUrl: null, bio: "", subscriptionStatus: null, status: "offline", updatedAt: new Date().toISOString(),
+        tokenVersion: (u.tokenVersion || 0) + 1,
       });
       return { avatarUrl, transferredGroups, groupChatIds: groupMemberships.map((m) => m.chatId) };
     },

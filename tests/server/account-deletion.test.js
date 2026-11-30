@@ -468,7 +468,7 @@ describe("Account deletion — real store.anonymizeUser (Prisma stubbed)", () =>
       expect(names[names.length - 1]).toBe("user.update");
 
       const data = calls.find((c) => c[0] === "user.update")[1].data;
-      expect(data).toMatchObject({ displayName: DELETED_NAME, email: null, phoneNumber: null, passwordHash: null, avatarUrl: null, bio: "", subscriptionStatus: null, status: "offline" });
+      expect(data).toMatchObject({ displayName: DELETED_NAME, email: null, phoneNumber: null, passwordHash: null, avatarUrl: null, bio: "", subscriptionStatus: null, status: "offline", tokenVersion: { increment: 1 } });
       expect(data.deletedAt).toBeInstanceOf(Date);
       expect(data).not.toHaveProperty("kvkkAcceptedAt");
       expect(data).not.toHaveProperty("kvkkVersion");

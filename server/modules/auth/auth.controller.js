@@ -258,8 +258,8 @@ const authController = {
         if (!user) {
           return res.status(404).json({ status: "error", message: "No account with this phone number" });
         }
-        const accessToken = signAccessToken({ id: user.id, role: user.role });
-        const refreshToken = signRefreshToken({ id: user.id });
+        const accessToken = signAccessToken({ id: user.id, role: user.role, tokenVersion: user.tokenVersion });
+        const refreshToken = signRefreshToken({ id: user.id, tokenVersion: user.tokenVersion });
         const tokenHash = crypto.createHash("sha256").update(refreshToken).digest("hex");
         const refreshExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
         await store.storeRefreshToken({ userId: user.id, tokenHash, expiresAt: refreshExpiresAt });

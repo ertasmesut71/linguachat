@@ -7,9 +7,8 @@ const { buildApp } = require("../helpers/buildApp");
  *   POST /api/users/me/password/otp   SMS-only accounts: code to own phone
  *   POST /api/users/me/password       { newPassword } + { currentPassword } | { otpCode }
  *
- * Every other session is revoked; the calling device gets a fresh access token
- * and refresh cookie. Date.now is moved forward 2 s before the change so the
- * "token issued in an earlier second is revoked" rule is exercised.
+ * Every other session is revoked (token_version + 1); the calling device gets a
+ * fresh access token and refresh cookie with the new version.
  */
 
 const PHONE = "+90 555 620 0001";
@@ -57,26 +56,25 @@ describe("Change password (account with a password)", () => {
     const events = [];
     pubsub.subscribe("ws:force-logout", (m) => events.push(m));
 
-    const clock = advanceClock(2000);
-    try {
-      const res = await request(app).post("/api/users/me/password").set(auth(a.token)).send({ currentPassword: "oldpassword1", newPassword: "newpassword1" });
-      expect(res.status).toBe(200);
-      expect(res.body.data.accessToken).toBeTruthy();
-      expect(res.body.data.user.hasPassword).toBe(true);
-      const newCookie = res.headers["set-cookie"];
-      expect((newCookie || []).some((c) => c.startsWith("refreshToken="))).toBe(true);
+    // No clock trick: old and new tokens are from the same second — only the version differs.
+    const res = await request(app).post("/api/users/me/password").set(auth(a.token)).send({ currentPassword: "oldpassword1", newPassword: "newpassword1" });
+    expect(res.status).toBe(200);
+    expect(res.body.data.accessToken).toBeTruthy();
+    expect(res.body.data.user.hasPassword).toBe(true);
+    expect(res.body.data.user).not.toHaveProperty("passwordHash");
+    const { verifyToken } = require("../../server/utils/jwt");
+    expect(verifyToken(res.body.data.accessToken).tv).toBe(1);
+    const newCookie = res.headers["set-cookie"];
+    expect((newCookie || []).some((c) => c.startsWith("refreshToken="))).toBe(true);
 
-      expect((await request(app).get("/api/auth/me").set(auth(res.body.data.accessToken))).status).toBe(200);
-      expect((await request(app).get("/api/auth/me").set(auth(a.token))).status).toBe(401);
-      expect((await request(app).post("/api/auth/refresh").set("Cookie", a.cookie)).status).toBe(401);
-      expect((await request(app).post("/api/auth/refresh").set("Cookie", newCookie)).status).toBe(200);
-      expect(events).toContainEqual(expect.objectContaining({ userId: a.user.id, code: 4002 }));
+    expect((await request(app).get("/api/auth/me").set(auth(res.body.data.accessToken))).status).toBe(200);
+    expect((await request(app).get("/api/auth/me").set(auth(a.token))).status).toBe(401);
+    expect((await request(app).post("/api/auth/refresh").set("Cookie", a.cookie)).status).toBe(401);
+    expect((await request(app).post("/api/auth/refresh").set("Cookie", newCookie)).status).toBe(200);
+    expect(events).toContainEqual(expect.objectContaining({ userId: a.user.id, code: 4002 }));
 
-      expect((await request(app).post("/api/auth/login").send({ identifier: "pw@change.io", password: "newpassword1" })).status).toBe(200);
-      expect((await request(app).post("/api/auth/login").send({ identifier: "pw@change.io", password: "oldpassword1" })).status).toBe(401);
-    } finally {
-      clock.mockRestore();
-    }
+    expect((await request(app).post("/api/auth/login").send({ identifier: "pw@change.io", password: "newpassword1" })).status).toBe(200);
+    expect((await request(app).post("/api/auth/login").send({ identifier: "pw@change.io", password: "oldpassword1" })).status).toBe(401);
   });
 
   test("a pending email reset link is void after the change", async () => {
@@ -101,17 +99,12 @@ describe("Refresh-token reuse detection vs. password change", () => {
     const oldDeviceCookie = reg.headers["set-cookie"];
     const code = (await request(app).post("/api/auth/password-reset/sms/request").send({ phone: PHONE })).body.dev.code;
 
-    const clock = advanceClock(2000);
-    try {
-      expect((await request(app).post("/api/auth/password-reset/sms/confirm").send({ phone: PHONE, code, newPassword: "newpassword1" })).status).toBe(200);
-      const li = await request(app).post("/api/auth/login").send({ identifier: PHONE, password: "newpassword1" });
-      const newDeviceCookie = li.headers["set-cookie"];
+    expect((await request(app).post("/api/auth/password-reset/sms/confirm").send({ phone: PHONE, code, newPassword: "newpassword1" })).status).toBe(200);
+    const li = await request(app).post("/api/auth/login").send({ identifier: PHONE, password: "newpassword1" });
+    const newDeviceCookie = li.headers["set-cookie"];
 
-      expect((await request(app).post("/api/auth/refresh").set("Cookie", oldDeviceCookie)).status).toBe(401);
-      expect((await request(app).post("/api/auth/refresh").set("Cookie", newDeviceCookie)).status).toBe(200);
-    } finally {
-      clock.mockRestore();
-    }
+    expect((await request(app).post("/api/auth/refresh").set("Cookie", oldDeviceCookie)).status).toBe(401);
+    expect((await request(app).post("/api/auth/refresh").set("Cookie", newDeviceCookie)).status).toBe(200);
   });
 
   test("genuine reuse (same refresh token twice, no password change) still revokes every refresh token", async () => {
@@ -128,6 +121,42 @@ describe("Refresh-token reuse detection vs. password change", () => {
     } finally {
       clock.mockRestore();
     }
+  });
+});
+
+describe("real store.changePasswordAndRevokeSessions (Prisma stubbed)", () => {
+  test("one $transaction: new hash + token_version increment, refresh tokens revoked, reset links consumed", async () => {
+    const store = jest.requireActual("../../server/db/store");
+    const calls = [];
+    const rec = (name, result) => jest.fn(async (args) => { calls.push([name, args]); return result; });
+    const tx = {
+      user: { update: rec("user.update", { id: "u1", passwordHash: "h", tokenVersion: 3 }) },
+      refreshToken: { updateMany: rec("refreshToken.updateMany", { count: 2 }) },
+      passwordResetToken: { updateMany: rec("passwordResetToken.updateMany", { count: 1 }) },
+    };
+    const saved = store.prisma.$transaction;
+    let txCount = 0;
+    store.prisma.$transaction = async (fn) => { txCount++; return fn(tx); };
+    try {
+      const out = await store.changePasswordAndRevokeSessions("u1", "new-hash");
+      expect(txCount).toBe(1);
+      expect(out.tokenVersion).toBe(3);
+      expect(out).not.toHaveProperty("passwordHash");
+      const upd = calls.find((c) => c[0] === "user.update")[1];
+      expect(upd.where).toEqual({ id: "u1" });
+      expect(upd.data).toMatchObject({ passwordHash: "new-hash", tokenVersion: { increment: 1 } });
+      expect(calls.find((c) => c[0] === "refreshToken.updateMany")[1]).toEqual({ where: { userId: "u1" }, data: { revoked: true } });
+      expect(calls.find((c) => c[0] === "passwordResetToken.updateMany")[1].where).toEqual({ userId: "u1", consumedAt: null });
+    } finally {
+      store.prisma.$transaction = saved;
+    }
+  });
+
+  test("account deletion: an old token is rejected right away (same second)", async () => {
+    const { app } = buildApp();
+    const a = await registerEmail(app);
+    expect((await request(app).post("/api/users/me/delete").set(auth(a.token)).send({ password: "oldpassword1", confirm: true })).status).toBe(200);
+    expect((await request(app).get("/api/auth/me").set(auth(a.token))).status).toBe(401);
   });
 });
 

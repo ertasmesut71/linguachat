@@ -67,6 +67,7 @@ model User {
   kvkkVersion    String?   @map("kvkk_version")
   deletedAt      DateTime? @map("deleted_at") @db.Timestamptz()
   passwordChangedAt DateTime? @map("password_changed_at") @db.Timestamptz()
+  tokenVersion   Int       @default(0) @map("token_version")
   lastSeenAt   DateTime   @default(now()) @map("last_seen_at") @db.Timestamptz()
   createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz()

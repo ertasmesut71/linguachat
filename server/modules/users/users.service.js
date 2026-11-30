@@ -1,7 +1,7 @@
 const store = require("../../db/store");
 const ApiError = require("../../utils/ApiError");
 const { comparePassword, hashPassword } = require("../../utils/hash");
-const { revokeAllSessions } = require("../../utils/sessions");
+const { closeUserSockets } = require("../../utils/sessions");
 const otpService = require("../../utils/otp");
 const pubsub = require("../../utils/pubsub");
 const billingService = require("../billing/billing.service");
@@ -107,15 +107,14 @@ class UsersService {
       await otpService.verifyOtp(user.phoneNumber, otpCode, SET_PASSWORD_OTP_PURPOSE);
     }
 
-    const updated = await store.updateUserPassword(userId, await hashPassword(newPassword));
-    if (!updated) throw ApiError.internal("Could not update the password. Please try again.");
-    await store.revokeUserPasswordResetTokens(userId);
-    await revokeAllSessions(userId);
+    // One transaction: password, token_version + 1, refresh tokens, email reset links.
+    // The returned user carries the NEW version → this device's fresh tokens use it.
+    const updated = await store.changePasswordAndRevokeSessions(userId, await hashPassword(newPassword));
+    closeUserSockets(userId);
 
     const authService = require("../auth/auth.service");
-    const fresh = await store.findUserById(userId);
-    const { accessToken, refreshToken } = await authService.issueSession(fresh);
-    return { user: fresh, accessToken, refreshToken };
+    const { accessToken, refreshToken } = await authService.issueSession(updated);
+    return { user: updated, accessToken, refreshToken };
   }
 
   async _loadWithPassword(userId) {

@@ -1,37 +1,33 @@
 /**
- * Session revocation on password reset / change.
+ * Session revocation by version.
  *
- * users.password_changed_at is stored in WHOLE seconds because a JWT's `iat`
- * has 1-second resolution: a token is revoked when it was issued in an earlier
- * second than the password change. (A token issued in the same second as the
- * change survives — that is what lets the device that changed the password get
- * a fresh token immediately.)
+ * Every access and refresh token carries `tv` = users.token_version at signing
+ * time. A password reset/change or an account deletion increments the version
+ * in the same transaction as the change, so every older token is rejected at
+ * once — no time window. Tokens minted before this feature carry no `tv` and
+ * count as version 0 (the column's default), so a deploy signs nobody out.
  */
 
-/** Timestamp to store in users.password_changed_at (floored to the second). */
-function passwordChangeTimestamp(now = Date.now()) {
-  return new Date(Math.floor(now / 1000) * 1000);
+function versionOf(value) {
+  return Number.isInteger(value) ? value : 0;
 }
 
-/** True when the decoded JWT was issued before the user's last password change. */
+/** True when the token was issued for an older session version of the user. */
 function isTokenRevoked(decoded, user) {
-  if (!user || !user.passwordChangedAt || !decoded || typeof decoded.iat !== "number") return false;
-  return decoded.iat * 1000 < new Date(user.passwordChangedAt).getTime();
+  if (!user || !decoded) return false;
+  return versionOf(decoded.tv) !== versionOf(user.tokenVersion);
 }
 
 // WebSocket close code for "your session was revoked" (client signs out).
 const WS_CLOSE_SESSION_REVOKED = 4002;
 
 /**
- * Revoke every session of a user: all refresh tokens, and every open socket on
- * every instance (access tokens are rejected by isTokenRevoked).
+ * Close every open socket of the user on every instance. Token invalidation
+ * itself happens in the database transaction that bumps token_version.
  */
-async function revokeAllSessions(userId) {
-  // Lazy requires: store.js imports this module for passwordChangeTimestamp.
-  const store = require("../db/store");
+function closeUserSockets(userId) {
   const pubsub = require("./pubsub");
-  await store.revokeAllUserRefreshTokens(userId);
   pubsub.publish("ws:force-logout", { userId, code: WS_CLOSE_SESSION_REVOKED, reason: "Session revoked" });
 }
 
-module.exports = { passwordChangeTimestamp, isTokenRevoked, revokeAllSessions, WS_CLOSE_SESSION_REVOKED };
+module.exports = { isTokenRevoked, closeUserSockets, WS_CLOSE_SESSION_REVOKED };

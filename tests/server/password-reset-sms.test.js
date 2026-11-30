@@ -11,20 +11,14 @@ const { buildApp, createMemoryStore } = require("../helpers/buildApp");
  *   POST /api/auth/password-reset/sms/request  { phone }                     → same answer for any number
  *   POST /api/auth/password-reset/sms/confirm  { phone, code, newPassword }  → set password, revoke sessions
  *
- * users.password_changed_at (whole seconds) makes access tokens issued in an
- * earlier second invalid; refresh tokens are revoked; sockets get 4002.
- * The tests move Date.now forward 2 s before a password change so the
- * "earlier second" rule is exercised deterministically.
+ * A password change bumps users.token_version in the same transaction, so
+ * every older access/refresh token is rejected at once (no time window — the
+ * tests use tokens from the same second); sockets get 4002.
  */
 
 const ROOT = path.resolve(__dirname, "../..");
 const PHONE = "+90 555 610 0001";
 const PHONE_N = "905556100001";
-
-function advanceClock(ms) {
-  const realNow = Date.now.bind(Date);
-  return jest.spyOn(Date, "now").mockImplementation(() => realNow() + ms);
-}
 
 async function registerPhonePw(app, phone = PHONE, password = "oldpassword1") {
   const res = await request(app).post("/api/auth/register").send({ kvkkAccepted: true, phoneNumber: phone, password, displayName: "Phone User", primaryLang: "en" });
@@ -141,35 +135,26 @@ describe("Password change revokes all sessions", () => {
     pubsub.subscribe("ws:force-logout", (m) => events.push(m));
     const code = (await requestCode(app)).body.dev.code;
 
-    const clock = advanceClock(2000);
-    try {
-      expect((await confirm(app, { code, newPassword: "newpassword1" })).status).toBe(200);
-      expect(store._raw.users.get(a.user.id).passwordChangedAt).toBeTruthy();
+    // No clock trick: the old token is from the SAME second and must still be rejected.
+    expect((await confirm(app, { code, newPassword: "newpassword1" })).status).toBe(200);
+    expect(store._raw.users.get(a.user.id).tokenVersion).toBe(1);
 
-      expect((await request(app).get("/api/auth/me").set("Authorization", `Bearer ${a.token}`)).status).toBe(401);
-      expect((await request(app).post("/api/auth/refresh").set("Cookie", a.cookie)).status).toBe(401);
-      expect(events).toContainEqual(expect.objectContaining({ userId: a.user.id, code: 4002 }));
+    expect((await request(app).get("/api/auth/me").set("Authorization", `Bearer ${a.token}`)).status).toBe(401);
+    expect((await request(app).post("/api/auth/refresh").set("Cookie", a.cookie)).status).toBe(401);
+    expect(events).toContainEqual(expect.objectContaining({ userId: a.user.id, code: 4002 }));
 
-      const li = await login(app, PHONE, "newpassword1");
-      expect(li.status).toBe(200);
-      expect((await request(app).get("/api/auth/me").set("Authorization", `Bearer ${li.body.data.accessToken}`)).status).toBe(200);
-    } finally {
-      clock.mockRestore();
-    }
+    const li = await login(app, PHONE, "newpassword1");
+    expect(li.status).toBe(200);
+    expect((await request(app).get("/api/auth/me").set("Authorization", `Bearer ${li.body.data.accessToken}`)).status).toBe(200);
   });
 
-  test("email reset now revokes access tokens too (not only refresh tokens)", async () => {
+  test("email reset revokes access tokens too — even one issued in the same second", async () => {
     const reg = await request(app).post("/api/auth/register").send({ kvkkAccepted: true, email: "mail@reset.io", password: "oldpassword1", displayName: "Mail", primaryLang: "en" });
     const oldToken = reg.body.data.accessToken;
     const token = (await request(app).post("/api/auth/request-password-reset").send({ email: "mail@reset.io" })).body.dev.token;
 
-    const clock = advanceClock(2000);
-    try {
-      expect((await request(app).post("/api/auth/reset-password").send({ token, newPassword: "newpassword1" })).status).toBe(200);
-      expect((await request(app).get("/api/auth/me").set("Authorization", `Bearer ${oldToken}`)).status).toBe(401);
-    } finally {
-      clock.mockRestore();
-    }
+    expect((await request(app).post("/api/auth/reset-password").send({ token, newPassword: "newpassword1" })).status).toBe(200);
+    expect((await request(app).get("/api/auth/me").set("Authorization", `Bearer ${oldToken}`)).status).toBe(401);
   });
 
   test("an SMS reset also voids a pending email reset link", async () => {
@@ -182,26 +167,30 @@ describe("Password change revokes all sessions", () => {
     expect(late.status).toBe(400);
   });
 
-  test("passwordChangedAt is never shown to other users", () => {
+  test("passwordChangedAt and tokenVersion are never shown to other users", () => {
     const { publicUser } = require("../../server/utils/publicUser");
-    expect(publicUser({ id: "1", displayName: "X", passwordChangedAt: new Date().toISOString() })).not.toHaveProperty("passwordChangedAt");
+    const pub = publicUser({ id: "1", displayName: "X", passwordChangedAt: new Date().toISOString(), tokenVersion: 3 });
+    expect(pub).not.toHaveProperty("passwordChangedAt");
+    expect(pub).not.toHaveProperty("tokenVersion");
   });
 });
 
-describe("utils/sessions", () => {
-  const { passwordChangeTimestamp, isTokenRevoked } = require("../../server/utils/sessions");
+describe("utils/sessions + utils/jwt — session version", () => {
+  const { isTokenRevoked } = require("../../server/utils/sessions");
+  const { signAccessToken, signRefreshToken, verifyToken } = require("../../server/utils/jwt");
 
-  test("timestamp is floored to the second", () => {
-    expect(passwordChangeTimestamp(1_700_000_000_987).getTime()).toBe(1_700_000_000_000);
+  test("tokens carry the version; a missing version counts as 0 (pre-deploy tokens stay valid at version 0)", () => {
+    expect(verifyToken(signAccessToken({ id: "u", role: "user", tokenVersion: 4 })).tv).toBe(4);
+    expect(verifyToken(signRefreshToken({ id: "u", tokenVersion: 4 })).tv).toBe(4);
+    expect(verifyToken(signAccessToken({ id: "u", role: "user" })).tv).toBe(0);
+    expect(isTokenRevoked({ sub: "u" }, { tokenVersion: 0 })).toBe(false); // legacy token without tv
   });
 
-  test("token from an earlier second is revoked; same or later second is not; no change → never revoked", () => {
-    const changedAt = passwordChangeTimestamp(1_700_000_010_500).toISOString(); // second 1_700_000_010
-    const user = { passwordChangedAt: changedAt };
-    expect(isTokenRevoked({ iat: 1_700_000_009 }, user)).toBe(true);
-    expect(isTokenRevoked({ iat: 1_700_000_010 }, user)).toBe(false);
-    expect(isTokenRevoked({ iat: 1_700_000_011 }, user)).toBe(false);
-    expect(isTokenRevoked({ iat: 1 }, { passwordChangedAt: null })).toBe(false);
+  test("only an exact version match is accepted — no time window", () => {
+    expect(isTokenRevoked({ tv: 0 }, { tokenVersion: 1 })).toBe(true);
+    expect(isTokenRevoked({ tv: 1 }, { tokenVersion: 1 })).toBe(false);
+    expect(isTokenRevoked({ tv: 2 }, { tokenVersion: 1 })).toBe(true);
+    expect(isTokenRevoked({}, { tokenVersion: 1 })).toBe(true);
   });
 });
 
@@ -241,12 +230,17 @@ describe("WebSocket — session revoked", () => {
     expect(await s.closed).toBe(4002);
   });
 
-  test("a token issued before the password change cannot connect (4002)", async () => {
+  test("a token of an older session version cannot connect (4002), even from the same second", async () => {
     const u = await store.createUser({ email: "w@ws.io", passwordHash: "x", displayName: "W" });
-    const oldToken = signAccessToken({ id: u.id, role: "user" });
-    store._raw.users.get(u.id).passwordChangedAt = new Date((Math.floor(Date.now() / 1000) + 2) * 1000).toISOString();
+    const oldToken = signAccessToken({ id: u.id, role: "user", tokenVersion: 0 });
+    await store.changePasswordAndRevokeSessions(u.id, "new-hash"); // version 0 → 1
     const s = connect(oldToken);
     expect(await s.closed).toBe(4002);
+
+    const fresh = connect(signAccessToken({ id: u.id, role: "user", tokenVersion: 1 }));
+    await fresh.opened;
+    expect(fresh.ws.readyState).toBe(WebSocket.OPEN);
+    fresh.ws.close();
   });
 });
 

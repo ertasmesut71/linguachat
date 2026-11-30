@@ -6,7 +6,7 @@ const crypto = require("crypto");
 const { normalizePhone } = require("../../utils/phone");
 const { KVKK_VERSION } = require("../../utils/kvkk");
 const otpService = require("../../utils/otp");
-const { revokeAllSessions, isTokenRevoked } = require("../../utils/sessions");
+const { closeUserSockets, isTokenRevoked } = require("../../utils/sessions");
 
 const SMS_RESET_PURPOSE = "reset_password";
 
@@ -55,8 +55,8 @@ class AuthService {
       kvkkVersion: KVKK_VERSION,
     });
 
-    const accessToken = signAccessToken({ id: user.id, role: user.role });
-    const refreshToken = signRefreshToken({ id: user.id });
+    const accessToken = signAccessToken({ id: user.id, role: user.role, tokenVersion: user.tokenVersion });
+    const refreshToken = signRefreshToken({ id: user.id, tokenVersion: user.tokenVersion });
     await this._storeRefreshToken(user.id, refreshToken);
     await store.updateUserStatus(user.id, "online");
 
@@ -101,8 +101,8 @@ class AuthService {
     }
 
     const user = await store.findUserById(userWithPassword.id);
-    const accessToken = signAccessToken({ id: user.id, role: user.role });
-    const refreshToken = signRefreshToken({ id: user.id });
+    const accessToken = signAccessToken({ id: user.id, role: user.role, tokenVersion: user.tokenVersion });
+    const refreshToken = signRefreshToken({ id: user.id, tokenVersion: user.tokenVersion });
     await this._storeRefreshToken(user.id, refreshToken);
     await store.updateUserStatus(user.id, "online");
 
@@ -146,8 +146,8 @@ class AuthService {
       throw ApiError.unauthorized("User no longer exists");
     }
 
-    const accessToken = signAccessToken({ id: user.id, role: user.role });
-    const refreshToken = signRefreshToken({ id: user.id });
+    const accessToken = signAccessToken({ id: user.id, role: user.role, tokenVersion: user.tokenVersion });
+    const refreshToken = signRefreshToken({ id: user.id, tokenVersion: user.tokenVersion });
     await this._storeRefreshToken(user.id, refreshToken);
 
     return { accessToken, refreshToken };
@@ -258,20 +258,21 @@ class AuthService {
     }
 
     const user = await store.findUserById(stored.userId);
-    if (!user) {
+    if (!user || user.deletedAt) {
       throw ApiError.badRequest("User no longer exists");
     }
 
-    // Update password
+    // One transaction: new password, token_version + 1 (every older access and
+    // refresh token is rejected), refresh tokens revoked, reset links consumed
+    // (including this one).
     const passwordHash = await hashPassword(newPassword);
-    await store.updateUserPassword(user.id, passwordHash);
+    await store.changePasswordAndRevokeSessions(user.id, passwordHash);
 
-    // Mark the token consumed so it can't be reused
+    // Mark the token consumed so it can't be reused (already done in the transaction)
     await store.consumePasswordResetToken(tokenHash);
 
-    // Force-logout all existing sessions: refresh tokens, access tokens
-    // (password_changed_at) and open sockets.
-    await revokeAllSessions(user.id);
+    // Open sockets on every instance
+    closeUserSockets(user.id);
 
     return { userId: user.id, email: user.email };
   }
@@ -317,11 +318,10 @@ class AuthService {
     if (!user || user.deletedAt) throw ApiError.badRequest("Invalid verification code.");
     await otpService.verifyOtp(phone, code, SMS_RESET_PURPOSE);
 
+    // One transaction: password, token_version + 1, refresh tokens, email reset links
     const passwordHash = await hashPassword(newPassword);
-    const updated = await store.updateUserPassword(user.id, passwordHash);
-    if (!updated) throw ApiError.internal("Could not update the password. Please try again.");
-    await store.revokeUserPasswordResetTokens(user.id); // pending email links are void too
-    await revokeAllSessions(user.id);
+    await store.changePasswordAndRevokeSessions(user.id, passwordHash);
+    closeUserSockets(user.id);
     return { userId: user.id };
   }
 
@@ -330,8 +330,8 @@ class AuthService {
    * password change so the current device stays signed in).
    */
   async issueSession(user) {
-    const accessToken = signAccessToken({ id: user.id, role: user.role });
-    const refreshToken = signRefreshToken({ id: user.id });
+    const accessToken = signAccessToken({ id: user.id, role: user.role, tokenVersion: user.tokenVersion });
+    const refreshToken = signRefreshToken({ id: user.id, tokenVersion: user.tokenVersion });
     await this._storeRefreshToken(user.id, refreshToken);
     return { accessToken, refreshToken };
   }

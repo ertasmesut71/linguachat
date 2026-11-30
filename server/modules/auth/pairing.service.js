@@ -139,13 +139,13 @@ class PairingService {
 
     if (token.status === "approved") {
       const user = await store.findUserById(token.approvedUserId);
-      if (!user) {
+      if (!user || user.deletedAt) {
         throw ApiError.badRequest("Approving user no longer exists");
       }
 
       // Mint a fresh access + refresh token pair for the desktop session.
-      const accessToken = signAccessToken({ id: user.id, role: user.role });
-      const refreshToken = signRefreshToken({ id: user.id });
+      const accessToken = signAccessToken({ id: user.id, role: user.role, tokenVersion: user.tokenVersion });
+      const refreshToken = signRefreshToken({ id: user.id, tokenVersion: user.tokenVersion });
 
       // Persist refresh token hash so /api/auth/refresh works for the desktop
       // session, just like a normal login flow.
