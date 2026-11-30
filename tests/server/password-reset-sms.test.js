@@ -26,10 +26,23 @@ async function registerPhonePw(app, phone = PHONE, password = "oldpassword1") {
   return { token: res.body.data.accessToken, user: res.body.data.user, cookie: res.headers["set-cookie"] };
 }
 
+// The request answers at once; the SMS job runs in the background.
+const flushBackground = () => require("../../server/modules/auth/auth.service")._flushBackgroundForTests();
+
 async function requestCode(app, phone = PHONE) {
   const res = await request(app).post("/api/auth/password-reset/sms/request").send({ phone });
   expect(res.status).toBe(200);
+  await flushBackground();
   return res;
+}
+
+// Request + read the code the background job stored (mock store, test SMS mode)
+async function getResetCode(app, phone = PHONE) {
+  await requestCode(app, phone);
+  const store = require("../../server/db/store");
+  const normalized = require("../../server/utils/phone").normalizePhone(phone);
+  const codes = store._raw.otpCodes.filter((o) => o.purpose === "reset_password" && o.phone === normalized && !o.consumed);
+  return codes.length ? codes[codes.length - 1].code : null;
 }
 
 const confirm = (app, body) => request(app).post("/api/auth/password-reset/sms/confirm").send({ phone: PHONE, ...body });
@@ -43,10 +56,73 @@ describe("SMS password reset — request", () => {
     await registerPhonePw(app);
     const known = await requestCode(app, PHONE);
     const unknown = await requestCode(app, "+90 555 610 9999");
-    expect(unknown.body.message).toBe(known.body.message);
-    expect(known.body.dev.code).toMatch(/^\d{6}$/);           // dev only
-    expect(unknown.body.dev).toBeUndefined();
+    expect(unknown.status).toBe(known.status);
+    expect(unknown.body).toEqual(known.body);
+    expect(known.body).not.toHaveProperty("dev");
     expect(store._raw.otpCodes.filter((o) => o.purpose === "reset_password").map((o) => o.phone)).toEqual([PHONE_N]);
+  });
+
+  test("registered, unregistered and over-the-limit numbers get the same status and body", async () => {
+    await registerPhonePw(app);
+    const authService = require("../../server/modules/auth/auth.service");
+    // Use up the per-number limit (5) directly, so the IP limiter (also 5) is not what answers
+    for (let i = 0; i < 5; i++) authService.requestPasswordResetSms(PHONE);
+    await flushBackground();
+    const before = store._raw.otpCodes.filter((o) => o.purpose === "reset_password").length;
+
+    const limited = await requestCode(app, PHONE);
+    const registeredOther = await registerPhonePw(app, "+90 555 610 0002").then(() => requestCode(app, "+90 555 610 0002"));
+    const unregistered = await requestCode(app, "+90 555 610 9999");
+
+    for (const r of [registeredOther, unregistered]) {
+      expect(r.status).toBe(limited.status);
+      expect(r.body).toEqual(limited.body);
+    }
+    // the over-limit request created no new code; the other registered number got one
+    const resetCodes = store._raw.otpCodes.filter((o) => o.purpose === "reset_password");
+    expect(resetCodes.filter((o) => o.phone === PHONE_N)).toHaveLength(before);
+    expect(resetCodes.some((o) => o.phone === "905556100002")).toBe(true);
+  });
+
+  test("the response does not wait for the SMS provider", async () => {
+    await registerPhonePw(app);
+    const otp = require("../../server/utils/otp");
+    let release;
+    const spy = jest.spyOn(otp, "requestOtp").mockImplementation(() => new Promise((r) => { release = r; }));
+    const started = Date.now();
+    const res = await request(app).post("/api/auth/password-reset/sms/request").send({ phone: PHONE });
+    expect(res.status).toBe(200);
+    expect(Date.now() - started).toBeLessThan(1500);
+    // the background job reached the (still pending) provider call after the response
+    await new Promise((r) => setTimeout(r, 50));
+    expect(spy).toHaveBeenCalledWith("905556100001", "reset_password");
+    release({ sent: true });
+    await flushBackground();
+    spy.mockRestore();
+  });
+
+  test("a failing SMS provider is not visible in the response", async () => {
+    await registerPhonePw(app);
+    const otp = require("../../server/utils/otp");
+    const spy = jest.spyOn(otp, "requestOtp").mockRejectedValue(new Error("twilio down"));
+    const err = jest.spyOn(console, "error").mockImplementation(() => {});
+    const res = await requestCode(app, PHONE);
+    expect(res.status).toBe(200);
+    expect(err.mock.calls.map((a) => a.join(" ")).join("\n")).not.toContain("905556100001");
+    spy.mockRestore(); err.mockRestore();
+  });
+
+  test("malformed input is still a 400 (format only — says nothing about registration)", async () => {
+    const res = await request(app).post("/api/auth/password-reset/sms/request").send({ phone: "abc" });
+    expect(res.status).toBe(400);
+  });
+
+  test("the IP-based otpLimiter still applies (6th request from one IP → 429)", async () => {
+    for (let i = 0; i < 5; i++) {
+      expect((await request(app).post("/api/auth/password-reset/sms/request").send({ phone: `+90 555 610 10${i}0` })).status).toBe(200);
+    }
+    expect((await request(app).post("/api/auth/password-reset/sms/request").send({ phone: "+90 555 610 1999" })).status).toBe(429);
+    await flushBackground();
   });
 
   test("a deleted account gets no code", async () => {
@@ -69,7 +145,7 @@ describe("SMS password reset — confirm", () => {
 
   test("wrong code → 400, password unchanged; right code → new password works, old does not; code is single-use", async () => {
     await registerPhonePw(app);
-    const code = (await requestCode(app)).body.dev.code;
+    const code = await getResetCode(app);
 
     const wrong = await confirm(app, { code: code === "000000" ? "111111" : "000000", newPassword: "newpassword1" });
     expect(wrong.status).toBe(400);
@@ -86,7 +162,7 @@ describe("SMS password reset — confirm", () => {
 
   test("short password and malformed code are rejected by validation", async () => {
     await registerPhonePw(app);
-    const code = (await requestCode(app)).body.dev.code;
+    const code = await getResetCode(app);
     expect((await confirm(app, { code, newPassword: "short" })).status).toBe(400);
     expect((await confirm(app, { code: "12", newPassword: "newpassword1" })).status).toBe(400);
   });
@@ -102,7 +178,7 @@ describe("SMS password reset — confirm", () => {
     const signup = await request(app).post("/api/auth/otp/verify").send({ kvkkAccepted: true, phone: PHONE, code: signupCode, purpose: "signup", displayName: "Sms Only" });
     expect(signup.body.data.user.hasPassword).toBe(false);
 
-    const code = (await requestCode(app)).body.dev.code;
+    const code = await getResetCode(app);
     expect((await confirm(app, { code, newPassword: "firstpassword1" })).status).toBe(200);
 
     const li = await login(app, PHONE, "firstpassword1");
@@ -112,7 +188,7 @@ describe("SMS password reset — confirm", () => {
 
   test("purposes are isolated: a reset code cannot log in, a login code cannot reset", async () => {
     await registerPhonePw(app);
-    const resetCode = (await requestCode(app)).body.dev.code;
+    const resetCode = await getResetCode(app);
     const asLogin = await request(app).post("/api/auth/otp/verify").send({ phone: PHONE, code: resetCode, purpose: "login" });
     expect(asLogin.status).toBe(400);
 
@@ -133,7 +209,7 @@ describe("Password change revokes all sessions", () => {
     const pubsub = require("../../server/utils/pubsub");
     const events = [];
     pubsub.subscribe("ws:force-logout", (m) => events.push(m));
-    const code = (await requestCode(app)).body.dev.code;
+    const code = await getResetCode(app);
 
     // No clock trick: the old token is from the SAME second and must still be rejected.
     expect((await confirm(app, { code, newPassword: "newpassword1" })).status).toBe(200);
@@ -161,7 +237,7 @@ describe("Password change revokes all sessions", () => {
     const reg = await request(app).post("/api/auth/register").send({ kvkkAccepted: true, email: "both@reset.io", phoneNumber: PHONE, password: "oldpassword1", displayName: "Both", primaryLang: "en" });
     expect(reg.status).toBe(201);
     const mailToken = (await request(app).post("/api/auth/request-password-reset").send({ email: "both@reset.io" })).body.dev.token;
-    const code = (await requestCode(app)).body.dev.code;
+    const code = await getResetCode(app);
     expect((await confirm(app, { code, newPassword: "newpassword1" })).status).toBe(200);
     const late = await request(app).post("/api/auth/reset-password").send({ token: mailToken, newPassword: "hijacked-pass1" });
     expect(late.status).toBe(400);

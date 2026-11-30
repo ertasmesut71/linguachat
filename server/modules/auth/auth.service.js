@@ -10,6 +10,30 @@ const { closeUserSockets, isTokenRevoked } = require("../../utils/sessions");
 
 const SMS_RESET_PURPOSE = "reset_password";
 
+// Per-number limit for SMS reset requests, applied in the background (the
+// IP-based otpLimiter on the route still applies in front). In-memory, per
+// instance: 5 requests per number per 10 minutes.
+const RESET_SMS_MAX_PER_NUMBER = 5;
+const RESET_SMS_WINDOW_MS = 10 * 60 * 1000;
+const resetSmsAttempts = new Map(); // phone -> [timestamps]
+const pendingResetSms = new Set();  // in-flight background jobs (tests flush them)
+
+function allowResetSmsForNumber(phone, now = Date.now()) {
+  if (resetSmsAttempts.size > 10000) {
+    for (const [p, list] of resetSmsAttempts) {
+      if (!list.some((t) => now - t < RESET_SMS_WINDOW_MS)) resetSmsAttempts.delete(p);
+    }
+  }
+  const recent = (resetSmsAttempts.get(phone) || []).filter((t) => now - t < RESET_SMS_WINDOW_MS);
+  if (recent.length >= RESET_SMS_MAX_PER_NUMBER) {
+    resetSmsAttempts.set(phone, recent);
+    return false;
+  }
+  recent.push(now);
+  resetSmsAttempts.set(phone, recent);
+  return true;
+}
+
 // Password reset tokens expire in 1 hour
 const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;
 
@@ -282,24 +306,33 @@ class AuthService {
   // ═══════════════════════════════════════════════
 
   /**
-   * Send a reset code by SMS. Same answer whether or not the number is
-   * registered (no enumeration); a code is only created/sent for an existing,
-   * non-deleted account. A send failure is logged, not revealed.
-   * @returns {{ dev?: { code } }} dev code only outside production
+   * Request a reset code by SMS — enumeration-safe.
+   * Only the number's FORMAT is checked here; the caller answers at once with
+   * the same status and body for every well-formed number (registered,
+   * unregistered, deleted, over the per-number limit). Account lookup, the
+   * per-number limit and the SMS itself run in the background, so the response
+   * time does not depend on any of them (or on Twilio). Nothing is returned.
    */
-  async requestPasswordResetSms(rawPhone) {
+  requestPasswordResetSms(rawPhone) {
     const phone = normalizePhone(rawPhone);
     if (!phone) throw ApiError.badRequest("Invalid phone number");
+    const job = this._sendResetSmsInBackground(phone)
+      .catch((err) => console.error("[auth] SMS password reset (background) failed:", err?.message || err))
+      .finally(() => pendingResetSms.delete(job));
+    pendingResetSms.add(job);
+  }
+
+  async _sendResetSmsInBackground(phone) {
+    if (!allowResetSmsForNumber(phone)) return; // per-number limit — silent
     const user = await store.findUserByPhone(phone);
-    if (!user || user.deletedAt) return {};
-    try {
-      const result = await otpService.requestOtp(phone, SMS_RESET_PURPOSE);
-      return result.dev ? { dev: result.dev } : {};
-    } catch (err) {
-      if (err?.statusCode === 400) throw err; // e.g. "Too many OTP requests" for this number
-      console.error("[auth] SMS password reset send failed:", err?.message || err);
-      return {};
-    }
+    if (!user || user.deletedAt) return;
+    // otp.js never logs the code or the number in production
+    await otpService.requestOtp(phone, SMS_RESET_PURPOSE);
+  }
+
+  /** Tests only: wait until every background reset-SMS job has finished. */
+  async _flushBackgroundForTests() {
+    while (pendingResetSms.size) await Promise.allSettled([...pendingResetSms]);
   }
 
   /**

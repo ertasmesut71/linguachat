@@ -15,7 +15,6 @@ export default function ForgotPasswordPage() {
   const [phone, setPhone] = useState("");
   const [smsStep, setSmsStep] = useState("phone"); // "phone" | "code" | "done"
   const [code, setCode] = useState("");
-  const [devCode, setDevCode] = useState(null);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
@@ -45,8 +44,8 @@ export default function ForgotPasswordPage() {
     if (phone.replace(/[^\d]/g, "").length < 7) { setError("Enter a valid phone number with country code"); return; }
     setLoading(true);
     try {
-      const res = await api.post("/auth/password-reset/sms/request", { phone: phone.trim() });
-      if (res.dev?.code) setDevCode(res.dev.code);
+      // Same answer for every number (no enumeration); no dev code is returned.
+      await api.post("/auth/password-reset/sms/request", { phone: phone.trim() });
       setSmsStep("code");
     } catch (err) {
       setError(err?.message || "Could not send the code");
@@ -193,9 +192,6 @@ export default function ForgotPasswordPage() {
               onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
               autoFocus
             />
-            {devCode && (
-              <div style={{ marginTop: 6, fontSize: 11, color: "var(--text-tertiary)" }}>Dev mode — code: {devCode}</div>
-            )}
             <label className="form-label" style={{ marginTop: 12 }}>New password</label>
             <input className="form-input" type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
             <label className="form-label" style={{ marginTop: 12 }}>Confirm new password</label>

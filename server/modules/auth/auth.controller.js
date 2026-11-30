@@ -205,17 +205,17 @@ const authController = {
 
   /**
    * POST /api/auth/password-reset/sms/request  Body: { phone }
-   * Always the same answer (no enumeration). Dev code only outside production.
+   * Identical status, body and timing for every well-formed number — the
+   * account lookup, per-number limit and SMS run in the background. No dev
+   * code in the response (outside production otp.js logs it to the console).
    */
-  async requestPasswordResetSms(req, res, next) {
+  requestPasswordResetSms(req, res, next) {
     try {
-      const result = await authService.requestPasswordResetSms(req.body.phone);
-      const response = {
+      authService.requestPasswordResetSms(req.body.phone);
+      res.json({
         status: "success",
         message: "If this number is registered, a verification code has been sent.",
-      };
-      if (config.env !== "production" && result.dev) response.dev = result.dev;
-      res.json(response);
+      });
     } catch (err) { next(err); }
   },
 

@@ -97,7 +97,9 @@ describe("Refresh-token reuse detection vs. password change", () => {
   test("an old device refreshing after an SMS reset does NOT kill the session created after the reset", async () => {
     const reg = await request(app).post("/api/auth/register").send({ kvkkAccepted: true, phoneNumber: PHONE, password: "oldpassword1", displayName: "Two Devices", primaryLang: "en" });
     const oldDeviceCookie = reg.headers["set-cookie"];
-    const code = (await request(app).post("/api/auth/password-reset/sms/request").send({ phone: PHONE })).body.dev.code;
+    expect((await request(app).post("/api/auth/password-reset/sms/request").send({ phone: PHONE })).status).toBe(200);
+    await require("../../server/modules/auth/auth.service")._flushBackgroundForTests();
+    const code = require("../../server/db/store")._raw.otpCodes.filter((o) => o.purpose === "reset_password").pop().code;
 
     expect((await request(app).post("/api/auth/password-reset/sms/confirm").send({ phone: PHONE, code, newPassword: "newpassword1" })).status).toBe(200);
     const li = await request(app).post("/api/auth/login").send({ identifier: PHONE, password: "newpassword1" });
