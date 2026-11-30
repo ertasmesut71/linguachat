@@ -22,7 +22,19 @@ class SocketClient {
     // (no anchor yet) but do it from the second connect onward, or any time
     // we have a stored anchor.
     this._pendingSyncOnOpen = Boolean(this._syncAnchor);
+
+    // Tell the server whether this page is on screen; it only marks messages
+    // "seen" for a visible connection.
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", () => {
+        const visible = this.isVisible;
+        this.send("client:visibility", { visible });
+        this.emit("_visibility", { visible });
+      });
+    }
   }
+
+  get isVisible() { return typeof document === "undefined" || document.visibilityState !== "hidden"; }
 
   _loadAnchor() {
     try {
@@ -89,6 +101,7 @@ class SocketClient {
       this.isConnecting = false;
       this._expectRevoke = false; // reconnected with a valid (fresh) token
       this.reconnectAttempts = 0;
+      this.send("client:visibility", { visible: this.isVisible }); // before any chat:open / seen
       this.emit("_connected", {});
       // D2 — replay missed messages if we have an anchor from a previous session/connection.
       if (this._pendingSyncOnOpen && this._syncAnchor) {

@@ -30,6 +30,7 @@ const EVENT_SIZE_LIMITS = {
   "message:seen": 500,
   "chat:open": 500,
   "chat:close": 100,
+  "client:visibility": 100,
   "typing:start": 500,
   "typing:stop": 500,
   "settings:update": 1000,
@@ -63,6 +64,7 @@ function createSocketServer(httpServer) {
 
     ws.userId = userId;
     ws.isAlive = true;
+    ws.visible = true; // until the client reports otherwise (older clients never do)
     if (!connections.has(userId)) connections.set(userId, new Set());
     connections.get(userId).add(ws);
 
@@ -140,6 +142,7 @@ async function handleMessage(ws, userId, data) {
     case "message:seen": return handleSeen(ws, userId, payload);
     case "chat:open": return handleChatOpen(ws, userId, payload);
     case "chat:close": return activeChats.delete(userId);
+    case "client:visibility": ws.visible = payload?.visible !== false; return;
     case "typing:start": return handleTypingStart(userId, payload);
     case "typing:stop": return handleTypingStop(userId, payload);
     case "settings:update": return handleSettingsUpdate(ws, userId, payload);
@@ -192,7 +195,7 @@ async function handleSendMessage(ws, userId, payload) {
       }
       // Notify recipient to refresh their chat list (handles new DMs & unhidden chats)
       sendToUser(m.userId, "chat:updated", { chatId });
-      if (activeChats.get(m.userId) === chatId) {
+      if (activeChats.get(m.userId) === chatId && hasVisibleConnection(m.userId)) {
         await store.upsertReceipt(message.id, m.userId, "seen");
         sendToUser(userId, "message:status", { messageId: message.id, chatId, status: "seen", userId: m.userId });
       }
@@ -254,7 +257,7 @@ async function handleVoiceSend(ws, userId, payload) {
     const members = await store.getChatMembers(chatId);
     for (const m of members) {
       if (m.userId === userId) continue;
-      if (activeChats.get(m.userId) === chatId) {
+      if (activeChats.get(m.userId) === chatId && hasVisibleConnection(m.userId)) {
         await store.upsertReceipt(message.id, m.userId, "seen");
         sendToUser(userId, "message:status", { messageId: message.id, chatId, status: "seen", userId: m.userId });
       }
@@ -345,8 +348,18 @@ async function handleSettingsUpdate(ws, userId, payload) {
   send(ws, "settings:updated", { chatId, ...updates });
 }
 
+// "Seen" needs the app on screen: an open socket alone is not enough (Android keeps
+// it alive for a while after the app is closed).
+function hasVisibleConnection(uid) {
+  const c = connections.get(uid);
+  if (!c) return false;
+  for (const w of c) if (w.visible !== false) return true;
+  return false;
+}
+
 async function handleSeen(ws, userId, payload) {
   const { messageId, chatId } = payload;
+  if (ws.visible === false) return;
   try {
     if (chatId) {
       await messagesService.markAllSeen(chatId, userId);
@@ -363,6 +376,7 @@ async function handleSeen(ws, userId, payload) {
 
 async function handleChatOpen(ws, userId, payload) {
   activeChats.set(userId, payload.chatId);
+  if (ws.visible === false) return; // marked seen once the page is visible again
   try {
     await messagesService.markAllSeen(payload.chatId, userId);
     const msgs = await store.listMessages(payload.chatId, { limit: 100 });

@@ -43,6 +43,8 @@ export const useChatStore = create((set, get) => ({
     socket.connect();
     socket.on("_connected", () => set({ isConnected: true }));
     socket.on("_disconnected", () => set({ isConnected: false }));
+    // Back on screen: the open chat's messages that arrived while hidden are now seen.
+    socket.on("_visibility", ({ visible }) => { const c = get().activeChatId; if (visible && c) socket.markSeen(c); });
     socket.on("presence:init", ({ onlineUsers }) => set({ onlineUsers }));
     socket.on("presence:update", ({ userId, status }) => set((s) => ({ onlineUsers: { ...s.onlineUsers, [userId]: status } })));
 
@@ -55,7 +57,7 @@ export const useChatStore = create((set, get) => ({
         const chats = s.chats.map((c) =>
           c.id === cid ? { ...c, lastMessage: message, unreadCount: s.activeChatId === cid ? 0 : (c.unreadCount || 0) + 1, updatedAt: message.createdAt } : c
         ).sort((a, b) => new Date(b.lastMessage?.createdAt || b.createdAt) - new Date(a.lastMessage?.createdAt || a.createdAt));
-        if (s.activeChatId === cid) socket.markSeen(cid);
+        if (s.activeChatId === cid && socket.isVisible) socket.markSeen(cid);
         return { messages: msgs, chats };
       });
 
