@@ -72,7 +72,12 @@ async function _sendViaTest(phone, purpose) {
   const expiresAt = new Date(Date.now() + OTP_TTL_MS).toISOString();
   const saved     = await store.createOtp(phone, code, purpose, expiresAt);
   if (!saved) throw ApiError.internal("Could not create verification code. Please try again.");
-  console.log(`[otp:test] To: +${phone} | Code: ${code}`);
+  if (process.env.NODE_ENV === "production") {
+    // Never log the code or the number in production: the code is a working credential.
+    console.warn("[otp] SMS provider (Twilio Verify) is not configured — verification code was not sent by SMS.");
+  } else {
+    console.log(`[otp:test] To: +${phone} | Code: ${code}`);
+  }
   return { sent: true, provider: "test", dev: { code }, expiresAt };
 }
 

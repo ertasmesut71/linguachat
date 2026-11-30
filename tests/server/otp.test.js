@@ -172,3 +172,40 @@ describe("OTP API", () => {
     expect(res.body.message).toContain("Too many OTP requests");
   });
 });
+
+describe("OTP logging (no Twilio configured)", () => {
+  const savedNodeEnv = process.env.NODE_ENV;
+  let logSpy, warnSpy, store, otp;
+
+  beforeEach(() => {
+    ({ store } = buildApp()); // installs the in-memory store mock
+    otp = require("../../server/utils/otp");
+    logSpy = jest.spyOn(console, "log").mockImplementation(() => {});
+    warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    process.env.NODE_ENV = savedNodeEnv;
+    logSpy.mockRestore(); warnSpy.mockRestore();
+  });
+
+  const output = () => [...logSpy.mock.calls, ...warnSpy.mock.calls].map((a) => a.join(" ")).join("\n");
+
+  test("production: neither the code nor the phone number is logged; one warning; code not returned", async () => {
+    process.env.NODE_ENV = "production";
+    const res = await otp.requestOtp("+90 555 990 1234", "verify");
+    const saved = store._raw.otpCodes[store._raw.otpCodes.length - 1];
+    expect(res.dev).toBeUndefined();
+    expect(logSpy).not.toHaveBeenCalled();
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy.mock.calls[0][0]).toMatch(/not configured/);
+    expect(output()).not.toContain(saved.code);
+    expect(output()).not.toContain("905559901234");
+  });
+
+  test("development: the code is still logged for local testing", async () => {
+    process.env.NODE_ENV = "development";
+    const res = await otp.requestOtp("+90 555 990 5678", "verify");
+    expect(output()).toContain(`Code: ${res.dev.code}`);
+    expect(warnSpy).not.toHaveBeenCalled();
+  });
+});
