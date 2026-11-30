@@ -13,6 +13,9 @@ class ChatsService {
       try { await store.unhideChatForUser(existing.id, userId); } catch (_) {}
       const members = await store.getChatMembers(existing.id); return { ...existing, members, isNew: false }; }
 
+    // An existing chat with a deleted account can still be opened (history stays), a new one cannot.
+    if (other.deletedAt) throw ApiError.forbidden("This account has been deleted");
+
     const chat = await store.createChat({ type: "direct", createdBy: userId });
     const me = await store.findUserById(userId);
     await store.addChatMember({ chatId: chat.id, userId, role: "member", receiveLang: me?.primaryLang || "en", autoTranslate: true });
@@ -32,6 +35,7 @@ class ChatsService {
     for (const id of memberIds) {
       const u = await store.findUserById(id);
       if (!u) throw ApiError.notFound(`User ${id}`);
+      if (u.deletedAt) throw ApiError.forbidden("A deleted account cannot be added to a group");
     }
 
     const chat = await store.createChat({
@@ -84,6 +88,7 @@ class ChatsService {
 
     const user = await store.findUserById(newUserId);
     if (!user) throw ApiError.notFound("User");
+    if (user.deletedAt) throw ApiError.forbidden("A deleted account cannot be added to a group");
 
     await store.addChatMember({
       chatId, userId: newUserId, role: "member",

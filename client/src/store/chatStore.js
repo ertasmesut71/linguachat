@@ -111,13 +111,13 @@ export const useChatStore = create((set, get) => ({
     // open, auto-activate the LiveVoice overlay so incoming subtitle events
     // are rendered instead of silently dropped.
     // Real-time profile/bio updates — no refresh needed
-    socket.on("user:profile-updated", ({ userId, displayName, bio, avatarUrl, primaryLang, status }) => {
+    socket.on("user:profile-updated", ({ userId, displayName, bio, avatarUrl, primaryLang, status, deletedAt }) => {
       set((s) => ({
         chats: s.chats.map((c) => ({
           ...c,
           members: c.members?.map((m) =>
             m.userId === userId
-              ? { ...m, user: { ...m.user, displayName, bio, avatarUrl, primaryLang, status } }
+              ? { ...m, user: { ...m.user, displayName, bio, avatarUrl, primaryLang, status, ...(deletedAt ? { deletedAt } : {}) } }
               : m
           ),
         })),

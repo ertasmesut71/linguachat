@@ -1,7 +1,85 @@
 const store = require("../../db/store");
 const ApiError = require("../../utils/ApiError");
+const { comparePassword } = require("../../utils/hash");
+const otpService = require("../../utils/otp");
+const pubsub = require("../../utils/pubsub");
+const billingService = require("../billing/billing.service");
+const mediaService = require("../media/media.service");
+
+// Shown everywhere in place of a deleted account's name.
+const DELETED_USER_NAME = "Silinmiş kullanıcı";
+const DELETE_OTP_PURPOSE = "delete_account";
+// Avatars uploaded through /users/me/avatar are stored as /api/media/<fileId>
+const OWN_MEDIA_URL = /^\/api\/media\/([A-Za-z0-9_-]+)$/;
 
 class UsersService {
+  /**
+   * Account deletion, step 1 for passwordless (SMS-only) accounts: send a code
+   * to the signed-in user's OWN phone. Accounts with a password confirm with it.
+   */
+  async requestDeleteOtp(userId) {
+    const user = await this._loadWithPassword(userId);
+    if (user.passwordHash) throw ApiError.badRequest("This account has a password. Confirm the deletion with your password.");
+    if (!user.phoneNumber) throw ApiError.badRequest("No phone number on this account");
+    const result = await otpService.requestOtp(user.phoneNumber, DELETE_OTP_PURPOSE);
+    const { phone: _p, ...safe } = result; // the client already knows its own number
+    return safe;
+  }
+
+  /**
+   * Account deletion, step 2: re-authenticate, cancel Stripe, anonymize.
+   * Password accounts need `password`; SMS-only accounts need `otpCode`.
+   */
+  async deleteAccount(userId, { password, otpCode }) {
+    const user = await this._loadWithPassword(userId);
+
+    if (user.passwordHash) {
+      if (!password) throw ApiError.badRequest("Password is required to delete this account");
+      const ok = await comparePassword(password, user.passwordHash);
+      // 403, not 401: the session is valid, only the re-authentication failed
+      // (a 401 would make the client try a token refresh).
+      if (!ok) throw ApiError.forbidden("Incorrect password");
+    } else {
+      if (!otpCode) throw ApiError.badRequest("Verification code is required to delete this account");
+      if (!user.phoneNumber) throw ApiError.badRequest("No phone number on this account");
+      await otpService.verifyOtp(user.phoneNumber, otpCode, DELETE_OTP_PURPOSE);
+    }
+
+    // Before anything is changed: a failed cancellation (503) aborts the deletion.
+    const billing = await billingService.cancelSubscriptionsForUser(userId);
+
+    const result = await store.anonymizeUser(userId, { displayName: DELETED_USER_NAME });
+    if (!result) throw ApiError.notFound("User");
+
+    // Avatar file: best effort after commit (the DB no longer points to it).
+    const match = OWN_MEDIA_URL.exec(result.avatarUrl || "");
+    if (match) {
+      for (const fileId of [match[1], `${match[1]}_thumb`]) {
+        try { await mediaService.delete(fileId); } catch (err) {
+          console.error(`[account-delete] avatar file ${fileId} not removed: ${err?.message || err}`);
+        }
+      }
+    }
+
+    // Close the user's open sockets on every instance; refresh everyone else's view.
+    pubsub.publish("ws:force-logout", { userId, reason: "account_deleted" });
+    pubsub.publish("ws:profile-updated", {
+      userId, displayName: DELETED_USER_NAME, bio: "", avatarUrl: null, primaryLang: user.primaryLang, status: "offline", deletedAt: new Date().toISOString(),
+    });
+
+    return { deleted: true, transferredGroups: result.transferredGroups, subscriptionsCanceled: billing.canceled.length };
+  }
+
+  async _loadWithPassword(userId) {
+    const user = await store.findUserById(userId);
+    if (!user || user.deletedAt) throw ApiError.notFound("User");
+    const full = user.email
+      ? await store.findUserByEmailWithPassword(user.email)
+      : await store.findUserByPhoneWithPassword(user.phoneNumber);
+    if (!full || full.id !== userId) throw ApiError.notFound("User");
+    return full;
+  }
+
   /**
    * Get a user's public profile.
    */
@@ -91,3 +169,4 @@ class UsersService {
 }
 
 module.exports = new UsersService();
+module.exports.DELETED_USER_NAME = DELETED_USER_NAME;

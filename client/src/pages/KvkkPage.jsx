@@ -7,7 +7,7 @@ export default function KvkkPage() {
         <Link to="/register" style={{ color: "var(--accent)", fontSize: 13, textDecoration: "none" }}>← Kayıt sayfasına dön</Link>
       </div>
       <h1 style={{ fontSize: 24, fontWeight: 700, marginBottom: 8 }}>Kişisel Verilerin Korunması (KVKK)</h1>
-      <p style={{ color: "var(--text-secondary)", fontSize: 13, marginBottom: 32 }}>Son güncelleme: Kasım 2026</p>
+      <p style={{ color: "var(--text-secondary)", fontSize: 13, marginBottom: 32 }}>Son güncelleme: Aralık 2026</p>
 
       <h2 style={{ fontSize: 16, fontWeight: 600, marginTop: 28, marginBottom: 8 }}>1. Veri Sorumlusu</h2>
       <p style={{ fontSize: 14, color: "var(--text-secondary)" }}>LinguaChat uygulaması kapsamında kişisel verileriniz, 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) uyarınca <strong>Mesut Ertaş</strong> tarafından veri sorumlusu sıfatıyla işlenmektedir. İletişim: ertasmesut71@gmail.com</p>
@@ -22,10 +22,10 @@ export default function KvkkPage() {
       <p style={{ fontSize: 14, color: "var(--text-secondary)" }}>Verileriniz hizmetin sunulması amacıyla aşağıdaki yurt dışı hizmet sağlayıcılara aktarılabilir: yapay zeka ve çeviri için OpenAI ve Anthropic (ABD), ödeme işlemleri için Stripe (ABD), SMS doğrulama için Twilio (ABD), altyapı ve barındırma için Render (ABD; veritabanı Frankfurt, Almanya), medya dosyalarının (fotoğraf, video, sesli mesaj) saklanması için Cloudflare (ABD; veriler Batı Avrupa). Bu aktarımlar yalnızca hizmetin işleyişi için zorunlu olan ölçüde yapılır.</p>
 
       <h2 style={{ fontSize: 16, fontWeight: 600, marginTop: 28, marginBottom: 8 }}>5. Haklarınız</h2>
-      <p style={{ fontSize: 14, color: "var(--text-secondary)" }}>KVKK'nın 11. maddesi uyarınca; verilerinize erişme, düzeltme, silme talep etme, işlemeyi kısıtlama ve itiraz etme haklarına sahipsiniz. Bu haklarınızı kullanmak için aşağıdaki iletişim adresine başvurabilirsiniz.</p>
+      <p style={{ fontSize: 14, color: "var(--text-secondary)" }}>KVKK'nın 11. maddesi uyarınca; verilerinize erişme, düzeltme, silme talep etme, işlemeyi kısıtlama ve itiraz etme haklarına sahipsiniz. Bu haklarınızı kullanmak için aşağıdaki iletişim adresine başvurabilirsiniz. Hesabınızı uygulama içinden Profil &gt; Hesabımı sil adımıyla dilediğiniz zaman silebilirsiniz.</p>
 
       <h2 style={{ fontSize: 16, fontWeight: 600, marginTop: 28, marginBottom: 8 }}>6. Saklama Süresi</h2>
-      <p style={{ fontSize: 14, color: "var(--text-secondary)" }}>Verileriniz hesabınız aktif olduğu sürece saklanır. Silme talebi iletişim adresimize iletildiğinde verileriniz yasal yükümlülükler saklı kalmak kaydıyla silinir.</p>
+      <p style={{ fontSize: 14, color: "var(--text-secondary)" }}>Verileriniz hesabınız aktif olduğu sürece saklanır. Hesabınızı sildiğinizde ad, e-posta, telefon, şifre, profil fotoğrafı ve hakkınızda bilgisi, oturum ve bildirim kayıtlarınız, engelleme ve liste bilgileriniz silinir; aktif aboneliğiniz iptal edilir. Gönderdiğiniz mesajlar ve medya dosyaları, sohbetin diğer taraflarının kayıtlarının bütünlüğü için 'Silinmiş kullanıcı' adıyla saklanmaya devam eder. Açık rıza kaydınız (onay tarihi ve metin sürümü) yasal yükümlülükler kapsamında saklanır.</p>
 
       <h2 style={{ fontSize: 16, fontWeight: 600, marginTop: 28, marginBottom: 8 }}>7. İletişim</h2>
       <p style={{ fontSize: 14, color: "var(--text-secondary)" }}>KVKK kapsamındaki talepleriniz için: <strong>ertasmesut71@gmail.com</strong></p>

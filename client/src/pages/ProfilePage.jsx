@@ -7,9 +7,9 @@ import { getLanguage, getAvatarGradient, getInitials, USER_STATUSES } from "../l
 import LanguageSelect from "../components/ui/LanguageSelect";
 import Avatar from "../components/ui/Avatar";
 import Spinner from "../components/ui/Spinner";
-import { ArrowLeft, Check, Globe, Shield, Bell, Camera } from "lucide-react";
+import { ArrowLeft, Check, Globe, Shield, Bell, Camera, Trash2 } from "lucide-react";
 import { isPushSupported, getExistingSubscription, subscribeToPush, unsubscribeFromPush, fetchVapidPublicKey } from "../lib/push";
-import api, { mediaUrl } from "../api/client";
+import api, { mediaUrl, clearTokens } from "../api/client";
 
 export default function ProfilePage() {
   const navigate = useNavigate();
@@ -72,6 +72,51 @@ export default function ProfilePage() {
     setAvatarUploading(false);
     // Reset input so re-selecting the same file triggers onChange
     if (avatarInputRef.current) avatarInputRef.current.value = "";
+  };
+
+  // Account deletion (KVKK): idle → warning → verify → (deleted, signed out)
+  const [deleteStep, setDeleteStep] = useState("idle");
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteCode, setDeleteCode] = useState("");
+  const [deleteDevCode, setDeleteDevCode] = useState(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteError, setDeleteError] = useState(null);
+  const usesPassword = user?.hasPassword !== false;
+
+  const resetDelete = () => {
+    setDeleteStep("idle"); setDeletePassword(""); setDeleteCode(""); setDeleteDevCode(null); setDeleteError(null);
+  };
+
+  const handleDeleteContinue = async () => {
+    setDeleteError(null);
+    if (usesPassword) { setDeleteStep("verify"); return; }
+    setDeleteLoading(true);
+    try {
+      const res = await api.post("/users/me/delete/otp");
+      if (res.data?.dev?.code) setDeleteDevCode(res.data.dev.code);
+      setDeleteStep("verify");
+    } catch (err) {
+      setDeleteError(err?.message || "Doğrulama kodu gönderilemedi.");
+    }
+    setDeleteLoading(false);
+  };
+
+  const handleDeleteConfirm = async () => {
+    setDeleteError(null);
+    if (usesPassword && !deletePassword) { setDeleteError("Şifrenizi girin."); return; }
+    if (!usesPassword && deleteCode.length !== 6) { setDeleteError("6 haneli kodu girin."); return; }
+    setDeleteLoading(true);
+    try {
+      await api.post("/users/me/delete", usesPassword
+        ? { password: deletePassword, confirm: true }
+        : { otpCode: deleteCode, confirm: true });
+      clearTokens();
+      useAuthStore.setState({ user: null, error: null });
+      navigate("/login", { replace: true });
+    } catch (err) {
+      setDeleteError(err?.message || "Hesap silinemedi. Lütfen tekrar deneyin.");
+      setDeleteLoading(false);
+    }
   };
 
   // E2 — Push notifications
@@ -645,6 +690,80 @@ export default function ProfilePage() {
                   : "—"}
               </span>
             </div>
+          </div>
+
+          {/* Account deletion (KVKK) */}
+          <div
+            style={{
+              marginTop: 32,
+              marginBottom: 32,
+              padding: "16px",
+              background: "var(--surface)",
+              border: "1px solid var(--red)",
+              borderRadius: "var(--radius-md)",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, fontWeight: 600, color: "var(--red)", textTransform: "uppercase", letterSpacing: "0.8px", marginBottom: 12 }}>
+              <Trash2 size={14} />
+              Hesabı Sil
+            </div>
+
+            {deleteStep === "idle" && (
+              <button type="button" className="btn" onClick={() => setDeleteStep("warning")}
+                style={{ background: "var(--red-soft)", color: "var(--red)", border: "1px solid var(--red)" }}>
+                Hesabımı sil
+              </button>
+            )}
+
+            {deleteStep === "warning" && (
+              <div style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.6 }}>
+                <ul style={{ margin: "0 0 12px 18px", padding: 0 }}>
+                  <li>Adınız, e-posta/telefonunuz, şifreniz, profil fotoğrafınız ve hakkınızda bilgisi silinir.</li>
+                  <li>Gönderdiğiniz mesajlar karşı tarafta <strong>"Silinmiş kullanıcı"</strong> adıyla kalır.</li>
+                  <li>Aktif aboneliğiniz iptal edilir. Sahibi olduğunuz gruplar başka bir üyeye devredilir.</li>
+                  <li><strong>Bu işlem geri alınamaz.</strong></li>
+                </ul>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button type="button" className="btn" onClick={resetDelete} disabled={deleteLoading}>Vazgeç</button>
+                  <button type="button" className="btn" onClick={handleDeleteContinue} disabled={deleteLoading}
+                    style={{ background: "var(--red)", color: "white", border: "1px solid var(--red)" }}>
+                    {deleteLoading ? <Spinner size="sm" /> : "Devam et"}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {deleteStep === "verify" && (
+              <div style={{ fontSize: 13, color: "var(--text-secondary)" }}>
+                {usesPassword ? (
+                  <>
+                    <label className="form-label" htmlFor="delete-password">Onaylamak için şifrenizi girin</label>
+                    <input id="delete-password" type="password" className="form-input" autoComplete="current-password"
+                      value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} />
+                  </>
+                ) : (
+                  <>
+                    <label className="form-label" htmlFor="delete-code">Telefonunuza gönderilen 6 haneli kod</label>
+                    <input id="delete-code" type="text" inputMode="numeric" maxLength={6} className="form-input" autoComplete="one-time-code"
+                      value={deleteCode} onChange={(e) => setDeleteCode(e.target.value.replace(/\D/g, ""))} />
+                    {deleteDevCode && (
+                      <div style={{ marginTop: 6, fontSize: 11, color: "var(--text-tertiary)" }}>Geliştirme kodu: {deleteDevCode}</div>
+                    )}
+                  </>
+                )}
+                <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+                  <button type="button" className="btn" onClick={resetDelete} disabled={deleteLoading}>Vazgeç</button>
+                  <button type="button" className="btn" onClick={handleDeleteConfirm} disabled={deleteLoading}
+                    style={{ background: "var(--red)", color: "white", border: "1px solid var(--red)" }}>
+                    {deleteLoading ? <Spinner size="sm" /> : "Hesabı kalıcı olarak sil"}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {deleteError && (
+              <div role="alert" style={{ marginTop: 8, fontSize: 12, color: "var(--red)" }}>{deleteError}</div>
+            )}
           </div>
         </div>
       </div>

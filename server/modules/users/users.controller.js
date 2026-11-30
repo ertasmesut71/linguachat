@@ -161,6 +161,30 @@ const usersController = {
   },
 
   /**
+   * POST /api/users/me/delete/otp — send an account-deletion code to the
+   * signed-in user's own phone (SMS-only accounts).
+   */
+  async requestDeleteOtp(req, res, next) {
+    try {
+      const result = await usersService.requestDeleteOtp(req.userId);
+      res.json({ status: "success", data: result });
+    } catch (err) { next(err); }
+  },
+
+  /**
+   * POST /api/users/me/delete — body { password } or { otpCode }, plus { confirm: true }.
+   * Anonymizes the account (KVKK); messages stay as "Silinmiş kullanıcı".
+   */
+  async deleteMyAccount(req, res, next) {
+    try {
+      const { password, otpCode } = req.body;
+      const result = await usersService.deleteAccount(req.userId, { password, otpCode });
+      res.clearCookie("refreshToken", { path: "/api/auth" });
+      res.json({ status: "success", data: result });
+    } catch (err) { next(err); }
+  },
+
+  /**
    * POST /api/users/:id/block
    */
   async getBlockStatus(req, res, next) {

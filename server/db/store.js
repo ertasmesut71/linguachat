@@ -88,6 +88,80 @@ const store = {
   },
 
   /**
+   * Account deletion (KVKK) — anonymize in ONE transaction.
+   * The users row stays (messages.sender_id is ON DELETE RESTRICT), so messages,
+   * their media and direct chats remain and show the anonymized name.
+   * Removed: sessions, reset tokens, push subscriptions, device pairings, blocks
+   * (both ways), the user's hidden/starred marks, chat lists, OTP codes, group
+   * memberships. A group the user owned passes to its oldest admin, else its
+   * oldest member. Reports are kept (moderation record).
+   * @returns {Promise<{ avatarUrl: string|null, transferredGroups: Array<{chatId, newOwnerId}>, groupChatIds: string[] }|null>}
+   *          null when the user does not exist or is already deleted.
+   */
+  async anonymizeUser(userId, { displayName }) {
+    return prisma.$transaction(async (tx) => {
+      const user = await tx.user.findUnique({ where: { id: userId } });
+      if (!user || user.deletedAt) return null;
+
+      const groupMemberships = await tx.chatMember.findMany({
+        where: { userId, chat: { type: "group" } },
+        select: { chatId: true, role: true },
+      });
+      const transferredGroups = [];
+      for (const m of groupMemberships) {
+        if (m.role !== "owner") continue;
+        const others = await tx.chatMember.findMany({
+          where: { chatId: m.chatId, userId: { not: userId } },
+          orderBy: { joinedAt: "asc" },
+          select: { userId: true, role: true },
+        });
+        const heir = others.find((o) => o.role === "admin") || others[0];
+        if (heir) {
+          await tx.chatMember.update({
+            where: { chatId_userId: { chatId: m.chatId, userId: heir.userId } },
+            data: { role: "owner" },
+          });
+          transferredGroups.push({ chatId: m.chatId, newOwnerId: heir.userId });
+        }
+      }
+      await tx.chatMember.deleteMany({ where: { userId, chat: { type: "group" } } });
+
+      await tx.refreshToken.deleteMany({ where: { userId } });
+      await tx.passwordResetToken.deleteMany({ where: { userId } });
+      await tx.pushSubscription.deleteMany({ where: { userId } });
+      await tx.pairingToken.deleteMany({ where: { approvedUserId: userId } });
+      await tx.blockedUser.deleteMany({ where: { OR: [{ blockerId: userId }, { blockedId: userId }] } });
+      await tx.hiddenMessage.deleteMany({ where: { userId } });
+      await tx.starredMessage.deleteMany({ where: { userId } });
+      await tx.chatListMember.deleteMany({ where: { list: { is: { userId } } } });
+      await tx.chatList.deleteMany({ where: { userId } });
+      if (user.phoneNumber) await tx.otpCode.deleteMany({ where: { phone: user.phoneNumber } });
+
+      // kvkkAcceptedAt / kvkkVersion are intentionally kept (proof of consent).
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          deletedAt: new Date(),
+          displayName,
+          email: null,
+          phoneNumber: null,
+          passwordHash: null,
+          avatarUrl: null,
+          bio: "",
+          subscriptionStatus: null,
+          status: "offline",
+        },
+      });
+
+      return {
+        avatarUrl: user.avatarUrl,
+        transferredGroups,
+        groupChatIds: groupMemberships.map((m) => m.chatId),
+      };
+    }, { maxWait: 10000, timeout: 30000 });
+  },
+
+  /**
    * Dedicated password-update method. Bypasses the safe-field filter in
    * updateUser() because the auth service needs to write a new hash.
    */
@@ -117,7 +191,8 @@ const store = {
 
   async listUsers({ excludeId, limit = 50, offset = 0 } = {}) {
     const users = await prisma.user.findMany({
-      where: excludeId ? { id: { not: excludeId } } : undefined,
+      // Deleted (anonymized) accounts never show up in user lists
+      where: excludeId ? { id: { not: excludeId }, deletedAt: null } : { deletedAt: null },
       orderBy: { displayName: "asc" },
       take: limit,
       skip: offset,
@@ -143,6 +218,8 @@ const store = {
         AND: [
           excludeId ? { id: { not: excludeId } } : {},
           { OR: orConditions },
+          // Deleted (anonymized) accounts are never found by search
+          { deletedAt: null },
         ],
       },
     });
@@ -1087,7 +1164,7 @@ const store = {
                 email, avatar_url AS "avatarUrl", bio, primary_lang AS "primaryLang",
                 status, created_at AS "createdAt"
          FROM users
-         WHERE phone_number = ANY($1::text[])`,
+         WHERE phone_number = ANY($1::text[]) AND deleted_at IS NULL`,
         phones
       );
       return rows || [];
@@ -1407,6 +1484,9 @@ const store = {
 function sanitizeUser(user) {
   if (!user) return null;
   const { passwordHash, ...safe } = user;
+  // Own record only (stripped for others by publicUser): lets the client pick
+  // password vs. SMS re-authentication without ever seeing the hash.
+  safe.hasPassword = !!passwordHash;
   // Normalize dates to ISO strings for consistency with previous API
   if (safe.createdAt instanceof Date) safe.createdAt = safe.createdAt.toISOString();
   if (safe.updatedAt instanceof Date) safe.updatedAt = safe.updatedAt.toISOString();

@@ -2,6 +2,7 @@ const { Router } = require("express");
 const { z } = require("zod");
 const { validate } = require("../../middleware/validate");
 const { authenticate } = require("../../middleware/authenticate");
+const { authLimiter, otpLimiter } = require("../../middleware/rateLimit");
 const usersController = require("./users.controller");
 
 const router = Router();
@@ -53,6 +54,15 @@ const updateLanguageSchema = z.object({
   }),
 });
 
+// Account deletion (KVKK): re-authenticate with password OR the SMS code.
+const deleteAccountSchema = z.object({
+  password: z.string().min(1).max(128).optional(),
+  otpCode: z.string().length(6, "Code must be 6 digits").optional(),
+  confirm: z.literal(true, {
+    errorMap: () => ({ message: "Deletion must be confirmed" }),
+  }),
+});
+
 // ─── Routes ───
 
 // Current user profile
@@ -61,6 +71,8 @@ router.patch("/me/profile", validate(updateProfileSchema), usersController.updat
 router.patch("/me/status", validate(updateStatusSchema), usersController.updateMyStatus);
 router.patch("/me/language", validate(updateLanguageSchema), usersController.updateMyLanguage);
 router.post("/me/avatar", usersController.uploadAvatar);
+router.post("/me/delete/otp", otpLimiter, usersController.requestDeleteOtp);
+router.post("/me/delete", authLimiter, validate(deleteAccountSchema), usersController.deleteMyAccount);
 
 // User discovery
 router.get("/search", usersController.searchUsers);

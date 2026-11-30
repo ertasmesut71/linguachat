@@ -53,7 +53,9 @@ async function authenticate(req, res, next) {
 
     // Load user from store
     const user = await store.findUserById(decoded.sub);
-    if (!user) {
+    // A deleted (anonymized) account keeps its row, so an unexpired token must
+    // still be rejected here.
+    if (!user || user.deletedAt) {
       throw ApiError.unauthorized("User no longer exists");
     }
 

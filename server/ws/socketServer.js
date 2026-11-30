@@ -57,6 +57,7 @@ function createSocketServer(httpServer) {
     const userId = decoded.sub;
     const user = await store.findUserById(userId);
     if (!user) { ws.close(4001, "User not found"); return; }
+    if (user.deletedAt) { ws.close(4003, "Account deleted"); return; }
 
     ws.userId = userId;
     ws.isAlive = true;
@@ -156,6 +157,10 @@ async function handleSendMessage(ws, userId, payload) {
       const members = await store.getChatMembers(chatId);
       const otherMember = members.find((m) => m.userId !== userId);
       if (otherMember) {
+        if (otherMember.user?.deletedAt) {
+          send(ws, "message:error", { tempId, error: "This account has been deleted", code: "USER_DELETED" });
+          return;
+        }
         const blocked = await store.isBlockedEitherWay(userId, otherMember.userId);
         if (blocked) {
           send(ws, "message:error", { tempId, error: "Cannot send message — blocked relationship", code: "USER_BLOCKED" });
@@ -221,6 +226,10 @@ async function handleVoiceSend(ws, userId, payload) {
       const members = await store.getChatMembers(chatId);
       const otherMember = members.find((m) => m.userId !== userId);
       if (otherMember) {
+        if (otherMember.user?.deletedAt) {
+          send(ws, "message:error", { tempId, error: "This account has been deleted", code: "USER_DELETED" });
+          return;
+        }
         const blocked = await store.isBlockedEitherWay(userId, otherMember.userId);
         if (blocked) {
           send(ws, "message:error", { tempId, error: "Cannot send message — blocked relationship", code: "USER_BLOCKED" });
@@ -579,10 +588,20 @@ function _initPubsub() {
 
   // Real-time profile updates — broadcast to all connected users
   pubsub.subscribe("ws:profile-updated", (msg) => {
-    const { userId, displayName, bio, avatarUrl, primaryLang, status } = msg;
+    const { userId, displayName, bio, avatarUrl, primaryLang, status, deletedAt } = msg;
     for (const [u] of connections) {
       if (u === userId) continue;
-      _sendLocal(u, "user:profile-updated", { userId, displayName, bio, avatarUrl, primaryLang, status });
+      _sendLocal(u, "user:profile-updated", { userId, displayName, bio, avatarUrl, primaryLang, status, ...(deletedAt ? { deletedAt } : {}) });
+    }
+  });
+
+  // Account deletion — close every open connection of that user on this instance.
+  // 4003 tells the client not to reconnect and to sign out.
+  pubsub.subscribe("ws:force-logout", (msg) => {
+    const conns = connections.get(msg.userId);
+    if (!conns) return;
+    for (const ws of [...conns]) {
+      try { ws.close(4003, "Account deleted"); } catch (_) {}
     }
   });
 

@@ -43,6 +43,7 @@ function createMemoryStore() {
   function sanitize(user) {
     if (!user) return null;
     const { passwordHash, ...safe } = user;
+    safe.hasPassword = !!passwordHash;
     return safe;
   }
 
@@ -65,6 +66,7 @@ function createMemoryStore() {
         primaryLang: data.primaryLang || "en",
         kvkkAcceptedAt: data.kvkkAcceptedAt ? new Date(data.kvkkAcceptedAt).toISOString() : null,
         kvkkVersion: data.kvkkVersion || null,
+        deletedAt: null,
         lastSeenAt: now,
         createdAt: now,
         updatedAt: now,
@@ -132,7 +134,7 @@ function createMemoryStore() {
     },
 
     async listUsers({ excludeId, limit = 50 } = {}) {
-      const all = [...users.values()].filter((u) => u.id !== excludeId);
+      const all = [...users.values()].filter((u) => u.id !== excludeId && !u.deletedAt);
       return all.slice(0, limit).map(sanitize);
     },
 
@@ -140,7 +142,7 @@ function createMemoryStore() {
       const q = (query || "").toLowerCase();
       const phoneQ = q.replace(/[^\d]/g, "");
       return [...users.values()]
-        .filter((u) => u.id !== excludeId)
+        .filter((u) => u.id !== excludeId && !u.deletedAt)
         .filter((u) => {
           if (u.displayName.toLowerCase().includes(q)) return true;
           if (u.email && u.email.toLowerCase().includes(q)) return true;
@@ -642,8 +644,47 @@ function createMemoryStore() {
       if (!phones || phones.length === 0) return [];
       const phoneSet = new Set(phones);
       return [...users.values()]
-        .filter((u) => u.phoneNumber && phoneSet.has(u.phoneNumber))
+        .filter((u) => u.phoneNumber && phoneSet.has(u.phoneNumber) && !u.deletedAt)
         .map(sanitize);
+    },
+
+    // ─── Account deletion (mirrors store.anonymizeUser) ───
+    async anonymizeUser(userId, { displayName }) {
+      const u = users.get(userId);
+      if (!u || u.deletedAt) return null;
+      const groupMemberships = [...chatMembers.values()]
+        .filter((m) => m.userId === userId && chats.get(m.chatId)?.type === "group");
+      const transferredGroups = [];
+      for (const m of groupMemberships) {
+        if (m.role !== "owner") continue;
+        const others = [...chatMembers.values()]
+          .filter((o) => o.chatId === m.chatId && o.userId !== userId)
+          .sort((a, b) => String(a.joinedAt).localeCompare(String(b.joinedAt)));
+        const heir = others.find((o) => o.role === "admin") || others[0];
+        if (heir) { heir.role = "owner"; transferredGroups.push({ chatId: m.chatId, newOwnerId: heir.userId }); }
+      }
+      for (const m of groupMemberships) chatMembers.delete(`${m.chatId}:${userId}`);
+      for (const [k, t] of refreshTokens) if (t.userId === userId) refreshTokens.delete(k);
+      for (const [k, t] of passwordResetTokens) if (t.userId === userId) passwordResetTokens.delete(k);
+      for (const [k, s] of pushSubscriptions) if (s.userId === userId) pushSubscriptions.delete(k);
+      for (const [k, p] of pairingTokens) if (p.approvedUserId === userId) pairingTokens.delete(k);
+      for (const [k, b] of blockedUsers) if (b.blockerId === userId || b.blockedId === userId) blockedUsers.delete(k);
+      for (const k of [...hiddenMessages]) if (k.endsWith(`:${userId}`)) hiddenMessages.delete(k);
+      for (const k of [...starredMessages]) if (k.endsWith(`:${userId}`)) starredMessages.delete(k);
+      for (const [listId, l] of chatLists) {
+        if (l.userId !== userId) continue;
+        for (const [k, item] of chatListMembers) if (item.listId === listId) chatListMembers.delete(k);
+        chatLists.delete(listId);
+      }
+      if (u.phoneNumber) {
+        for (let i = otpCodes.length - 1; i >= 0; i--) if (otpCodes[i].phone === u.phoneNumber) otpCodes.splice(i, 1);
+      }
+      const avatarUrl = u.avatarUrl;
+      Object.assign(u, {
+        deletedAt: new Date().toISOString(), displayName, email: null, phoneNumber: null, passwordHash: null,
+        avatarUrl: null, bio: "", subscriptionStatus: null, status: "offline", updatedAt: new Date().toISOString(),
+      });
+      return { avatarUrl, transferredGroups, groupChatIds: groupMemberships.map((m) => m.chatId) };
     },
 
     // ─── Feature A: Starred Messages ───
@@ -807,7 +848,7 @@ function createMemoryStore() {
       return chatListMembers.delete(`${listId}:${chatId}`);
     },
 
-    _raw: { users, chats, chatMembers, messages, receipts, translations, refreshTokens, passwordResetTokens, pairingTokens, pushSubscriptions, blockedUsers, reports, otpCodes, chatLists, chatListMembers },
+    _raw: { users, chats, chatMembers, messages, receipts, translations, refreshTokens, passwordResetTokens, pairingTokens, pushSubscriptions, blockedUsers, reports, otpCodes, chatLists, chatListMembers, hiddenMessages, starredMessages },
   };
 
   return store;

@@ -15,6 +15,7 @@ const messagesController = {
         const members = await store.getChatMembers(chatId);
         const other = members.find((m) => m.userId !== req.userId);
         if (other) {
+          if (other.user?.deletedAt) throw ApiError.forbidden("This account has been deleted");
           const blocked = await store.isBlockedEitherWay(req.userId, other.userId);
           if (blocked) throw ApiError.forbidden("Cannot send message — blocked relationship");
         }

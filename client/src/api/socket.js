@@ -1,4 +1,4 @@
-import { getAccessToken } from "./client";
+import { getAccessToken, clearTokens } from "./client";
 
 const SYNC_ANCHOR_KEY = "linguachat_sync_anchor";
 
@@ -115,6 +115,13 @@ class SocketClient {
     this.ws.onclose = (ev) => {
       this.isConnecting = false;
       this.emit("_disconnected", { code: ev.code });
+      // 4003 = account deleted (server closes every session): sign out, never reconnect.
+      if (ev.code === 4003) {
+        this.intentionalClose = true;
+        clearTokens();
+        if (window.location.pathname !== "/login") window.location.assign("/login");
+        return;
+      }
       if (!this.intentionalClose && ev.code !== 4001) this.scheduleReconnect();
     };
     this.ws.onerror = () => { this.isConnecting = false; };

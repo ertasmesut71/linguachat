@@ -69,6 +69,33 @@ class BillingService {
     await store.updateUser(userId, { subscriptionStatus: newStatus });
     return { received: true, type: event.type, handled: true };
   }
+
+  /**
+   * Account deletion: cancel every live Stripe subscription of this user.
+   * Subscriptions are found by the metadata.userId set in createCheckoutSession
+   * (no subscription id is stored locally). Throws 503 on any Stripe error so
+   * the caller can refuse to delete the account — a deleted account must never
+   * keep being charged.
+   * @returns {{ skipped: boolean, canceled: string[] }}
+   */
+  async cancelSubscriptionsForUser(userId) {
+    if (!process.env.STRIPE_SECRET_KEY) return { skipped: true, canceled: [] };
+    const LIVE = new Set(["active", "trialing", "past_due", "unpaid", "incomplete"]);
+    try {
+      const stripe = getStripe();
+      const found = await stripe.subscriptions.search({ query: `metadata['userId']:'${userId}'`, limit: 100 });
+      const canceled = [];
+      for (const sub of found.data || []) {
+        if (!LIVE.has(sub.status)) continue;
+        await stripe.subscriptions.cancel(sub.id);
+        canceled.push(sub.id);
+      }
+      return { skipped: false, canceled };
+    } catch (err) {
+      console.error("[billing] subscription cancel for account deletion failed:", err?.message || err);
+      throw ApiError.unavailable("Could not cancel your subscription. Your account was not deleted — please try again later.");
+    }
+  }
 }
 
 module.exports = new BillingService();

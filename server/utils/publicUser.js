@@ -5,7 +5,9 @@
  * (user lists, search, chat members, message senders). The user's own record
  * (/auth/me, login, register, profile updates) keeps these fields.
  */
-const PRIVATE_FIELDS = ["passwordHash", "email", "phoneNumber", "subscriptionStatus", "kvkkAcceptedAt", "kvkkVersion"];
+const PRIVATE_FIELDS = ["passwordHash", "email", "phoneNumber", "subscriptionStatus", "kvkkAcceptedAt", "kvkkVersion", "hasPassword"];
+// deletedAt is deliberately public: clients use it to render "Silinmiş kullanıcı"
+// and to disable the composer in a direct chat with a deleted account.
 
 function publicUser(user) {
   if (!user) return null;

@@ -9,8 +9,11 @@ export default function MessageInput({ onVoiceRecord }) {
   const [originalText, setOriginalText] = useState(null);
   const ref = useRef(null);
   const typingTimeout = useRef(null);
-  const { sendMessage, emitTyping, emitStopTyping, activeChatId, voiceSending, smartReplies, smartRepliesLoading, fetchSmartReplies, replyTo, clearReplyTo, isChatBlocked, getDraft, setDraft, clearDraft } = useChatStore();
+  const { sendMessage, emitTyping, emitStopTyping, activeChatId, voiceSending, smartReplies, smartRepliesLoading, fetchSmartReplies, replyTo, clearReplyTo, isChatBlocked, getDraft, setDraft, clearDraft, chats } = useChatStore();
   const blocked = isChatBlocked(activeChatId);
+  // Direct chat with a deleted account: history stays readable, sending is not possible.
+  const activeChat = chats?.find((c) => c.id === activeChatId);
+  const otherDeleted = activeChat?.type === "direct" && activeChat.members?.some((m) => m.user?.deletedAt);
   const prevChatId = useRef(null);
 
   // Pack D: save draft when switching chats, restore draft on new chat
@@ -71,6 +74,16 @@ export default function MessageInput({ onVoiceRecord }) {
   const handleKeyDown = useCallback((e) => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); }
   }, [handleSend]);
+
+  if (otherDeleted) {
+    return (
+      <div style={{ borderTop: "1px solid var(--border)", background: "var(--bg-secondary)", padding: "14px 24px", textAlign: "center" }}>
+        <div style={{ fontSize: 13, color: "var(--text-tertiary)", fontWeight: 500 }}>
+          Bu hesap silindi. Mesaj gönderemezsiniz.
+        </div>
+      </div>
+    );
+  }
 
   if (blocked) {
     return (

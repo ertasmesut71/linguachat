@@ -65,6 +65,7 @@ model User {
   subscriptionStatus String? @default("free") @map("subscription_status") @db.VarChar(20)
   kvkkAcceptedAt DateTime? @map("kvkk_accepted_at") @db.Timestamptz()
   kvkkVersion    String?   @map("kvkk_version")
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz()
   lastSeenAt   DateTime   @default(now()) @map("last_seen_at") @db.Timestamptz()
   createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz()
