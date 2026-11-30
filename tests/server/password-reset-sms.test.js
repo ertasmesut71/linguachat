@@ -320,6 +320,83 @@ describe("WebSocket — session revoked", () => {
   });
 });
 
+describe("SMS reset — per-number limit in the database", () => {
+  let app, store;
+  beforeEach(() => { ({ app, store } = buildApp()); });
+  const svc = () => require("../../server/modules/auth/auth.service");
+
+  test("rows hold only an HMAC-SHA256 hash of the number + purpose (never the number)", async () => {
+    await registerPhonePw(app);
+    await requestCode(app, PHONE);
+    await requestCode(app, "+90 555 610 9999"); // unregistered numbers count too
+    const rows = store._raw.smsRateLimits;
+    expect(rows).toHaveLength(2);
+    for (const r of rows) {
+      expect(r.phoneHash).toMatch(/^[0-9a-f]{64}$/);
+      expect(r.purpose).toBe("reset_password");
+      expect(JSON.stringify(r)).not.toContain("5556100001");
+      expect(JSON.stringify(r)).not.toContain("5556109999");
+    }
+    expect(rows[0].phoneHash).not.toBe(rows[1].phoneHash);
+  });
+
+  test("the limit survives a restart (fresh module instance, same database)", async () => {
+    await registerPhonePw(app);
+    for (let i = 0; i < 5; i++) svc().requestPasswordResetSms(PHONE);
+    await svc()._flushBackgroundForTests();
+    expect(store._raw.otpCodes.filter((o) => o.purpose === "reset_password")).toHaveLength(5);
+
+    // "Restart": new auth.service module, same store
+    jest.resetModules();
+    jest.doMock(path.resolve(__dirname, "../../server/db/store.js"), () => store, { virtual: false });
+    const fresh = require("../../server/modules/auth/auth.service");
+    fresh.requestPasswordResetSms(PHONE);
+    await fresh._flushBackgroundForTests();
+    expect(store._raw.otpCodes.filter((o) => o.purpose === "reset_password")).toHaveLength(5);
+  });
+
+  test("only the last 10 minutes count", async () => {
+    await registerPhonePw(app);
+    for (let i = 0; i < 5; i++) svc().requestPasswordResetSms(PHONE);
+    await svc()._flushBackgroundForTests();
+    for (const r of store._raw.smsRateLimits) r.createdAt = new Date(Date.now() - 11 * 60 * 1000);
+    // otp.js test-SMS mode has its own 5/10 min cap on stored codes — age those too
+    for (const o of store._raw.otpCodes) o.createdAt = new Date(Date.now() - 11 * 60 * 1000).toISOString();
+    await requestCode(app, PHONE);
+    expect(store._raw.otpCodes.filter((o) => o.purpose === "reset_password")).toHaveLength(6);
+  });
+
+  test("a database error fails closed: no SMS, same response, number not logged", async () => {
+    await registerPhonePw(app);
+    const spy = jest.spyOn(store, "countRecentSmsRateLimits").mockRejectedValue(new Error("db down"));
+    const err = jest.spyOn(console, "error").mockImplementation(() => {});
+    const res = await requestCode(app, PHONE);
+    expect(res.status).toBe(200);
+    expect(store._raw.otpCodes.some((o) => o.purpose === "reset_password")).toBe(false);
+    expect(err.mock.calls.map((a) => a.join(" ")).join("\n")).not.toContain("5556100001");
+    spy.mockRestore(); err.mockRestore();
+  });
+
+  test("purgeOldSmsRateLimits deletes rows older than 1 hour, keeps recent ones", async () => {
+    await requestCode(app, PHONE);
+    await requestCode(app, "+90 555 610 9999");
+    store._raw.smsRateLimits[0].createdAt = new Date(Date.now() - 61 * 60 * 1000);
+    expect(await svc().purgeOldSmsRateLimits()).toBe(1);
+    expect(store._raw.smsRateLimits).toHaveLength(1);
+  });
+
+  test("migration only creates the new table and its indexes", () => {
+    const sql = fs.readFileSync(path.join(ROOT, "server/db/prisma/migrations/20261204000000_add_sms_rate_limits/migration.sql"), "utf8");
+    const statements = sql.split("\n").filter((l) => l.trim() && !l.trim().startsWith("--")).join("\n").split(";").map((s) => s.trim()).filter(Boolean);
+    expect(statements).toHaveLength(3);
+    expect(statements[0]).toMatch(/^CREATE TABLE IF NOT EXISTS "sms_rate_limits"/);
+    expect(statements[1]).toMatch(/^CREATE INDEX IF NOT EXISTS "idx_sms_rate_limits_lookup" ON "sms_rate_limits"/);
+    expect(statements[2]).toMatch(/^CREATE INDEX IF NOT EXISTS "idx_sms_rate_limits_created" ON "sms_rate_limits"/);
+    expect(sql).not.toMatch(/\b(DROP|DELETE|UPDATE|TRUNCATE|ALTER)\b/i);
+    expect(sql).not.toMatch(/"phone"\s/); // no plain-number column
+  });
+});
+
 describe("Migration", () => {
   test("only adds the nullable password_changed_at column", () => {
     const sql = fs.readFileSync(path.join(ROOT, "server/db/prisma/migrations/20261202000000_add_password_changed_at/migration.sql"), "utf8");

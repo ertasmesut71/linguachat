@@ -11,26 +11,25 @@ const { closeUserSockets, isTokenRevoked } = require("../../utils/sessions");
 const SMS_RESET_PURPOSE = "reset_password";
 
 // Per-number limit for SMS reset requests, applied in the background (the
-// IP-based otpLimiter on the route still applies in front). In-memory, per
-// instance: 5 requests per number per 10 minutes.
+// IP-based otpLimiter on the route still applies in front). Stored in the
+// database (sms_rate_limits) so it holds across restarts and instances:
+// 5 requests per number per 10 minutes. Only an HMAC-SHA256 of the number is
+// stored. Rows are purged periodically (see purgeOldSmsRateLimits).
 const RESET_SMS_MAX_PER_NUMBER = 5;
 const RESET_SMS_WINDOW_MS = 10 * 60 * 1000;
-const resetSmsAttempts = new Map(); // phone -> [timestamps]
+const SMS_RATE_LIMIT_RETENTION_MS = 60 * 60 * 1000; // rows older than this are deleted
 const pendingResetSms = new Set();  // in-flight background jobs (tests flush them)
 
-function allowResetSmsForNumber(phone, now = Date.now()) {
-  if (resetSmsAttempts.size > 10000) {
-    for (const [p, list] of resetSmsAttempts) {
-      if (!list.some((t) => now - t < RESET_SMS_WINDOW_MS)) resetSmsAttempts.delete(p);
-    }
-  }
-  const recent = (resetSmsAttempts.get(phone) || []).filter((t) => now - t < RESET_SMS_WINDOW_MS);
-  if (recent.length >= RESET_SMS_MAX_PER_NUMBER) {
-    resetSmsAttempts.set(phone, recent);
-    return false;
-  }
-  recent.push(now);
-  resetSmsAttempts.set(phone, recent);
+function hashPhoneForRateLimit(phone) {
+  return crypto.createHmac("sha256", process.env.JWT_SECRET || "").update(`sms-rate:${phone}`).digest("hex");
+}
+
+// Throws on a DB error — the background job then sends nothing (fails closed).
+async function allowResetSmsForNumber(phone) {
+  const phoneHash = hashPhoneForRateLimit(phone);
+  const recent = await store.countRecentSmsRateLimits(phoneHash, SMS_RESET_PURPOSE, RESET_SMS_WINDOW_MS);
+  if (recent >= RESET_SMS_MAX_PER_NUMBER) return false;
+  await store.recordSmsRateLimit(phoneHash, SMS_RESET_PURPOSE);
   return true;
 }
 
@@ -323,11 +322,16 @@ class AuthService {
   }
 
   async _sendResetSmsInBackground(phone) {
-    if (!allowResetSmsForNumber(phone)) return; // per-number limit — silent
+    if (!(await allowResetSmsForNumber(phone))) return; // per-number limit — silent
     const user = await store.findUserByPhone(phone);
     if (!user || user.deletedAt) return;
     // otp.js never logs the code or the number in production
     await otpService.requestOtp(phone, SMS_RESET_PURPOSE);
+  }
+
+  /** Delete SMS rate-limit rows older than the retention period (run hourly). */
+  async purgeOldSmsRateLimits() {
+    return store.deleteOldSmsRateLimits(SMS_RATE_LIMIT_RETENTION_MS);
   }
 
   /** Tests only: wait until every background reset-SMS job has finished. */

@@ -36,6 +36,7 @@ function createMemoryStore() {
   const starredMessages = new Set();     // key: "messageId:userId" (per-user stars)
   const pinnedMessages = new Map();      // key: chatId -> Map(messageId -> pin record)
   const otpCodes = [];                   // { id, phone, code, purpose, attempts, maxAttempts, consumed, expiresAt, createdAt }
+  const smsRateLimits = [];              // { id, phoneHash, purpose, createdAt } — never a plain number
   // Pack C: Custom Lists
   const chatLists = new Map();           // key: listId
   const chatListMembers = new Map();     // key: `${listId}:${chatId}`
@@ -651,6 +652,23 @@ function createMemoryStore() {
       return otpCodes.filter((o) => o.phone === phone && new Date(o.createdAt).getTime() > since).length;
     },
 
+    // ─── SMS rate limit (hashed numbers only) ───
+    async countRecentSmsRateLimits(phoneHash, purpose, windowMs) {
+      const since = Date.now() - windowMs;
+      return smsRateLimits.filter((r) => r.phoneHash === phoneHash && r.purpose === purpose && r.createdAt.getTime() > since).length;
+    },
+    async recordSmsRateLimit(phoneHash, purpose) {
+      smsRateLimits.push({ id: uuidv4(), phoneHash, purpose, createdAt: new Date() });
+    },
+    async deleteOldSmsRateLimits(olderThanMs) {
+      const before = Date.now() - olderThanMs;
+      const keep = smsRateLimits.filter((r) => r.createdAt.getTime() >= before);
+      const removed = smsRateLimits.length - keep.length;
+      smsRateLimits.length = 0;
+      smsRateLimits.push(...keep);
+      return removed;
+    },
+
     // ─── Contacts bulk match ───
     findUsersByPhones(phones) {
       if (!phones || phones.length === 0) return [];
@@ -861,7 +879,7 @@ function createMemoryStore() {
       return chatListMembers.delete(`${listId}:${chatId}`);
     },
 
-    _raw: { users, chats, chatMembers, messages, receipts, translations, refreshTokens, passwordResetTokens, pairingTokens, pushSubscriptions, blockedUsers, reports, otpCodes, chatLists, chatListMembers, hiddenMessages, starredMessages },
+    _raw: { users, chats, chatMembers, messages, receipts, translations, refreshTokens, passwordResetTokens, pairingTokens, pushSubscriptions, blockedUsers, reports, otpCodes, smsRateLimits, chatLists, chatListMembers, hiddenMessages, starredMessages },
   };
 
   return store;

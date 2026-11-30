@@ -398,3 +398,16 @@ model OtpCode {
   @@index([expiresAt], name: "idx_otp_codes_expires")
   @@map("otp_codes")
 }
+
+// Per-number SMS rate limit (e.g. password reset). Stores only an HMAC-SHA256
+// of the phone number — never the number itself. Old rows are purged hourly.
+model SmsRateLimit {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  phoneHash String   @map("phone_hash") @db.VarChar(64)
+  purpose   String   @db.VarChar(20)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([phoneHash, purpose, createdAt], map: "idx_sms_rate_limits_lookup")
+  @@index([createdAt], map: "idx_sms_rate_limits_created")
+  @@map("sms_rate_limits")
+}

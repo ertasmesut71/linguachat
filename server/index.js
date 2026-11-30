@@ -168,6 +168,13 @@ async function start() {
   const server = http.createServer(app);
   createSocketServer(server);
 
+  // Hourly purge of old SMS rate-limit rows (hashed numbers only).
+  const authService = require("./modules/auth/auth.service");
+  const purgeSmsRateLimits = () => authService.purgeOldSmsRateLimits()
+    .catch((err) => console.warn("  ⚠ SMS rate-limit cleanup failed:", err?.message || err));
+  purgeSmsRateLimits();
+  setInterval(purgeSmsRateLimits, 60 * 60 * 1000).unref();
+
   server.listen(config.port, () => {
     const t = config.anthropic.apiKey ? "Claude API" : "Mock";
     console.log(`

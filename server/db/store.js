@@ -1172,6 +1172,26 @@ const store = {
   },
 
   // ─────────────────────────────────────────────
+  // SMS rate limit (hashed numbers only). These throw on DB errors so the
+  // caller can fail closed (no SMS) instead of silently skipping the limit.
+  // ─────────────────────────────────────────────
+
+  async countRecentSmsRateLimits(phoneHash, purpose, windowMs) {
+    const since = new Date(Date.now() - windowMs);
+    return prisma.smsRateLimit.count({ where: { phoneHash, purpose, createdAt: { gt: since } } });
+  },
+
+  async recordSmsRateLimit(phoneHash, purpose) {
+    await prisma.smsRateLimit.create({ data: { phoneHash, purpose } });
+  },
+
+  async deleteOldSmsRateLimits(olderThanMs) {
+    const before = new Date(Date.now() - olderThanMs);
+    const { count } = await prisma.smsRateLimit.deleteMany({ where: { createdAt: { lt: before } } });
+    return count;
+  },
+
+  // ─────────────────────────────────────────────
   // Contacts — bulk phone matching
   // ─────────────────────────────────────────────
 
