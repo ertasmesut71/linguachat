@@ -6,7 +6,7 @@ const crypto = require("crypto");
 const { normalizePhone } = require("../../utils/phone");
 const { KVKK_VERSION } = require("../../utils/kvkk");
 const otpService = require("../../utils/otp");
-const { revokeAllSessions } = require("../../utils/sessions");
+const { revokeAllSessions, isTokenRevoked } = require("../../utils/sessions");
 
 const SMS_RESET_PURPOSE = "reset_password";
 
@@ -128,14 +128,21 @@ class AuthService {
     const tokenHash = this._hashToken(oldRefreshToken);
     const storedToken = await store.findRefreshToken(tokenHash);
     if (!storedToken) {
-      await store.revokeAllUserRefreshTokens(decoded.sub);
+      // Reuse of a revoked refresh token = possible theft → revoke them all.
+      // Exception: a token revoked by a password reset/change is EXPECTED to come
+      // back from the user's other devices; treating that as theft would also
+      // kill the session created after the change.
+      const owner = await store.findUserById(decoded.sub);
+      if (!isTokenRevoked(decoded, owner)) {
+        await store.revokeAllUserRefreshTokens(decoded.sub);
+      }
       throw ApiError.unauthorized("Refresh token has been revoked");
     }
 
     await store.revokeRefreshToken(tokenHash);
 
     const user = await store.findUserById(decoded.sub);
-    if (!user) {
+    if (!user || user.deletedAt || isTokenRevoked(decoded, user)) {
       throw ApiError.unauthorized("User no longer exists");
     }
 
@@ -316,6 +323,17 @@ class AuthService {
     await store.revokeUserPasswordResetTokens(user.id); // pending email links are void too
     await revokeAllSessions(user.id);
     return { userId: user.id };
+  }
+
+  /**
+   * New access + refresh token pair for an already-verified user (used after a
+   * password change so the current device stays signed in).
+   */
+  async issueSession(user) {
+    const accessToken = signAccessToken({ id: user.id, role: user.role });
+    const refreshToken = signRefreshToken({ id: user.id });
+    await this._storeRefreshToken(user.id, refreshToken);
+    return { accessToken, refreshToken };
   }
 
   // ─── Internal helpers ───

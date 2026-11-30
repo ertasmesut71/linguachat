@@ -1,6 +1,7 @@
 const store = require("../../db/store");
 const ApiError = require("../../utils/ApiError");
-const { comparePassword } = require("../../utils/hash");
+const { comparePassword, hashPassword } = require("../../utils/hash");
+const { revokeAllSessions } = require("../../utils/sessions");
 const otpService = require("../../utils/otp");
 const pubsub = require("../../utils/pubsub");
 const billingService = require("../billing/billing.service");
@@ -9,6 +10,7 @@ const mediaService = require("../media/media.service");
 // Shown everywhere in place of a deleted account's name.
 const DELETED_USER_NAME = "Silinmiş kullanıcı";
 const DELETE_OTP_PURPOSE = "delete_account";
+const SET_PASSWORD_OTP_PURPOSE = "set_password";
 // Avatars uploaded through /users/me/avatar are stored as /api/media/<fileId>
 const OWN_MEDIA_URL = /^\/api\/media\/([A-Za-z0-9_-]+)$/;
 
@@ -68,6 +70,52 @@ class UsersService {
     });
 
     return { deleted: true, transferredGroups: result.transferredGroups, subscriptionsCanceled: billing.canceled.length };
+  }
+
+  /**
+   * Set password, step 1 for SMS-only accounts: code to the user's own phone.
+   * Accounts that already have a password change it with the current one.
+   */
+  async requestSetPasswordOtp(userId) {
+    const user = await this._loadWithPassword(userId);
+    if (user.passwordHash) throw ApiError.badRequest("This account already has a password. Change it with your current password.");
+    if (!user.phoneNumber) throw ApiError.badRequest("No phone number on this account");
+    const result = await otpService.requestOtp(user.phoneNumber, SET_PASSWORD_OTP_PURPOSE);
+    const { phone: _p, ...safe } = result;
+    return safe;
+  }
+
+  /**
+   * Set (SMS-only account: needs otpCode) or change (needs currentPassword) the
+   * password. Every session is revoked — refresh tokens, older access tokens,
+   * open sockets — and a fresh session is issued for the current device.
+   * @returns {{ user, accessToken, refreshToken }}
+   */
+  async changePassword(userId, { currentPassword, otpCode, newPassword }) {
+    const user = await this._loadWithPassword(userId);
+
+    if (user.passwordHash) {
+      if (!currentPassword) throw ApiError.badRequest("Current password is required");
+      const ok = await comparePassword(currentPassword, user.passwordHash);
+      if (!ok) throw ApiError.forbidden("Incorrect password"); // 403: session is valid, only re-auth failed
+      if (await comparePassword(newPassword, user.passwordHash)) {
+        throw ApiError.badRequest("New password must be different from the current one");
+      }
+    } else {
+      if (!otpCode) throw ApiError.badRequest("Verification code is required to set a password");
+      if (!user.phoneNumber) throw ApiError.badRequest("No phone number on this account");
+      await otpService.verifyOtp(user.phoneNumber, otpCode, SET_PASSWORD_OTP_PURPOSE);
+    }
+
+    const updated = await store.updateUserPassword(userId, await hashPassword(newPassword));
+    if (!updated) throw ApiError.internal("Could not update the password. Please try again.");
+    await store.revokeUserPasswordResetTokens(userId);
+    await revokeAllSessions(userId);
+
+    const authService = require("../auth/auth.service");
+    const fresh = await store.findUserById(userId);
+    const { accessToken, refreshToken } = await authService.issueSession(fresh);
+    return { user: fresh, accessToken, refreshToken };
   }
 
   async _loadWithPassword(userId) {

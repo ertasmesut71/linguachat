@@ -63,6 +63,16 @@ const deleteAccountSchema = z.object({
   }),
 });
 
+// Set (SMS-only account) or change the password.
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(128).optional(),
+  otpCode: z.string().length(6, "Code must be 6 digits").optional(),
+  newPassword: z
+    .string()
+    .min(8, "Password must be at least 8 characters")
+    .max(128, "Password too long"),
+});
+
 // ─── Routes ───
 
 // Current user profile
@@ -71,6 +81,8 @@ router.patch("/me/profile", validate(updateProfileSchema), usersController.updat
 router.patch("/me/status", validate(updateStatusSchema), usersController.updateMyStatus);
 router.patch("/me/language", validate(updateLanguageSchema), usersController.updateMyLanguage);
 router.post("/me/avatar", usersController.uploadAvatar);
+router.post("/me/password/otp", otpLimiter, usersController.requestSetPasswordOtp);
+router.post("/me/password", authLimiter, validate(changePasswordSchema), usersController.changeMyPassword);
 router.post("/me/delete/otp", otpLimiter, usersController.requestDeleteOtp);
 router.post("/me/delete", authLimiter, validate(deleteAccountSchema), usersController.deleteMyAccount);
 

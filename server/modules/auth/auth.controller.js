@@ -305,3 +305,4 @@ const authController = {
 };
 
 module.exports = authController;
+module.exports.REFRESH_COOKIE_OPTIONS = REFRESH_COOKIE_OPTIONS;

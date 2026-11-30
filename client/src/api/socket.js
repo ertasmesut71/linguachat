@@ -87,6 +87,7 @@ class SocketClient {
 
     this.ws.onopen = () => {
       this.isConnecting = false;
+      this._expectRevoke = false; // reconnected with a valid (fresh) token
       this.reconnectAttempts = 0;
       this.emit("_connected", {});
       // D2 — replay missed messages if we have an anchor from a previous session/connection.
@@ -115,6 +116,12 @@ class SocketClient {
     this.ws.onclose = (ev) => {
       this.isConnecting = false;
       this.emit("_disconnected", { code: ev.code });
+      // This device itself just changed the password: it already has (or is about
+      // to receive) a fresh token, so reconnect instead of signing out.
+      if (ev.code === 4002 && this._expectRevoke) {
+        this.scheduleReconnect();
+        return;
+      }
       // 4003 = account deleted, 4002 = session revoked (password reset/changed):
       // sign out, never reconnect.
       if (ev.code === 4003 || ev.code === 4002) {
@@ -126,6 +133,15 @@ class SocketClient {
       if (!this.intentionalClose && ev.code !== 4001) this.scheduleReconnect();
     };
     this.ws.onerror = () => { this.isConnecting = false; };
+  }
+
+  /**
+   * Call before this device changes its own password: the server will close
+   * every socket of the user with 4002, and this one must reconnect with the
+   * new token instead of signing out. Pass false if the change failed.
+   */
+  expectSessionRevoke(on = true) {
+    this._expectRevoke = on;
   }
 
   disconnect() {

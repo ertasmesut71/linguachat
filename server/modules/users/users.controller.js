@@ -161,6 +161,32 @@ const usersController = {
   },
 
   /**
+   * POST /api/users/me/password/otp — SMS-only accounts: code to own phone
+   * before setting a first password.
+   */
+  async requestSetPasswordOtp(req, res, next) {
+    try {
+      const result = await usersService.requestSetPasswordOtp(req.userId);
+      res.json({ status: "success", data: result });
+    } catch (err) { next(err); }
+  },
+
+  /**
+   * POST /api/users/me/password — body { newPassword } plus { currentPassword }
+   * (has a password) or { otpCode } (SMS-only account). All other sessions are
+   * revoked; this device gets a fresh access token + refresh cookie.
+   */
+  async changeMyPassword(req, res, next) {
+    try {
+      const { currentPassword, otpCode, newPassword } = req.body;
+      const { user, accessToken, refreshToken } = await usersService.changePassword(req.userId, { currentPassword, otpCode, newPassword });
+      const { REFRESH_COOKIE_OPTIONS } = require("../auth/auth.controller");
+      res.cookie("refreshToken", refreshToken, REFRESH_COOKIE_OPTIONS);
+      res.json({ status: "success", data: { user, accessToken } });
+    } catch (err) { next(err); }
+  },
+
+  /**
    * POST /api/users/me/delete/otp — send an account-deletion code to the
    * signed-in user's own phone (SMS-only accounts).
    */

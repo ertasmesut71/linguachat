@@ -9,7 +9,8 @@ import Avatar from "../components/ui/Avatar";
 import Spinner from "../components/ui/Spinner";
 import { ArrowLeft, Check, Globe, Shield, Bell, Camera, Trash2 } from "lucide-react";
 import { isPushSupported, getExistingSubscription, subscribeToPush, unsubscribeFromPush, fetchVapidPublicKey } from "../lib/push";
-import api, { mediaUrl, clearTokens } from "../api/client";
+import api, { mediaUrl, clearTokens, setAccessToken } from "../api/client";
+import socket from "../api/socket";
 
 export default function ProfilePage() {
   const navigate = useNavigate();
@@ -72,6 +73,60 @@ export default function ProfilePage() {
     setAvatarUploading(false);
     // Reset input so re-selecting the same file triggers onChange
     if (avatarInputRef.current) avatarInputRef.current.value = "";
+  };
+
+  // Set / change password. Accounts with a password confirm with the current
+  // one; SMS-only accounts confirm with a code sent to their phone.
+  const hasPassword = user?.hasPassword !== false;
+  const [pwCurrent, setPwCurrent] = useState("");
+  const [pwNew, setPwNew] = useState("");
+  const [pwConfirm, setPwConfirm] = useState("");
+  const [pwCode, setPwCode] = useState("");
+  const [pwCodeSent, setPwCodeSent] = useState(false);
+  const [pwDevCode, setPwDevCode] = useState(null);
+  const [pwLoading, setPwLoading] = useState(false);
+  const [pwError, setPwError] = useState(null);
+  const [pwDone, setPwDone] = useState(false);
+
+  const handlePwSendCode = async () => {
+    setPwError(null);
+    setPwLoading(true);
+    try {
+      const res = await api.post("/users/me/password/otp");
+      if (res.data?.dev?.code) setPwDevCode(res.data.dev.code);
+      setPwCodeSent(true);
+    } catch (err) {
+      setPwError(err?.message || "Doğrulama kodu gönderilemedi.");
+    }
+    setPwLoading(false);
+  };
+
+  const handlePwSubmit = async () => {
+    setPwError(null);
+    setPwDone(false);
+    if (hasPassword && !pwCurrent) { setPwError("Mevcut şifrenizi girin."); return; }
+    if (!hasPassword && pwCode.length !== 6) { setPwError("6 haneli kodu girin."); return; }
+    if (pwNew.length < 8) { setPwError("Yeni şifre en az 8 karakter olmalı."); return; }
+    if (pwNew !== pwConfirm) { setPwError("Şifreler eşleşmiyor."); return; }
+    setPwLoading(true);
+    // The server closes every socket of this user (4002); this device reconnects
+    // with the fresh token instead of signing out.
+    socket.expectSessionRevoke(true);
+    try {
+      const res = await api.post("/users/me/password", hasPassword
+        ? { currentPassword: pwCurrent, newPassword: pwNew }
+        : { otpCode: pwCode, newPassword: pwNew });
+      setAccessToken(res.data.accessToken);
+      setUser({ hasPassword: true });
+      setPwCurrent(""); setPwNew(""); setPwConfirm(""); setPwCode(""); setPwCodeSent(false); setPwDevCode(null);
+      setPwDone(true);
+      // Normally cleared on reconnect; don't keep it if the 4002 never comes.
+      setTimeout(() => socket.expectSessionRevoke(false), 15000);
+    } catch (err) {
+      socket.expectSessionRevoke(false);
+      setPwError(err?.message || "Şifre güncellenemedi. Lütfen tekrar deneyin.");
+    }
+    setPwLoading(false);
   };
 
   // Account deletion (KVKK): idle → warning → verify → (deleted, signed out)
@@ -690,6 +745,74 @@ export default function ProfilePage() {
                   : "—"}
               </span>
             </div>
+          </div>
+
+          {/* Set / change password */}
+          <div
+            style={{
+              marginTop: 32,
+              padding: "16px",
+              background: "var(--surface)",
+              border: "1px solid var(--border)",
+              borderRadius: "var(--radius-md)",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", textTransform: "uppercase", letterSpacing: "0.8px", marginBottom: 12 }}>
+              <Shield size={14} />
+              {hasPassword ? "Şifreyi Değiştir" : "Şifre Belirle"}
+            </div>
+
+            {!hasPassword && (
+              <div style={{ fontSize: 12, color: "var(--text-tertiary)", marginBottom: 12, lineHeight: 1.5 }}>
+                Hesabınız SMS ile açıldı. Şifre belirlerseniz telefon numaranız ve şifrenizle de giriş yapabilirsiniz.
+              </div>
+            )}
+
+            {hasPassword ? (
+              <div className="form-group">
+                <label className="form-label" htmlFor="pw-current">Mevcut şifre</label>
+                <input id="pw-current" type="password" className="form-input" autoComplete="current-password"
+                  value={pwCurrent} onChange={(e) => setPwCurrent(e.target.value)} />
+              </div>
+            ) : !pwCodeSent ? (
+              <button type="button" className="btn" onClick={handlePwSendCode} disabled={pwLoading} style={{ marginBottom: 12 }}>
+                {pwLoading ? <Spinner size="sm" /> : "Telefonuma kod gönder"}
+              </button>
+            ) : (
+              <div className="form-group">
+                <label className="form-label" htmlFor="pw-code">Telefonunuza gönderilen 6 haneli kod</label>
+                <input id="pw-code" type="text" inputMode="numeric" maxLength={6} className="form-input" autoComplete="one-time-code"
+                  value={pwCode} onChange={(e) => setPwCode(e.target.value.replace(/\D/g, ""))} />
+                {pwDevCode && (
+                  <div style={{ marginTop: 6, fontSize: 11, color: "var(--text-tertiary)" }}>Geliştirme kodu: {pwDevCode}</div>
+                )}
+              </div>
+            )}
+
+            {(hasPassword || pwCodeSent) && (
+              <>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="pw-new">Yeni şifre</label>
+                  <input id="pw-new" type="password" className="form-input" autoComplete="new-password"
+                    value={pwNew} onChange={(e) => setPwNew(e.target.value)} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="pw-confirm">Yeni şifre (tekrar)</label>
+                  <input id="pw-confirm" type="password" className="form-input" autoComplete="new-password"
+                    value={pwConfirm} onChange={(e) => setPwConfirm(e.target.value)} />
+                </div>
+                <button type="button" className="btn btn-primary" onClick={handlePwSubmit} disabled={pwLoading}>
+                  {pwLoading ? <Spinner size="sm" /> : hasPassword ? "Şifreyi değiştir" : "Şifreyi belirle"}
+                </button>
+              </>
+            )}
+
+            {pwError && <div role="alert" style={{ marginTop: 8, fontSize: 12, color: "var(--red)" }}>{pwError}</div>}
+            {pwDone && (
+              <div style={{ marginTop: 8, fontSize: 12, color: "var(--green)" }}>
+                Şifreniz güncellendi. Diğer cihazlardaki oturumlar kapatıldı.
+              </div>
+            )}
           </div>
 
           {/* Account deletion (KVKK) */}
