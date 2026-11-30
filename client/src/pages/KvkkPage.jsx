@@ -2,6 +2,9 @@ import { Link } from "react-router-dom";
 
 export default function KvkkPage() {
   return (
+    // Own scroll container: html/body/#root are overflow: hidden, so without it
+    // the text below the first screen could not be reached on any device.
+    <div style={{ height: "100%", overflowY: "auto", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
     <div style={{ maxWidth: 720, margin: "0 auto", padding: "40px 24px", fontFamily: "var(--font-sans)", color: "var(--text-primary)", lineHeight: 1.7 }}>
       <div style={{ marginBottom: 24 }}>
         <Link to="/register" style={{ color: "var(--accent)", fontSize: 13, textDecoration: "none" }}>← Kayıt sayfasına dön</Link>
@@ -33,6 +36,7 @@ export default function KvkkPage() {
       <div style={{ marginTop: 48, paddingTop: 24, borderTop: "1px solid var(--border)" }}>
         <Link to="/register" style={{ color: "var(--accent)", fontSize: 13, textDecoration: "none" }}>← Kayıt sayfasına dön</Link>
       </div>
+    </div>
     </div>
   );
 }

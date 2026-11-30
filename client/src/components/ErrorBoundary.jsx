@@ -30,7 +30,7 @@ export default class ErrorBoundary extends React.Component {
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            height: "100vh",
+            height: "100%",
             background: "#0a0a0f",
             color: "#e8e8f0",
             fontFamily: "'DM Sans', sans-serif",

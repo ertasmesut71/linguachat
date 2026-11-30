@@ -256,10 +256,13 @@ export default function ProfilePage() {
   return (
     <div
       style={{
-        height: "100vh",
+        // 100% of #root = the visible viewport (shrinks with the mobile URL bar and
+        // the keyboard). 100vh is taller on Android and clipped the bottom of the page.
+        height: "100%",
         background: "var(--bg-primary)",
         display: "flex",
         flexDirection: "column",
+        paddingTop: "env(safe-area-inset-top, 0px)",
       }}
     >
       {/* Top bar */}
@@ -309,6 +312,8 @@ export default function ProfilePage() {
           display: "flex",
           justifyContent: "center",
           padding: "32px 24px",
+          // keep the last section above the Android gesture/navigation bar
+          paddingBottom: "calc(32px + env(safe-area-inset-bottom, 0px))",
         }}
       >
         <div style={{ width: "100%", maxWidth: 540 }}>

@@ -38,11 +38,15 @@ export default function SidePanel({ children, onClose }) {
             width: "100%",
             maxWidth: 400,
             background: "var(--bg-secondary)",
-            height: "100vh",
+            // The fixed overlay (inset: 0) is exactly the visible viewport; 100vh
+            // is taller on Android and clipped the bottom of the panel.
+            height: "100%",
             display: "flex",
             flexDirection: "column",
             animation: "slideInRight 0.2s ease-out",
             overflowY: "auto",
+            paddingTop: "env(safe-area-inset-top, 0px)",
+            paddingBottom: "env(safe-area-inset-bottom, 0px)",
           }}
         >
           {children}
@@ -62,7 +66,7 @@ export default function SidePanel({ children, onClose }) {
         minWidth: 340,
         background: "var(--bg-secondary)",
         borderLeft: "1px solid var(--border)",
-        height: "100vh",
+        height: "100%", // fills .app-layout (100dvh), never taller than the screen
         display: "flex",
         flexDirection: "column",
         animation: "slideInRight 0.2s ease-out",
