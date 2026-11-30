@@ -119,6 +119,25 @@ async function sendPush(subscription, payloadObj) {
   }
 }
 
+// Diagnostic log lines. Only a shortened user id is written — never a phone
+// number, e-mail, endpoint or message content.
+function _shortUserId(userId) {
+  return String(userId || "").slice(0, 8);
+}
+
+function _log(event, userId, extra) {
+  console.log(`[push] ${event} user=${_shortUserId(userId)}${extra ? " " + extra : ""}`);
+}
+
+/**
+ * Log why a recipient got no push ("connected" / "muted"). Silent when push
+ * is not configured at all, so it does not add a line to every message.
+ */
+function logPushSkip(userId, reason) {
+  if (!isConfigured()) return;
+  _log(`skipped: ${reason}`, userId);
+}
+
 /**
  * Fan out a notification to every push subscription the user has registered.
  * Dead subscriptions are auto-deleted; other errors are logged and swallowed.
@@ -132,6 +151,7 @@ async function sendPushToUser(userId, payloadObj) {
 
   const subs = await store.getPushSubscriptionsForUser(userId);
   if (!subs || subs.length === 0) {
+    _log("skipped: no subscription", userId);
     return { sent: 0, dead: 0, failed: 0, skipped: false };
   }
 
@@ -145,12 +165,15 @@ async function sendPushToUser(userId, payloadObj) {
       if (err instanceof DeadSubscriptionError) {
         dead += 1;
         try { await store.removePushSubscription(err.endpoint); } catch {}
+        _log("subscription deleted", userId, `status=${err.statusCode}`);
       } else {
         failed += 1;
-        console.error("[push] send failed:", err?.message || err);
+        console.error(`[push] send failed user=${_shortUserId(userId)}:`, err?.message || err);
       }
     }
   }));
+
+  if (sent > 0) _log("sent", userId, `count=${sent}`);
 
   return { sent, dead, failed, skipped: false };
 }
@@ -169,6 +192,7 @@ module.exports = {
   generateVapidKeys,
   sendPush,
   sendPushToUser,
+  logPushSkip,
   DeadSubscriptionError,
   _resetForTests,
 };

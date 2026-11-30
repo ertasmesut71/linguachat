@@ -260,6 +260,75 @@ describe("Push API (E2)", () => {
       const result = await pushUtil.sendPushToUser(alice.user.id, { title: "x" });
       expect(result).toEqual({ sent: 0, dead: 0, failed: 0, skipped: false });
     });
+
+    // ─── Diagnostic logs: short user id only, no e-mail / endpoint / content ───
+
+    describe("diagnostic logs", () => {
+      let logSpy, errSpy;
+      beforeEach(() => {
+        logSpy = jest.spyOn(console, "log").mockImplementation(() => {});
+        errSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+      });
+      afterEach(() => { logSpy.mockRestore(); errSpy.mockRestore(); });
+
+      const lines = (spy) => spy.mock.calls.map((c) => c.join(" ")).filter((l) => l.startsWith("[push]"));
+      const assertNoLeak = (all, alice) => {
+        for (const l of all) {
+          expect(l).not.toContain(alice.user.id);          // only the 8-char prefix
+          expect(l).not.toContain("alice@t.io");
+          expect(l).not.toContain("push.example.com");
+          expect(l).not.toContain("secret body");
+        }
+      };
+
+      test("logs 'sent' with count and short user id", async () => {
+        const alice = await registerUser(app, "alice@t.io");
+        await request(app).post("/api/push/subscribe")
+          .set("Authorization", `Bearer ${alice.token}`).send(SUB);
+        await pushUtil.sendPushToUser(alice.user.id, { title: "x", body: "secret body" });
+        const out = lines(logSpy);
+        expect(out).toEqual([`[push] sent user=${alice.user.id.slice(0, 8)} count=1`]);
+        assertNoLeak(out, alice);
+      });
+
+      test("logs 'skipped: no subscription'", async () => {
+        const alice = await registerUser(app, "alice@t.io");
+        await pushUtil.sendPushToUser(alice.user.id, { title: "x", body: "secret body" });
+        expect(lines(logSpy)).toEqual([`[push] skipped: no subscription user=${alice.user.id.slice(0, 8)}`]);
+      });
+
+      test("logs 'subscription deleted' with status, no endpoint", async () => {
+        const alice = await registerUser(app, "alice@t.io");
+        await request(app).post("/api/push/subscribe")
+          .set("Authorization", `Bearer ${alice.token}`).send(SUB);
+        _pushMock.errorForEndpoints.set(SUB.endpoint, { statusCode: 410 });
+        await pushUtil.sendPushToUser(alice.user.id, { title: "x", body: "secret body" });
+        const out = lines(logSpy);
+        expect(out).toEqual([`[push] subscription deleted user=${alice.user.id.slice(0, 8)} status=410`]);
+        assertNoLeak(out, alice);
+      });
+
+      test("send failure is logged with short user id", async () => {
+        const alice = await registerUser(app, "alice@t.io");
+        await request(app).post("/api/push/subscribe")
+          .set("Authorization", `Bearer ${alice.token}`).send(SUB);
+        _pushMock.errorForEndpoints.set(SUB.endpoint, { statusCode: 500 });
+        await pushUtil.sendPushToUser(alice.user.id, { title: "x", body: "secret body" });
+        const out = lines(errSpy);
+        expect(out).toEqual([`[push] send failed user=${alice.user.id.slice(0, 8)}: Mock push error`]);
+        assertNoLeak(out, alice);
+      });
+
+      test("logPushSkip writes reason when configured, nothing when not", async () => {
+        pushUtil.logPushSkip("12345678-aaaa-bbbb", "connected");
+        expect(lines(logSpy)).toEqual(["[push] skipped: connected user=12345678"]);
+        logSpy.mockClear();
+        delete process.env.VAPID_PUBLIC_KEY;
+        delete process.env.VAPID_PRIVATE_KEY;
+        pushUtil.logPushSkip("12345678-aaaa-bbbb", "muted");
+        expect(lines(logSpy)).toEqual([]);
+      });
+    });
   });
 
   // ─── generateVapidKeys ───

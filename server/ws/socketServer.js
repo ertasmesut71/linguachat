@@ -200,7 +200,9 @@ async function handleSendMessage(ws, userId, payload) {
         message: { ...message, translation: recipientTranslations[m.userId] || null },
       });
       // E2 — push notification for offline recipients (skip muted chats)
-      if (!connections.has(m.userId) && !m.muted) {
+      if (connections.has(m.userId)) pushService.logPushSkip(m.userId, "connected");
+      else if (m.muted) pushService.logPushSkip(m.userId, "muted");
+      else {
         const translatedText = recipientTranslations[m.userId] || message.content || "";
         pushService.sendPushToUser(m.userId, {
           type: "message:new",
@@ -259,7 +261,9 @@ async function handleVoiceSend(ws, userId, payload) {
         message: { ...message, translation: recipientTranslations[m.userId] || null },
       });
       // E2 — push for offline recipients (skip muted chats)
-      if (!connections.has(m.userId) && !m.muted) {
+      if (connections.has(m.userId)) pushService.logPushSkip(m.userId, "connected");
+      else if (m.muted) pushService.logPushSkip(m.userId, "muted");
+      else {
         pushService.sendPushToUser(m.userId, {
           type: "message:new",
           chatId,
