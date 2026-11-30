@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+const RESEND_SECONDS = 60;
 import { Link, useNavigate } from "react-router-dom";
 import api from "../api/client";
 
@@ -17,9 +19,16 @@ export default function ForgotPasswordPage() {
   const [code, setCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [resendIn, setResendIn] = useState(0); // seconds until "Tekrar gönder" is enabled
 
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (resendIn <= 0) return undefined;
+    const t = setTimeout(() => setResendIn((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
 
   const switchMethod = (m) => { setMethod(m); setError(null); };
 
@@ -47,11 +56,29 @@ export default function ForgotPasswordPage() {
       // Same answer for every number (no enumeration); no dev code is returned.
       await api.post("/auth/password-reset/sms/request", { phone: phone.trim() });
       setSmsStep("code");
+      setResendIn(RESEND_SECONDS);
     } catch (err) {
       setError(err?.message || "Could not send the code");
     }
     setLoading(false);
   };
+
+  // Same request again; the answer is the same for every number.
+  const handleSmsResend = async () => {
+    if (resendIn > 0 || loading) return;
+    setError(null);
+    setLoading(true);
+    try {
+      await api.post("/auth/password-reset/sms/request", { phone: phone.trim() });
+      setCode("");
+      setResendIn(RESEND_SECONDS);
+    } catch (err) {
+      setError(err?.message || "Could not send the code");
+    }
+    setLoading(false);
+  };
+
+  const changeNumber = () => { setSmsStep("phone"); setCode(""); setError(null); setResendIn(0); };
 
   const handleSmsConfirm = async (e) => {
     e.preventDefault();
@@ -177,9 +204,21 @@ export default function ForgotPasswordPage() {
 
         {method === "phone" && smsStep === "code" && (
           <form onSubmit={handleSmsConfirm}>
+            <div style={{
+              display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "6px 12px",
+              padding: "10px 12px", marginBottom: 10, background: "var(--surface-raised)",
+              border: "1px solid var(--border)", borderRadius: "var(--radius-md)",
+            }}>
+              <strong style={{ fontSize: 17, letterSpacing: "0.3px", color: "var(--text-primary)", whiteSpace: "nowrap" }}>
+                {phone.trim()}
+              </strong>
+              <button type="button" onClick={changeNumber}
+                style={{ background: "none", border: "none", color: "var(--accent)", cursor: "pointer", fontSize: 13, fontWeight: 600, whiteSpace: "nowrap", padding: 0 }}>
+                Numarayı değiştir
+              </button>
+            </div>
             <p style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.6, marginBottom: 16 }}>
-              If <strong>{phone}</strong> is registered, a code has been sent.
-              Enter it with your new password.
+              Numara kayıtlıysa kod birkaç saniye içinde gelir; gelmezse numarayı kontrol edin.
             </p>
             <label className="form-label">6-digit code</label>
             <input
@@ -201,9 +240,13 @@ export default function ForgotPasswordPage() {
               {loading ? "Saving…" : "Set New Password"}
             </button>
             <div style={{ textAlign: "center", marginTop: 16, fontSize: 13 }}>
-              <button type="button" onClick={() => { setSmsStep("phone"); setCode(""); setError(null); }}
-                style={{ background: "none", border: "none", color: "var(--accent)", cursor: "pointer", fontSize: 13 }}>
-                Use a different number
+              <button type="button" onClick={handleSmsResend} disabled={resendIn > 0 || loading}
+                style={{
+                  background: "none", border: "none", fontSize: 13, fontFamily: "inherit",
+                  color: resendIn > 0 ? "var(--text-tertiary)" : "var(--accent)",
+                  cursor: resendIn > 0 || loading ? "default" : "pointer",
+                }}>
+                {resendIn > 0 ? `Tekrar gönder (${resendIn} sn)` : "Tekrar gönder"}
               </button>
             </div>
           </form>
