@@ -197,10 +197,13 @@ export default function ChatSettings({ chat, onClose }) {
     setAdminAction(`${action}-${targetUserId}`);
     try {
       if (action === "kick") await api.delete(`/chats/${chat.id}/members/${targetUserId}`);
-      else if (action === "promote") await api.post(`/chats/${chat.id}/members`, { userId: targetUserId, role: "admin" });
-      else if (action === "demote") await api.patch(`/chats/${chat.id}/members/me`, { role: "member" });
+      else if (["promote", "demote", "mute", "unmute"].includes(action)) {
+        await api.post(`/admin/${chat.id}/${action}`, { userId: targetUserId });
+      }
       fetchChats();
-    } catch {}
+    } catch (err) {
+      alert(err?.message || "Action failed");
+    }
     setAdminAction(null);
   };
 
@@ -420,7 +423,7 @@ export default function ChatSettings({ chat, onClose }) {
                     <div style={{ display: "flex", gap: 4, marginTop: 6, paddingLeft: 42, flexWrap: "wrap" }}>
                       {member.role !== "admin" && <button onClick={() => doAdminAction("promote", u.id)} disabled={!!adminAction} style={{ fontSize: 10, padding: "3px 8px", borderRadius: "var(--radius-full)", border: "1px solid var(--border)", background: "transparent", color: "var(--text-tertiary)", cursor: "pointer", fontFamily: "var(--font-sans)", display: "flex", alignItems: "center", gap: 3 }}><Shield size={9} /> Promote</button>}
                       {member.role === "admin" && <button onClick={() => doAdminAction("demote", u.id)} disabled={!!adminAction} style={{ fontSize: 10, padding: "3px 8px", borderRadius: "var(--radius-full)", border: "1px solid var(--border)", background: "transparent", color: "var(--text-tertiary)", cursor: "pointer", fontFamily: "var(--font-sans)", display: "flex", alignItems: "center", gap: 3 }}><ChevronUp size={9} style={{ transform: "rotate(180deg)" }} /> Demote</button>}
-                      <button onClick={() => doAdminAction(member.muted ? "unmute" : "mute", u.id)} disabled={!!adminAction} style={{ fontSize: 10, padding: "3px 8px", borderRadius: "var(--radius-full)", border: "1px solid var(--border)", background: "transparent", color: "var(--text-tertiary)", cursor: "pointer", fontFamily: "var(--font-sans)", display: "flex", alignItems: "center", gap: 3 }}>{member.muted ? <><Volume2 size={9} /> Unmute</> : <><VolumeX size={9} /> Mute</>}</button>
+                      <button onClick={() => doAdminAction(member.adminMuted ? "unmute" : "mute", u.id)} disabled={!!adminAction} style={{ fontSize: 10, padding: "3px 8px", borderRadius: "var(--radius-full)", border: "1px solid var(--border)", background: "transparent", color: "var(--text-tertiary)", cursor: "pointer", fontFamily: "var(--font-sans)", display: "flex", alignItems: "center", gap: 3 }}>{member.adminMuted ? <><Volume2 size={9} /> Unmute</> : <><VolumeX size={9} /> Mute</>}</button>
                       <button onClick={() => doAdminAction("kick", u.id)} disabled={!!adminAction} style={{ fontSize: 10, padding: "3px 8px", borderRadius: "var(--radius-full)", border: "1px solid var(--red)", background: "transparent", color: "var(--red)", cursor: "pointer", fontFamily: "var(--font-sans)", display: "flex", alignItems: "center", gap: 3 }}><UserMinus size={9} /> Remove</button>
                     </div>
                   )}

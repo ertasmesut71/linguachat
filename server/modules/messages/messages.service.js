@@ -9,6 +9,7 @@ class MessagesService {
   async sendMessage(chatId, senderId, { content, type = "text", metadata = {}, replyToId }) {
     const membership = await store.findChatMember(chatId, senderId);
     if (!membership) throw ApiError.forbidden("Not a member");
+    if (membership.adminMuted) throw ApiError.forbidden("Muted by a group admin");
 
     // Sanitize content before storage
     const cleanContent = type === "text" ? sanitizeText(content, { maxLength: 10000 }) : sanitizeText(content, { maxLength: 50000 });

@@ -267,6 +267,7 @@ function createMemoryStore() {
         receiveLang: data.receiveLang || null,
         autoTranslate: data.autoTranslate !== false,
         muted: false,
+        adminMuted: false,
         lastReadAt: now,
         joinedAt: now,
         hiddenAt: null,

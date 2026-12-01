@@ -25,16 +25,22 @@ class AdminService {
     return store.updateChatMember(chatId, targetUserId, { role: "member" });
   }
 
+  // Admin mute = the member may not send. It never touches `muted`, which is the
+  // member's own notification setting.
   async muteMember(chatId, adminId, targetUserId) {
     await this._requireAdmin(chatId, adminId);
     const target = await store.findChatMember(chatId, targetUserId);
     if (!target) throw ApiError.notFound("Member");
-    return store.updateChatMember(chatId, targetUserId, { muted: true });
+    if (target.role === "owner") throw ApiError.badRequest("Cannot mute the owner");
+    if (targetUserId === adminId) throw ApiError.badRequest("Cannot mute yourself");
+    return store.updateChatMember(chatId, targetUserId, { adminMuted: true });
   }
 
   async unmuteMember(chatId, adminId, targetUserId) {
     await this._requireAdmin(chatId, adminId);
-    return store.updateChatMember(chatId, targetUserId, { muted: false });
+    const target = await store.findChatMember(chatId, targetUserId);
+    if (!target) throw ApiError.notFound("Member");
+    return store.updateChatMember(chatId, targetUserId, { adminMuted: false });
   }
 
   async kickMember(chatId, adminId, targetUserId) {

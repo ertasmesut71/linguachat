@@ -122,7 +122,9 @@ model ChatMember {
   role          MemberRole @default(member)
   receiveLang   String?    @map("receive_lang") @db.VarChar(10)
   autoTranslate Boolean    @default(true) @map("auto_translate")
-  muted         Boolean    @default(false)
+  muted         Boolean    @default(false) // the member's own notification mute
+  // Group admin mute: the member may not send messages. Separate from `muted`.
+  adminMuted    Boolean    @default(false) @map("admin_muted")
   lastReadAt    DateTime   @default(now()) @map("last_read_at") @db.Timestamptz()
   joinedAt      DateTime   @default(now()) @map("joined_at") @db.Timestamptz()
   hiddenAt      DateTime?  @map("hidden_at") @db.Timestamptz()

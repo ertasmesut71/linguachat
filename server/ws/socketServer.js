@@ -229,8 +229,13 @@ async function handleVoiceSend(ws, userId, payload) {
   const { chatId, audio, mimeType, duration, tempId } = payload;
   try {
     // Only chat members may send — checked before the audio is decoded or stored
-    if (!chatId || !(await store.findChatMember(chatId, userId))) {
+    const membership = chatId ? await store.findChatMember(chatId, userId) : null;
+    if (!membership) {
       send(ws, "message:error", { tempId, error: "Not a member", code: "FORBIDDEN", status: 403 });
+      return;
+    }
+    if (membership.adminMuted) {
+      send(ws, "message:error", { tempId, error: "Muted by a group admin", code: "ADMIN_MUTED", status: 403 });
       return;
     }
     // Block enforcement for direct chats
@@ -291,8 +296,13 @@ async function handleVoiceSend(ws, userId, payload) {
 
 async function handleLiveStart(ws, userId, payload) {
   const { chatId } = payload;
-  if (!chatId || !(await store.findChatMember(chatId, userId))) {
+  const membership = chatId ? await store.findChatMember(chatId, userId) : null;
+  if (!membership) {
     send(ws, "voice:live:error", { chatId, error: "Not a member", code: "FORBIDDEN", status: 403 });
+    return;
+  }
+  if (membership.adminMuted) {
+    send(ws, "voice:live:error", { chatId, error: "Muted by a group admin", code: "ADMIN_MUTED", status: 403 });
     return;
   }
   const sender = await store.findUserById(userId);
@@ -311,10 +321,13 @@ async function handleLiveChunk(ws, userId, payload) {
   const sender = await store.findUserById(userId);
 
   const members = await store.getChatMembers(chatId);
-  // Removed from the chat mid-session → end the session, relay nothing
-  if (!members.some((m) => m.userId === userId)) {
+  // Removed (or admin-muted) mid-session → end the session, relay nothing
+  const self = members.find((m) => m.userId === userId);
+  if (!self || self.adminMuted) {
     liveSessions.delete(userId);
-    send(ws, "voice:live:error", { chatId, error: "Not a member", code: "FORBIDDEN", status: 403 });
+    send(ws, "voice:live:error", self
+      ? { chatId, error: "Muted by a group admin", code: "ADMIN_MUTED", status: 403 }
+      : { chatId, error: "Not a member", code: "FORBIDDEN", status: 403 });
     return;
   }
   for (const m of members) {

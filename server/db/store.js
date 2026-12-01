@@ -372,6 +372,7 @@ const store = {
         receiveLang: m.receiveLang,
         autoTranslate: m.autoTranslate,
         muted: m.muted,
+        adminMuted: m.adminMuted || false,
         lastReadAt: m.lastReadAt?.toISOString() || null,
         joinedAt: m.joinedAt?.toISOString() || null,
         // Pack A+B: expose archive/favorite state
