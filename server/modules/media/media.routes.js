@@ -5,6 +5,7 @@ const path = require("path");
 const { authenticate } = require("../../middleware/authenticate");
 const { uploadLimiter } = require("../../middleware/rateLimit");
 const ctrl = require("./media.controller");
+const { singleFile } = require("../../utils/uploadErrors");
 
 const router = Router();
 
@@ -40,6 +41,6 @@ router.get("/:fileId/download", authenticate, ctrl.download);
 router.post("/upload", authenticate, uploadLimiter, ctrl.upload);
 
 // Streaming multipart upload (preferred; supports progress + large files).
-router.post("/upload-stream", authenticate, uploadLimiter, upload.single("file"), ctrl.uploadStream);
+router.post("/upload-stream", authenticate, uploadLimiter, singleFile(upload, "file"), ctrl.uploadStream);
 
 module.exports = router;
