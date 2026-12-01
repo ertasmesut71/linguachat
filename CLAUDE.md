@@ -32,7 +32,14 @@ Co-Authored-By: Claude <noreply@anthropic.com>
 
 (Model adı her oturumda farklı olabilir, sabit "Claude" yaz)
 
-## Durum (30 Kasım 2026, main @ 41f7a7b0)
+## Durum (2 Aralık 2026, main @ 0f247210)
+- Tamamlananlar (1-2 Aralık), hepsi canlıda:
+  - 1. aşama güvenlik A-D: üyelik kontrolleri (sesli mesaj, canlı ses, çeviri, akıllı yanıt), medya/doküman/ses erişimi sadece sohbet üyelerine (media_files tabloları), hatalı çeviri önbelleğe/DB'ye yazılmıyor, grup yönetimi (admin_muted ayrı alan; susturulan üye gönderemez)
+  - Medya düzeltmeleri: dosya adı (R2 metadata, Türkçe ad, Content-Disposition), medya mesajları çeviriye gitmiyor, push metni (📷 Fotoğraf vb.), grupta çeviri sonrası push hatası
+  - Arayüz: fotoğraf büyütme penceresi, avatar görüntüleme, "Fotoğraf ve video" / "Belge / dosya" seçicileri
+  - Bağımlılıklar: a) npm audit fix, b) Node 24 + npm ci (lock dosyaları), c) multer 2.x
+  - node_modules git takibinden çıkarıldı
+  - Görünen ad Interlisan (KVKK sürümü aynı: 2026-12)
 - Tamamlananlar (28-30 Kasım):
   - KVKK onay kaydı
   - Gizlilik (publicUser)
@@ -52,16 +59,20 @@ Co-Authored-By: Claude <noreply@anthropic.com>
   - Hedef kitle bireyler ve işletmeler
   - Çevirili sesli/görüntülü arama
   - Adil kullanım sınırı: ücretsiz günde 500, Plus günde 3.000 çeviri (mesaj değil; grupta her farklı hedef dil ayrı bir çeviri sayılır)
-  - İsim Interlisan olacak
-- Sıradaki adım: 1. aşama güvenlik
-  - A: üyelik kontrolleri
-  - B: medya erişimi
-  - C: hatalı çeviri önbelleği
-  - D: grup yönetimi
-  - Ek olarak npm audit / multer 2.x / Node 22 raporu
+  - Görünen ad Interlisan (repo, DB, bucket, env ve kod içi adlar değişmedi)
+- Sıradaki adımlar:
+  - Hatalı multipart yüklemeleri 400 dönsün
+  - d) sharp 0.35, SVG'ler sharp'a verilmesin
+  - e) xlsx yerine exceljs (önce plan)
+  - Sonra çevirili arama (aşağıda)
+- Bekleyen (sonraya): zod 4, Sentry 11; nodemailer 3. aşamada SMTP'den önce
 
 ## Aşamalar
 1. Güvenlik (A-D yukarıda)
+   - Çevirili arama: güvenlik işlerinden sonra öne alındı (2. aşamadan önce). Sıra:
+     1. Zil, Kabul et / Reddet, cevapsız arama
+     2. Sunucuda doğal sesle çeviri okuma
+     3. Kamera görüntüsü (ses çeviriden gelir; orijinal ses isteğe bağlı, kısık)
 2. Maliyet ve kurallar: Haiku 5.5, kota, Kullanım Koşulları, yönetici paneli
 3. Marka ve ödeme: Interlisan, SMTP, iyzico/Paddle
 4. Play Store ve farklar
