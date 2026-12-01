@@ -113,6 +113,11 @@ const mediaController = {
         "X-Content-Type-Options": "nosniff",
         "Accept-Ranges": streamResult.acceptRanges || "bytes",
       };
+      // A raw SVG opened directly must never run script in the app's origin.
+      // (In <img> SVGs never run scripts anyway; this covers direct navigation.)
+      if (String(contentType).toLowerCase().startsWith("image/svg+xml")) {
+        headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox";
+      }
       if (streamResult.contentLength !== undefined) {
         headers["Content-Length"] = streamResult.contentLength;
       }

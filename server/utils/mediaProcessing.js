@@ -78,6 +78,10 @@ async function isFfmpegAvailable() {
  *   height: number, format: string } | null>}
  */
 async function processImage(buffer, mimeType) {
+  // SVG is never handed to sharp: rasterising untrusted SVG runs librsvg (a
+  // recurring CVE source), and the result used to be stored as JPEG bytes under
+  // the image/svg+xml type. SVGs are kept as uploaded, without a thumbnail.
+  if (mimeType === "image/svg+xml") return null;
   if (!isSharpAvailable()) return null;
 
   try {
