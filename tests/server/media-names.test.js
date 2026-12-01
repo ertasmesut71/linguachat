@@ -88,7 +88,7 @@ describe("Upload and download keep the real file name", () => {
     expect(nameFrom(inline.headers["content-disposition"])).toBe("şarkı sözleri.txt");
   });
 
-  test("multipart upload: multer's latin1 decoding is undone", async () => {
+  test("multipart upload: file name arrives as UTF-8 (multer defParamCharset)", async () => {
     const up = await request(app).post("/api/media/upload-stream").set("Authorization", `Bearer ${alice.token}`)
       .attach("file", Buffer.from("x"), { filename: "çiçek ğüİ.txt", contentType: "text/plain" });
     expect(up.status).toBe(201);

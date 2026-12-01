@@ -23,6 +23,9 @@ const upload = multer({
     fileSize: 100 * 1024 * 1024,   // hard upper bound (video max)
     files: 1,
   },
+  // Browsers send the file name as raw UTF-8; multer's default (latin1) turns
+  // "şarkı.pdf" into "ÅarkÄ±.pdf".
+  defParamCharset: "utf8",
 });
 
 // Public meta endpoint (authenticated) — reports tier limits to the client

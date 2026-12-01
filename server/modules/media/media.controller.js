@@ -17,15 +17,6 @@ function buildPublicSignedUrl(signedUrl) {
   }
 }
 
-// Multer 1.x decodes the multipart file name as latin1, but browsers send UTF-8:
-// "şarkı.pdf" arrives as "ÅarkÄ±.pdf". Re-decode when the bytes form valid UTF-8.
-function utf8FileName(name) {
-  const s = String(name || "");
-  if (!/[\x80-\xff]/.test(s) || /[^\x00-\xff]/.test(s)) return s;
-  const decoded = Buffer.from(s, "latin1").toString("utf8");
-  return decoded.includes("�") ? s : decoded;
-}
-
 const mediaController = {
   /**
    * POST /api/media/upload
@@ -60,7 +51,7 @@ const mediaController = {
       if (!file) throw ApiError.badRequest("No file uploaded");
       const result = await mediaService.uploadFromPath(
         file.path,
-        utf8FileName(file.originalname),
+        file.originalname, // UTF-8: multer runs with defParamCharset "utf8" (media.routes.js)
         file.mimetype,
         file.size,
         req.userId,
