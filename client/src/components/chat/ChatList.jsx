@@ -122,8 +122,14 @@ export default function ChatList({ searchQuery, onSelect, filter = "all", chatLi
               : "";
           if (lastMsg.type === "voice") {
             preview = prefix + "🎤 Voice message";
+          } else if (lastMsg.type === "image") {
+            preview = prefix + "📷 Fotoğraf"; // content is only the camera's file name
+          } else if (lastMsg.type === "video") {
+            preview = prefix + "🎥 Video";
           } else if (lastMsg.type === "file") {
-            preview = prefix + "📎 File";
+            const name = (lastMsg.metadata?.originalName || lastMsg.content || "").trim();
+            const short = name.length > 24 ? `${name.slice(0, 23)}…` : name;
+            preview = prefix + (short ? `📎 Dosya: ${short}` : "📎 Dosya");
           } else {
             preview = prefix + (lastMsg.content || "").slice(0, 50);
           }

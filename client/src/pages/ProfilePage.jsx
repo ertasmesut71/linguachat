@@ -7,6 +7,7 @@ import { getLanguage, getAvatarGradient, getInitials, USER_STATUSES } from "../l
 import LanguageSelect from "../components/ui/LanguageSelect";
 import Avatar from "../components/ui/Avatar";
 import Spinner from "../components/ui/Spinner";
+import ImageViewer from "../components/ui/ImageViewer";
 import { ArrowLeft, Check, Globe, Shield, Bell, Camera, Trash2 } from "lucide-react";
 import { isPushSupported, getExistingSubscription, subscribeToPush, unsubscribeFromPush, fetchVapidPublicKey } from "../lib/push";
 import api, { mediaUrl, clearTokens, setAccessToken } from "../api/client";
@@ -22,6 +23,7 @@ export default function ProfilePage() {
   // Avatar upload
   const avatarInputRef = useRef(null);
   const [avatarUploading, setAvatarUploading] = useState(false);
+  const [viewingAvatar, setViewingAvatar] = useState(false);
   const [avatarError, setAvatarError] = useState(null);
 
   // Billing: start Stripe Checkout (api client adds the Bearer token from localStorage)
@@ -353,6 +355,15 @@ export default function ProfilePage() {
               onChange={handleAvatarChange}
               style={{ display: "none" }}
             />
+            {user?.avatarUrl && (
+              <button type="button" onClick={() => setViewingAvatar(true)}
+                style={{ marginTop: 6, background: "none", border: "none", color: "var(--accent)", fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
+                Görüntüle
+              </button>
+            )}
+            {viewingAvatar && user?.avatarUrl && (
+              <ImageViewer src={mediaUrl(user.avatarUrl)} alt="Profil fotoğrafı" onClose={() => setViewingAvatar(false)} />
+            )}
             <div className="profile-name">
               {values.displayName || user?.displayName}
             </div>

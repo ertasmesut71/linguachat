@@ -5,7 +5,8 @@ import { getLanguage, LANGUAGES } from "../../lib/constants";
 import Avatar from "../ui/Avatar";
 import SidePanel from "../ui/SidePanel";
 import { X, Globe, Languages, Users, Check, Shield, UserMinus, VolumeX, Volume2, ChevronUp, Ban, Flag, BellOff, Bell, Trash2, Eraser, Archive, Star, Timer, Palette } from "lucide-react";
-import api from "../../api/client";
+import api, { mediaUrl } from "../../api/client";
+import ImageViewer from "../ui/ImageViewer";
 
 const THEMES = [
   { id: "default", label: "Default", color: "var(--accent)" },
@@ -28,6 +29,7 @@ export default function ChatSettings({ chat, onClose }) {
   const me = useAuthStore((s) => s.user);
   const { mySettings, updateMySettings, onlineUsers, fetchChats, markChatBlocked, markChatUnblocked, clearChat, deleteLocalChat, archiveChat, favoriteChat, getChatTheme, setChatTheme, getBilingualMode, setBilingualMode } = useChatStore();
   const [adminAction, setAdminAction] = useState(null);
+  const [viewAvatar, setViewAvatar] = useState(null); // user whose photo is shown full-screen
   const [isMuted, setIsMuted] = useState(false);
   // Pack A+B state
   const [isArchived, setIsArchived] = useState(false);
@@ -220,6 +222,9 @@ export default function ChatSettings({ chat, onClose }) {
 
   return (
     <SidePanel onClose={onClose}>
+      {viewAvatar && (
+        <ImageViewer src={mediaUrl(viewAvatar.avatarUrl)} alt={viewAvatar.displayName} onClose={() => setViewAvatar(null)} />
+      )}
       <div style={{ padding: "16px 20px", borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
         <h3 style={{ fontSize: 15, fontWeight: 600, display: "flex", alignItems: "center", gap: 8 }}><Languages size={16} /> Settings</h3>
         <button className="icon-btn" onClick={onClose}><X size={18} /></button>
@@ -235,7 +240,11 @@ export default function ChatSettings({ chat, onClose }) {
         )}
         {!isGroup && !isSelfChat && otherUser && (
           <div style={{ textAlign: "center", padding: "20px 0" }}>
-            <div style={{ display: "inline-block" }}><Avatar user={{ ...displayUser, status: onlineUsers[displayUser.id] || displayUser.status }} size={60} showStatus /></div>
+            <div
+              style={{ display: "inline-block", cursor: displayUser.avatarUrl ? "zoom-in" : "default" }}
+              onClick={() => displayUser.avatarUrl && setViewAvatar(displayUser)}
+              title={displayUser.avatarUrl ? "Fotoğrafı görüntüle" : undefined}
+            ><Avatar user={{ ...displayUser, status: onlineUsers[displayUser.id] || displayUser.status }} size={60} showStatus /></div>
             <div style={{ fontSize: 17, fontWeight: 700, marginTop: 10 }}>{displayUser.displayName}</div>
             <div style={{ fontSize: 12, color: "var(--text-tertiary)", marginTop: 4, display: "flex", alignItems: "center", justifyContent: "center", gap: 4 }}><Globe size={12} /> Speaks {getLanguage(displayUser.primaryLang).flag} {getLanguage(displayUser.primaryLang).name}</div>
             {/* Bio */}
@@ -411,7 +420,11 @@ export default function ChatSettings({ chat, onClose }) {
               return (
                 <div key={member.id} style={{ padding: "8px 0", borderBottom: "1px solid var(--border-subtle)" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    <Avatar user={{ ...u, status }} size={32} showStatus />
+                    <div
+                      style={{ cursor: u.avatarUrl ? "zoom-in" : "default" }}
+                      onClick={() => u.avatarUrl && setViewAvatar(u)}
+                      title={u.avatarUrl ? "Fotoğrafı görüntüle" : undefined}
+                    ><Avatar user={{ ...u, status }} size={32} showStatus /></div>
                     <div style={{ flex: 1 }}>
                       <div style={{ fontSize: 13, fontWeight: 500, display: "flex", alignItems: "center", gap: 4 }}>{u.displayName}{isMe && <span style={{ fontSize: 10, color: "var(--text-tertiary)" }}>(you)</span>}</div>
                       <div style={{ fontSize: 11, color: "var(--text-tertiary)" }}>{lang.flag} speaks · {rl.flag} receives</div>

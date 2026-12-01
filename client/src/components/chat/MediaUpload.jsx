@@ -10,6 +10,19 @@ const LIMITS = {
   document: 25 * 1024 * 1024,
 };
 
+// Two pickers: a photo/video-only list makes Android open its photo picker; mixing
+// in documents made some phones open a file browser that hid the photos.
+const PHOTO_ACCEPT = "image/*,video/*";
+// Must match DOC_MIME (+ audio) in server/modules/media/media.service.js
+const DOC_ACCEPT = [
+  "audio/*", "application/pdf", "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "text/plain", "text/csv", "text/markdown", "application/json", "application/rtf", "application/zip",
+  ".md", ".rtf", ".zip",
+].join(",");
+
 function classify(mime) {
   if (!mime) return null;
   if (mime.startsWith("image/")) return "image";
@@ -37,7 +50,8 @@ export default function MediaUpload({ onUploaded, onCancel }) {
   const [currentIdx, setCurrentIdx] = useState(-1); // which file is uploading
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState(null);
-  const inputRef = useRef(null);
+  const photoInputRef = useRef(null);
+  const docInputRef = useRef(null);
   const xhrRef = useRef(null);
 
   let nextId = useRef(0);
@@ -163,30 +177,22 @@ export default function MediaUpload({ onUploaded, onCancel }) {
     >
       {files.length === 0 ? (
         <div
-          onClick={() => inputRef.current?.click()}
           style={{
             border: "2px dashed var(--border)", borderRadius: "var(--radius-md)",
-            padding: "20px", textAlign: "center", cursor: "pointer",
-            transition: "border-color 0.15s ease",
+            padding: "16px", textAlign: "center",
           }}
-          onMouseEnter={(e) => e.currentTarget.style.borderColor = "var(--accent)"}
-          onMouseLeave={(e) => e.currentTarget.style.borderColor = "var(--border)"}
         >
-          <Upload size={20} style={{ color: "var(--text-tertiary)", marginBottom: 6 }} />
-          <div style={{ fontSize: 13, color: "var(--text-secondary)" }}>
-            Click, drag & drop, or paste files
+          <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
+            <button type="button" onClick={() => photoInputRef.current?.click()} className="btn btn-primary btn-sm" style={{ gap: 6 }}>
+              <ImageIcon size={14} /> Fotoğraf ve video
+            </button>
+            <button type="button" onClick={() => docInputRef.current?.click()} className="btn btn-ghost btn-sm" style={{ gap: 6, border: "1px solid var(--border)" }}>
+              <FileText size={14} /> Belge / dosya
+            </button>
           </div>
-          <div style={{ fontSize: 11, color: "var(--text-tertiary)", marginTop: 2 }}>
-            Images up to 15 MB · Videos up to 100 MB · Documents up to 25 MB · Select multiple
+          <div style={{ fontSize: 11, color: "var(--text-tertiary)", marginTop: 8 }}>
+            Sürükleyip bırakabilir ya da yapıştırabilirsiniz · Görsel 15 MB · Video 100 MB · Belge 25 MB
           </div>
-          <input
-            ref={inputRef}
-            type="file"
-            multiple
-            style={{ display: "none" }}
-            accept="image/*,video/*,audio/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain,text/csv,application/json"
-            onChange={(e) => { if (e.target.files?.length) addFiles(e.target.files); e.target.value = ""; }}
-          />
         </div>
       ) : (
         <div>
@@ -239,17 +245,12 @@ export default function MediaUpload({ onUploaded, onCancel }) {
           {/* Action buttons */}
           {!uploading && (
             <div style={{ display: "flex", gap: 6, marginTop: 10, alignItems: "center" }}>
-              <button onClick={() => inputRef.current?.click()} className="btn btn-ghost btn-sm" style={{ gap: 4 }}>
-                + Add more
+              <button onClick={() => photoInputRef.current?.click()} className="btn btn-ghost btn-sm" style={{ gap: 4 }} title="Fotoğraf veya video ekle">
+                + <ImageIcon size={13} />
               </button>
-              <input
-                ref={inputRef}
-                type="file"
-                multiple
-                style={{ display: "none" }}
-                accept="image/*,video/*,audio/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain,text/csv,application/json"
-                onChange={(e) => { if (e.target.files?.length) addFiles(e.target.files); e.target.value = ""; }}
-              />
+              <button onClick={() => docInputRef.current?.click()} className="btn btn-ghost btn-sm" style={{ gap: 4 }} title="Belge veya dosya ekle">
+                + <FileText size={13} />
+              </button>
               <div style={{ flex: 1 }} />
               <button onClick={() => { clearAll(); onCancel?.(); }} className="btn btn-ghost btn-sm">Cancel</button>
               <button onClick={handleUpload} className="btn btn-primary btn-sm" style={{ gap: 6 }}>
@@ -268,6 +269,24 @@ export default function MediaUpload({ onUploaded, onCancel }) {
       )}
 
       {error && <div style={{ fontSize: 12, color: "var(--red)", marginTop: 8 }}>{error}</div>}
+
+      {/* One hidden input per picker, shared by the empty state and "add more" */}
+      <input
+        ref={photoInputRef}
+        type="file"
+        multiple
+        style={{ display: "none" }}
+        accept={PHOTO_ACCEPT}
+        onChange={(e) => { if (e.target.files?.length) addFiles(e.target.files); e.target.value = ""; }}
+      />
+      <input
+        ref={docInputRef}
+        type="file"
+        multiple
+        style={{ display: "none" }}
+        accept={DOC_ACCEPT}
+        onChange={(e) => { if (e.target.files?.length) addFiles(e.target.files); e.target.value = ""; }}
+      />
     </div>
   );
 }

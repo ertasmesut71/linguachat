@@ -4,6 +4,7 @@ import { useChatStore } from "../../store/chatStore";
 import { getLanguage } from "../../lib/constants";
 import { mediaUrl } from "../../api/client";
 import api from "../../api/client";
+import ImageViewer from "../ui/ImageViewer";
 import {
   Check, CheckCheck, Clock, Globe, ChevronDown, ChevronUp,
   Play, Pause, Mic, FileText, Download, Image, Video,
@@ -132,6 +133,7 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
   const [editContent, setEditContent] = useState("");
   const [editLoading, setEditLoading] = useState(false);
   const [editError, setEditError] = useState(null);
+  const [viewerOpen, setViewerOpen] = useState(false); // full-screen photo
   const sender = message.sender;
   const status = message._aggregateStatus || "sent";
   const translation = message.translation;
@@ -548,14 +550,15 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
         {isImage && (
           <>
             {imageHref && !imgError ? (
-              <a href={downloadHref || imageHref} target="_blank" rel="noreferrer" download={meta.originalName || undefined}>
+              <button type="button" onClick={() => { if (!selectionMode) setViewerOpen(true); }} aria-label="Fotoğrafı büyüt"
+                style={{ display: "block", padding: 0, border: "none", background: "none", cursor: "zoom-in" }}>
                 <img
                   src={imageHref}
                   alt={meta.originalName || "Image"}
                   onError={() => setImgError(true)}
                   style={{ maxWidth: "100%", maxHeight: 300, borderRadius: 12, display: "block", cursor: "zoom-in" }}
                 />
-              </a>
+              </button>
             ) : (
               <div style={{ padding: "20px 16px", display: "flex", alignItems: "center", gap: 10, color: isMine ? "rgba(255,255,255,0.85)" : "var(--text-secondary)" }}>
                 <Image size={24} style={{ opacity: 0.7 }} />
@@ -569,6 +572,16 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
                   </a>
                 )}
               </div>
+            )}
+
+            {viewerOpen && (
+              <ImageViewer
+                src={imageHref}
+                alt={meta.originalName || "Fotoğraf"}
+                fileName={meta.originalName}
+                downloadHref={downloadHref}
+                onClose={() => setViewerOpen(false)}
+              />
             )}
 
             {/* Caption + Part 3 OCR button */}
