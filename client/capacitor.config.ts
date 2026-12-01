@@ -3,7 +3,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 const config: CapacitorConfig = {
   // ─── App identity ───
   appId: "com.linguachat.app",
-  appName: "LinguaChat",
+  appName: "Interlisan",
   webDir: "dist",
 
   // ─── Android-specific ───

@@ -61,7 +61,7 @@ export default class ErrorBoundary extends React.Component {
                 marginBottom: 24,
               }}
             >
-              LinguaChat encountered an unexpected error. Your messages are safe
+              Interlisan encountered an unexpected error. Your messages are safe
               — try refreshing the page.
             </p>
 

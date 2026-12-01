@@ -36,7 +36,7 @@ export default function ResetPasswordPage() {
       <div className="auth-card">
         <div className="auth-header">
           <h1 style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-0.5px" }}>
-            🌐 LinguaChat
+            🌐 Interlisan
           </h1>
           <p style={{ color: "var(--text-tertiary)", fontSize: 13, marginTop: 4 }}>
             Choose a new password

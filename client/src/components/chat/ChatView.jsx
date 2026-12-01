@@ -176,7 +176,7 @@ export default function ChatView({ onBack }) {
   if (!chat) return (
     <div className="empty-state">
       <div className="empty-icon">💬</div>
-      <div className="empty-title">Welcome to LinguaChat</div>
+      <div className="empty-title">Welcome to Interlisan</div>
       <div className="empty-desc">Select a conversation to start chatting. Text, voice, images, video, and file messages are all translated automatically based on each participant's persistent language setting.</div>
     </div>
   );

@@ -13,7 +13,7 @@ export default function KvkkPage() {
       <p style={{ color: "var(--text-secondary)", fontSize: 13, marginBottom: 32 }}>Son güncelleme: Aralık 2026</p>
 
       <h2 style={{ fontSize: 16, fontWeight: 600, marginTop: 28, marginBottom: 8 }}>1. Veri Sorumlusu</h2>
-      <p style={{ fontSize: 14, color: "var(--text-secondary)" }}>LinguaChat uygulaması kapsamında kişisel verileriniz, 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) uyarınca <strong>Mesut Ertaş</strong> tarafından veri sorumlusu sıfatıyla işlenmektedir. İletişim: ertasmesut71@gmail.com</p>
+      <p style={{ fontSize: 14, color: "var(--text-secondary)" }}>Interlisan uygulaması kapsamında kişisel verileriniz, 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) uyarınca <strong>Mesut Ertaş</strong> tarafından veri sorumlusu sıfatıyla işlenmektedir. İletişim: ertasmesut71@gmail.com</p>
 
       <h2 style={{ fontSize: 16, fontWeight: 600, marginTop: 28, marginBottom: 8 }}>2. Toplanan Veriler</h2>
       <p style={{ fontSize: 14, color: "var(--text-secondary)" }}>Ad-soyad (görünen ad), e-posta adresi veya telefon numarası, tercih edilen dil, profil fotoğrafı (isteğe bağlı), gönderilen mesajlar ve sohbet geçmişi, rehber eşleştirme için yüklenen telefon numaraları (isteğe bağlı), sesli mesajlar ve yüklenen medya dosyaları.</p>

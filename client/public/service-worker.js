@@ -147,7 +147,7 @@ async function hasFocusedWindow() {
 }
 
 self.addEventListener("push", (event) => {
-  let data = { title: "LinguaChat", body: "New message" };
+  let data = { title: "Interlisan", body: "New message" };
   try {
     if (event.data) data = { ...data, ...event.data.json() };
   } catch {
@@ -170,7 +170,7 @@ self.addEventListener("push", (event) => {
       options.renotify = false;
       options.silent = true;
     }
-    await self.registration.showNotification(data.title || "LinguaChat", options);
+    await self.registration.showNotification(data.title || "Interlisan", options);
   })());
 });
 

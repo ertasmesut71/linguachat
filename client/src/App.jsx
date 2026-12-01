@@ -44,7 +44,7 @@ function AppInner() {
     return (
       <div className="loading-page">
         <Spinner size="lg" />
-        <span className="loading-text">Loading LinguaChat...</span>
+        <span className="loading-text">Loading Interlisan...</span>
       </div>
     );
   }

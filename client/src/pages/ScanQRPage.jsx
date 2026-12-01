@@ -53,7 +53,7 @@ export default function ScanQRPage() {
       <div className="auth-card" style={{ maxWidth: 420 }}>
         <div className="auth-header" style={{ textAlign: "center" }}>
           <h1 style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-0.5px" }}>
-            🌐 LinguaChat
+            🌐 Interlisan
           </h1>
           <p style={{ color: "var(--text-tertiary)", fontSize: 13, marginTop: 4 }}>
             Approve desktop login
@@ -76,7 +76,7 @@ export default function ScanQRPage() {
         ) : (
           <form onSubmit={handleApprove}>
             <p style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.6, marginBottom: 14 }}>
-              You're about to sign in to LinguaChat on another device.
+              You're about to sign in to Interlisan on another device.
               Confirm the 8-character code shown on that device matches the code below,
               then tap <strong>Approve</strong>.
             </p>

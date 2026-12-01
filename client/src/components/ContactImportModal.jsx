@@ -12,7 +12,7 @@ const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || "";
 const INVITE_URL = import.meta.env.VITE_INVITE_URL || `${typeof window !== "undefined" ? window.location.origin : ""}/register`;
 
 function getInviteMessage() {
-  return `Join me on LinguaChat — chat across languages automatically.\n${INVITE_URL}`;
+  return `Join me on Interlisan — chat across languages automatically.\n${INVITE_URL}`;
 }
 
 // ─── Invite button with Web Share + clipboard fallback ───
@@ -24,7 +24,7 @@ function InviteButton({ contact }) {
     const msg = getInviteMessage();
     if (canShare) {
       try {
-        await navigator.share({ title: "Join LinguaChat", text: msg });
+        await navigator.share({ title: "Join Interlisan", text: msg });
       } catch (e) {
         if (e.name !== "AbortError") copyFallback(msg);
       }
@@ -82,7 +82,7 @@ function MatchedResults({ results, onStartChat, onReset, resetLabel }) {
         <>
           <div style={{ fontSize: 12, fontWeight: 700, color: "var(--text-tertiary)", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>
             <UserCheck size={13} style={{ verticalAlign: -2, marginRight: 4, color: "var(--green)" }} />
-            On LinguaChat ({matched.length})
+            On Interlisan ({matched.length})
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 16 }}>
             {matched.map((u) => {
@@ -126,7 +126,7 @@ function MatchedResults({ results, onStartChat, onReset, resetLabel }) {
         <>
           <div style={{ fontSize: 12, fontWeight: 700, color: "var(--text-tertiary)", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>
             <UserPlus size={13} style={{ verticalAlign: -2, marginRight: 4 }} />
-            Not yet on LinguaChat ({unmatched.length})
+            Not yet on Interlisan ({unmatched.length})
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 16 }}>
             {unmatched.map((c, i) => (
@@ -283,7 +283,7 @@ export default function ContactImportModal({ onClose }) {
             <>
               {isNative ? (
                 <>
-                  <div style={{ fontSize: 13, color: "var(--text-secondary)", marginBottom: 16, lineHeight: 1.5 }}>Read your phone's contacts to find which ones are already on LinguaChat, and invite the rest.</div>
+                  <div style={{ fontSize: 13, color: "var(--text-secondary)", marginBottom: 16, lineHeight: 1.5 }}>Read your phone's contacts to find which ones are already on Interlisan, and invite the rest.</div>
                   <button onClick={handleDeviceSync} disabled={dLoading} className="btn btn-primary btn-block" style={{ gap: 8 }}>
                     {dLoading ? <><Spinner size="sm" /> Reading contacts...</> : <><Smartphone size={15} /> Sync Device Contacts</>}
                   </button>
@@ -307,7 +307,7 @@ export default function ContactImportModal({ onClose }) {
           {/* MANUAL TAB */}
           {tab === "manual" && !results && (
             <>
-              <div style={{ fontSize: 13, color: "var(--text-secondary)", marginBottom: 12, lineHeight: 1.5 }}>Paste phone numbers to find contacts on LinguaChat.</div>
+              <div style={{ fontSize: 13, color: "var(--text-secondary)", marginBottom: 12, lineHeight: 1.5 }}>Paste phone numbers to find contacts on Interlisan.</div>
               <textarea value={input} onChange={(e) => setInput(e.target.value)}
                 placeholder={"+90 555 123 4567\nAlice: +49 30 99887766"} rows={6}
                 style={{ width: "100%", padding: 10, background: "var(--bg-tertiary)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: 13, fontFamily: "var(--font-sans)", resize: "vertical", outline: "none", lineHeight: 1.5 }} />
@@ -322,7 +322,7 @@ export default function ContactImportModal({ onClose }) {
           {/* GOOGLE TAB */}
           {tab === "google" && !gResults && (
             <>
-              <div style={{ fontSize: 13, color: "var(--text-secondary)", marginBottom: 16, lineHeight: 1.5 }}>Connect your Google account to find which contacts are on LinguaChat, and invite the rest.</div>
+              <div style={{ fontSize: 13, color: "var(--text-secondary)", marginBottom: 16, lineHeight: 1.5 }}>Connect your Google account to find which contacts are on Interlisan, and invite the rest.</div>
               {!GOOGLE_CLIENT_ID ? (
                 <div style={{ padding: 16, background: "var(--bg-tertiary)", borderRadius: "var(--radius-md)", fontSize: 12, color: "var(--text-tertiary)" }}>Google Contacts sync is not configured. Set <code>VITE_GOOGLE_CLIENT_ID</code>.</div>
               ) : (

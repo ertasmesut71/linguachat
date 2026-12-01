@@ -213,7 +213,7 @@ describe("email utility", () => {
 
       await emailModule.sendMail({ to: "x@y.io", subject: "s", text: "t" });
       expect(nodemailer.__state.sentMessages[0].from)
-        .toBe("LinguaChat <no-reply@linguachat.local>");
+        .toBe("Interlisan <no-reply@linguachat.local>");
     });
 
     test("caller can override `from` per-message", async () => {

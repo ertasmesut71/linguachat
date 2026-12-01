@@ -114,6 +114,6 @@ describe("Service worker push display", () => {
   test("bad payload → default title/body still shown", async () => {
     const sw = loadWorker({ userAgent: UA.chromeAndroid, windows: [] });
     await sw.pushData({ json: () => { throw new Error("bad"); } });
-    expect(sw.showNotification).toHaveBeenCalledWith("LinguaChat", expect.objectContaining({ body: "New message", tag: "default" }));
+    expect(sw.showNotification).toHaveBeenCalledWith("Interlisan", expect.objectContaining({ body: "New message", tag: "default" }));
   });
 });

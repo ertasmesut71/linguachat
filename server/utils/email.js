@@ -8,7 +8,7 @@
  *   SMTP_SECURE        "true" to force implicit TLS (port 465 style).
  *   SMTP_USER          Optional; many providers require it.
  *   SMTP_PASS          Optional.
- *   SMTP_FROM          Default "LinguaChat <no-reply@linguachat.local>".
+ *   SMTP_FROM          Default "Interlisan <no-reply@linguachat.local>".
  *
  * Behavior:
  *   - If SMTP_HOST is set: a transport is created once, lazily, and reused.
@@ -61,7 +61,7 @@ function getTransport() {
 }
 
 function getDefaultFrom() {
-  return process.env.SMTP_FROM || "LinguaChat <no-reply@linguachat.local>";
+  return process.env.SMTP_FROM || "Interlisan <no-reply@linguachat.local>";
 }
 
 /**
@@ -132,7 +132,7 @@ async function sendPasswordResetEmail({ to, token, expiresAt, appUrl } = {}) {
   const text = [
     "Hello,",
     "",
-    "A password reset was requested for your LinguaChat account.",
+    "A password reset was requested for your Interlisan account.",
     "If you did not request this, you can safely ignore this email — no action is needed.",
     "",
     "To set a new password, open the link below before it expires:",
@@ -143,14 +143,14 @@ async function sendPasswordResetEmail({ to, token, expiresAt, appUrl } = {}) {
     "For your security the link can be used only once and will be invalidated",
     "if a newer reset is requested.",
     "",
-    "— LinguaChat",
+    "— Interlisan",
   ].join("\n");
 
   const html = `
 <!DOCTYPE html>
 <html>
   <body style="font-family: -apple-system, Segoe UI, sans-serif; color: #222; line-height: 1.55; max-width: 540px; margin: 0 auto; padding: 24px;">
-    <h2 style="color: #6c5ce7; margin: 0 0 16px;">Reset your LinguaChat password</h2>
+    <h2 style="color: #6c5ce7; margin: 0 0 16px;">Reset your Interlisan password</h2>
     <p>A password reset was requested for your account. If this wasn't you, you can ignore this email — no action is needed.</p>
     <p>
       <a href="${link}" style="display: inline-block; background: #6c5ce7; color: #fff; padding: 10px 18px; border-radius: 8px; text-decoration: none; font-weight: 600;">
@@ -159,13 +159,13 @@ async function sendPasswordResetEmail({ to, token, expiresAt, appUrl } = {}) {
     </p>
     <p style="color: #555; font-size: 13px;">Or copy this link into your browser:<br><span style="word-break: break-all;">${link}</span></p>
     <p style="color: #555; font-size: 13px;">This link expires <strong>${expiryReadable}</strong>. It can be used only once and is invalidated if a newer reset is requested.</p>
-    <p style="color: #888; font-size: 12px; margin-top: 24px;">— LinguaChat</p>
+    <p style="color: #888; font-size: 12px; margin-top: 24px;">— Interlisan</p>
   </body>
 </html>`.trim();
 
   return sendMail({
     to,
-    subject: "Reset your LinguaChat password",
+    subject: "Reset your Interlisan password",
     text,
     html,
   });

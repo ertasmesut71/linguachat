@@ -124,7 +124,7 @@ export default function QRLoginPage() {
       <div className="auth-card" style={{ maxWidth: 420 }}>
         <div className="auth-header" style={{ textAlign: "center" }}>
           <h1 style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-0.5px" }}>
-            🌐 LinguaChat
+            🌐 Interlisan
           </h1>
           <p style={{ color: "var(--text-tertiary)", fontSize: 13, marginTop: 4 }}>
             Sign in with QR code
@@ -176,7 +176,7 @@ export default function QRLoginPage() {
               fontSize: 12, color: "var(--text-secondary)",
               marginTop: 18, paddingLeft: 22, lineHeight: 1.7,
             }}>
-              <li>Open LinguaChat on your phone (already signed in).</li>
+              <li>Open Interlisan on your phone (already signed in).</li>
               <li>Tap <strong>Sign in via QR code</strong> on the login screen, or scan this QR with your camera.</li>
               <li>On your phone, confirm the code matches and tap <strong>Approve</strong>.</li>
             </ol>
