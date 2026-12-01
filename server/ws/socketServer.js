@@ -11,7 +11,6 @@ const voiceService = require("../modules/voice/voice.service");
 const pushService = require("../utils/push");
 const pubsub = require("../utils/pubsub");
 const { mediaPreviewText } = require("../utils/messagePreview");
-const url = require("url");
 
 // Unique per-process ID so cross-instance relay skips own messages.
 const INSTANCE_ID = crypto.randomUUID();
@@ -51,8 +50,8 @@ function createSocketServer(httpServer) {
   _initPubsub();
 
   wss.on("connection", async (ws, req) => {
-    const parsed = url.parse(req.url, true);
-    const token = parsed.query.token;
+    let token = null;
+    try { token = new URL(req.url, "http://localhost").searchParams.get("token"); } catch { /* malformed URL → no token */ }
     if (!token) { ws.close(4001, "No token"); return; }
     let decoded;
     try { decoded = verifyToken(token); } catch { ws.close(4001, "Invalid token"); return; }

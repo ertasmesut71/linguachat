@@ -3,13 +3,15 @@
 # ═══════════════════════════════════════════════
 
 # ─── Stage 1: Dependencies ───
-FROM node:20-alpine AS deps
+# Reproducible installs: exact versions from the lock files (npm ci), never
+# "latest within the semver range" at build time.
+FROM node:24-alpine AS deps
 WORKDIR /app
-COPY package.json ./
-COPY client/package.json ./client/
+COPY package.json package-lock.json ./
+COPY client/package.json client/package-lock.json ./client/
 COPY server/db/prisma/schema.prisma ./server/db/prisma/
-RUN npm install --production=false
-RUN cd client && npm install
+RUN npm ci
+RUN cd client && npm ci
 
 # ─── Stage 2: Generate Prisma client ───
 FROM deps AS prisma
@@ -22,17 +24,18 @@ COPY client/ ./client/
 RUN cd client && npx vite build
 
 # ─── Stage 4: Production ───
-FROM node:20-alpine AS runner
+FROM node:24-alpine AS runner
 RUN apk add --no-cache tini ffmpeg
 WORKDIR /app
 
 ENV NODE_ENV=production
 ENV PORT=4000
 
-# Production dependencies — sharp needs its native platform binary,
-# so we cannot use --ignore-scripts here.
-COPY package.json ./
-RUN npm install --production
+# Production dependencies from the lock file — sharp needs its native platform
+# binary, so we cannot use --ignore-scripts here. The prisma CLI is installed too
+# (locked as a peer of @prisma/client); the entrypoint runs `prisma migrate deploy`.
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
 
 # Prisma client + schema (needed for migrations at runtime)
 COPY --from=prisma /app/node_modules/.prisma ./node_modules/.prisma
