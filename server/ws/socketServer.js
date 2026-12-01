@@ -10,6 +10,7 @@ const translationService = require("../modules/translation/translation.service")
 const voiceService = require("../modules/voice/voice.service");
 const pushService = require("../utils/push");
 const pubsub = require("../utils/pubsub");
+const { mediaPreviewText } = require("../utils/messagePreview");
 const url = require("url");
 
 // Unique per-process ID so cross-instance relay skips own messages.
@@ -179,8 +180,10 @@ async function handleSendMessage(ws, userId, payload) {
     const sender = await store.findUserById(userId);
     const senderLang = sender?.primaryLang || "en";
 
-    // Pass senderId explicitly so sender is skipped
-    const recipientTranslations = await translationService.translateForRecipients(
+    // Pass senderId explicitly so sender is skipped. Photo/video/file messages carry
+    // only the file name as content: nothing to translate.
+    const mediaText = mediaPreviewText(message.type, message.metadata?.originalName || message.content);
+    const recipientTranslations = mediaText ? {} : await translationService.translateForRecipients(
       message.id, message.content, senderLang, chatId, userId
     );
 
@@ -207,13 +210,13 @@ async function handleSendMessage(ws, userId, payload) {
       // the notification when a focused window exists.
       if (m.muted) pushService.logPushSkip(m.userId, "muted");
       else {
-        const translatedText = recipientTranslations[m.userId] || message.content || "";
+        const body = mediaText || recipientTranslations[m.userId]?.translatedText || message.content || "";
         pushService.sendPushToUser(m.userId, {
           type: "message:new",
           chatId,
           messageId: message.id,
           title: sender?.displayName || "New message",
-          body: translatedText.slice(0, 140),
+          body: String(body).slice(0, 140),
           url: `/chats/${chatId}`,
         }).catch(() => {}); // fire-and-forget; push must never block delivery
       }

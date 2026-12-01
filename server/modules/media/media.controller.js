@@ -2,6 +2,7 @@ const mediaService = require("./media.service");
 const ApiError = require("../../utils/ApiError");
 const config = require("../../config");
 const { assertCanReadFile } = require("../../utils/mediaAccess");
+const { contentDisposition } = require("../../utils/contentDisposition");
 
 function buildPublicSignedUrl(signedUrl) {
   if (!config.storage.publicUrl || !signedUrl) return null;
@@ -14,6 +15,15 @@ function buildPublicSignedUrl(signedUrl) {
   } catch {
     return null;
   }
+}
+
+// Multer 1.x decodes the multipart file name as latin1, but browsers send UTF-8:
+// "şarkı.pdf" arrives as "ÅarkÄ±.pdf". Re-decode when the bytes form valid UTF-8.
+function utf8FileName(name) {
+  const s = String(name || "");
+  if (!/[\x80-\xff]/.test(s) || /[^\x00-\xff]/.test(s)) return s;
+  const decoded = Buffer.from(s, "latin1").toString("utf8");
+  return decoded.includes("�") ? s : decoded;
 }
 
 const mediaController = {
@@ -50,7 +60,7 @@ const mediaController = {
       if (!file) throw ApiError.badRequest("No file uploaded");
       const result = await mediaService.uploadFromPath(
         file.path,
-        file.originalname,
+        utf8FileName(file.originalname),
         file.mimetype,
         file.size,
         req.userId,
@@ -103,12 +113,11 @@ const mediaController = {
       const streamResult = await mediaService.getStream(fileId, range);
       if (!streamResult) throw ApiError.notFound("File");
 
-      const originalName = streamResult.metadata?.originalName || "file";
       const contentType = streamResult.contentType;
 
       const headers = {
         "Content-Type": contentType,
-        "Content-Disposition": `inline; filename="${encodeURIComponent(originalName)}"`,
+        "Content-Disposition": contentDisposition("inline", streamResult.metadata?.originalName, contentType),
         "Cache-Control": "private, max-age=86400",
         "X-Content-Type-Options": "nosniff",
         "Accept-Ranges": streamResult.acceptRanges || "bytes",
@@ -171,12 +180,10 @@ const mediaController = {
       const file = await mediaService.get(fileId);
       if (!file) throw ApiError.notFound("File");
 
-      const originalName = file.metadata?.originalName || "file";
-
       res.set({
         "Content-Type": "application/octet-stream",
         "Content-Length": file.buffer.length,
-        "Content-Disposition": `attachment; filename="${encodeURIComponent(originalName)}"`,
+        "Content-Disposition": contentDisposition("attachment", file.metadata?.originalName, file.contentType),
         "X-Content-Type-Options": "nosniff",
       });
       res.send(file.buffer);

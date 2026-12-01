@@ -42,12 +42,39 @@ function localMetaPath(key) {
   return localPath(key) + ".meta.json";
 }
 
+// S3/R2 metadata travels as HTTP headers: values must be printable ASCII. Anything
+// else (e.g. "şarkı.pdf") is stored URI-encoded behind ENC_PREFIX and decoded on read.
+const ENC_PREFIX = "u8:";
+// S3/R2 return metadata keys lower-cased; restore the camelCase names the code reads.
+const CAMEL_META_KEYS = ["originalName", "uploadedBy", "mimeType"];
+
+function encodeMetaValue(value) {
+  const s = String(value);
+  return /^[\x20-\x7E]*$/.test(s) && !s.startsWith(ENC_PREFIX) ? s : ENC_PREFIX + encodeURIComponent(s);
+}
+
+function decodeMetaValue(value) {
+  if (typeof value !== "string" || !value.startsWith(ENC_PREFIX)) return value;
+  try { return decodeURIComponent(value.slice(ENC_PREFIX.length)); } catch { return value; }
+}
+
 function flattenMetadata(obj) {
   const flat = {};
   for (const [k, v] of Object.entries(obj)) {
-    if (v !== undefined && v !== null) flat[k] = String(v);
+    if (v !== undefined && v !== null) flat[k] = encodeMetaValue(v);
   }
   return flat;
+}
+
+// Works for new (encoded) and old (plain, possibly lower-cased) records alike.
+function readMetadata(raw) {
+  const out = {};
+  for (const [k, v] of Object.entries(raw || {})) out[k] = decodeMetaValue(v);
+  for (const k of CAMEL_META_KEYS) {
+    const lower = k.toLowerCase();
+    if (out[k] === undefined && out[lower] !== undefined) out[k] = out[lower];
+  }
+  return out;
 }
 
 const storage = {
@@ -69,7 +96,7 @@ const storage = {
       fs.writeFileSync(localMetaPath(key), JSON.stringify({
         contentType,
         size: buffer.length,
-        ...metadata,
+        ...flattenMetadata(metadata),
         createdAt: new Date().toISOString(),
       }));
     }
@@ -105,7 +132,7 @@ const storage = {
       fs.writeFileSync(localMetaPath(key), JSON.stringify({
         contentType,
         size: stat.size,
-        ...metadata,
+        ...flattenMetadata(metadata),
         createdAt: new Date().toISOString(),
       }));
     }
@@ -120,7 +147,7 @@ const storage = {
         return {
           buffer: Buffer.concat(chunks),
           contentType: resp.ContentType || "application/octet-stream",
-          metadata: resp.Metadata || {},
+          metadata: readMetadata(resp.Metadata),
         };
       } catch (err) {
         if (err.name === "NoSuchKey" || err.$metadata?.httpStatusCode === 404) return null;
@@ -138,7 +165,7 @@ const storage = {
       return {
         buffer,
         contentType: meta.contentType || "application/octet-stream",
-        metadata: meta,
+        metadata: readMetadata(meta),
       };
     }
   },
@@ -162,7 +189,7 @@ const storage = {
           contentLength: resp.ContentLength,
           contentRange: resp.ContentRange,
           acceptRanges: resp.AcceptRanges,
-          metadata: resp.Metadata || {},
+          metadata: readMetadata(resp.Metadata),
         };
       } catch (err) {
         if (err.name === "NoSuchKey" || err.$metadata?.httpStatusCode === 404) return null;
@@ -191,7 +218,7 @@ const storage = {
             contentRange: `bytes ${start}-${end}/${stat.size}`,
             acceptRanges: "bytes",
             statusCode: 206,
-            metadata: meta,
+            metadata: readMetadata(meta),
           };
         }
       }
@@ -202,7 +229,7 @@ const storage = {
         contentType: meta.contentType || "application/octet-stream",
         contentLength: stat.size,
         acceptRanges: "bytes",
-        metadata: meta,
+        metadata: readMetadata(meta),
       };
     }
   },
@@ -243,3 +270,4 @@ const storage = {
 };
 
 module.exports = storage;
+module.exports._metadata = { encodeMetaValue, readMetadata, flattenMetadata };
