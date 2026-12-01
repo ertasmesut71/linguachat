@@ -1,12 +1,15 @@
 const config = require("../../config");
 const store = require("../../db/store");
 const documentsService = require("./documents.service");
+const ApiError = require("../../utils/ApiError");
 
 class AiService {
   /**
    * Generate 3 contextual smart reply suggestions based on recent messages.
    */
   async getSmartReplies(chatId, userId, { count = 3 } = {}) {
+    const membership = await store.findChatMember(chatId, userId);
+    if (!membership) throw ApiError.forbidden("Not a member");
     const messages = await store.listMessages(chatId, { limit: 8, forUserId: userId });
     if (messages.length === 0) return [];
 
@@ -41,7 +44,7 @@ class AiService {
    */
   async summarizeChat(chatId, userId, { maxMessages = 50 } = {}) {
     const membership = await store.findChatMember(chatId, userId);
-    if (!membership) throw new Error("Not a member");
+    if (!membership) throw ApiError.forbidden("Not a member");
 
     const messages = await store.listMessages(chatId, { limit: maxMessages, forUserId: userId });
     if (messages.length === 0) return "No messages to summarize.";
@@ -134,7 +137,7 @@ class AiService {
    */
   async extractChatTasks(chatId, userId, { maxMessages = 60 } = {}) {
     const membership = await store.findChatMember(chatId, userId);
-    if (!membership) throw new Error("Not a member");
+    if (!membership) throw ApiError.forbidden("Not a member");
 
     const messages = await store.listMessages(chatId, { limit: maxMessages, forUserId: userId });
     if (messages.length === 0) return [];

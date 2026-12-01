@@ -228,6 +228,11 @@ async function handleSendMessage(ws, userId, payload) {
 async function handleVoiceSend(ws, userId, payload) {
   const { chatId, audio, mimeType, duration, tempId } = payload;
   try {
+    // Only chat members may send — checked before the audio is decoded or stored
+    if (!chatId || !(await store.findChatMember(chatId, userId))) {
+      send(ws, "message:error", { tempId, error: "Not a member", code: "FORBIDDEN", status: 403 });
+      return;
+    }
     // Block enforcement for direct chats
     const chat = await store.findChatById(chatId);
     if (chat && chat.type === "direct") {
@@ -286,6 +291,10 @@ async function handleVoiceSend(ws, userId, payload) {
 
 async function handleLiveStart(ws, userId, payload) {
   const { chatId } = payload;
+  if (!chatId || !(await store.findChatMember(chatId, userId))) {
+    send(ws, "voice:live:error", { chatId, error: "Not a member", code: "FORBIDDEN", status: 403 });
+    return;
+  }
   const sender = await store.findUserById(userId);
   liveSessions.set(userId, { chatId, senderLang: sender?.primaryLang || "en" });
   broadcastToChat(chatId, userId, "voice:live:started", { chatId, userId, userName: sender?.displayName });
@@ -302,6 +311,12 @@ async function handleLiveChunk(ws, userId, payload) {
   const sender = await store.findUserById(userId);
 
   const members = await store.getChatMembers(chatId);
+  // Removed from the chat mid-session → end the session, relay nothing
+  if (!members.some((m) => m.userId === userId)) {
+    liveSessions.delete(userId);
+    send(ws, "voice:live:error", { chatId, error: "Not a member", code: "FORBIDDEN", status: 403 });
+    return;
+  }
   for (const m of members) {
     if (m.userId === userId) continue;
     const membership = await store.findChatMember(chatId, m.userId);
@@ -333,6 +348,7 @@ async function handleLiveStop(ws, userId) {
   const session = liveSessions.get(userId);
   if (!session) return;
   liveSessions.delete(userId);
+  if (!(await store.findChatMember(session.chatId, userId))) return; // removed mid-session: relay nothing
   broadcastToChat(session.chatId, userId, "voice:live:stopped", { chatId: session.chatId, userId });
 }
 

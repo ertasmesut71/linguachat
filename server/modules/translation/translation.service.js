@@ -1,5 +1,6 @@
 const config = require("../../config");
 const store = require("../../db/store");
+const ApiError = require("../../utils/ApiError");
 
 const LANG_NAMES = {
   en:"English",tr:"Turkish",es:"Spanish",fr:"French",de:"German",
@@ -79,8 +80,8 @@ class TranslationService {
     return { translatedText, sourceLang, targetLang, cached: false };
   }
 
-  async translateMessage(messageId, targetLang) {
-    const msg = await store.findMessageById(messageId);
+  async translateMessage(messageId, targetLang, userId) {
+    const msg = await this._messageForMember(messageId, userId);
     if (!msg) return null;
     const cached = await store.findTranslation(messageId, targetLang);
     if (cached) return cached;
@@ -91,8 +92,18 @@ class TranslationService {
     return store.createTranslation({ messageId, sourceLang, targetLang, translatedText });
   }
 
-  async getMessageTranslations(messageId) {
+  async getMessageTranslations(messageId, userId) {
+    const msg = await this._messageForMember(messageId, userId);
+    if (!msg) return [];
     return store.getMessageTranslations(messageId);
+  }
+
+  // The message, or null if it does not exist; 403 if the user is not in its chat.
+  async _messageForMember(messageId, userId) {
+    const msg = await store.findMessageById(messageId);
+    if (!msg) return null;
+    if (!(await store.findChatMember(msg.chatId, userId))) throw ApiError.forbidden("Not a member");
+    return msg;
   }
 
   // ─── Internal ───

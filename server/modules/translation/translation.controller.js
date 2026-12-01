@@ -13,14 +13,14 @@ const translationController = {
     try {
       const { messageId } = req.params;
       const { targetLang } = req.body;
-      const translation = await translationService.translateMessage(messageId, targetLang);
+      const translation = await translationService.translateMessage(messageId, targetLang, req.userId);
       res.json({ status: "success", data: { translation } });
     } catch (err) { next(err); }
   },
 
   async getMessageTranslations(req, res, next) {
     try {
-      const translations = await translationService.getMessageTranslations(req.params.messageId);
+      const translations = await translationService.getMessageTranslations(req.params.messageId, req.userId);
       res.json({ status: "success", data: { translations } });
     } catch (err) { next(err); }
   },
