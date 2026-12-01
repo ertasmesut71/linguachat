@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const config = require("../../config");
 const store = require("../../db/store");
 const ApiError = require("../../utils/ApiError");
@@ -32,7 +33,7 @@ class TranslationService {
    * @returns {{ [recipientUserId]: { translatedText, sourceLang, targetLang } }}
    */
   async translateForRecipients(messageId, content, senderLang, chatId, senderId, opts = {}) {
-    const { forceTranslate = false } = opts;
+    const { forceTranslate = false, failures } = opts; // failures: optional array, gets each failed targetLang
     const members = await store.getChatMembers(chatId);
     const results = {};
     const tasks = [];
@@ -65,7 +66,14 @@ class TranslationService {
         for (const uid of userIds) results[uid] = { translatedText: cached.translatedText, sourceLang: senderLang, targetLang };
         return;
       }
-      const translatedText = await this._translate(content, senderLang, targetLang);
+      let translatedText;
+      try {
+        translatedText = await this._translate(content, senderLang, targetLang);
+      } catch {
+        // Failed translation: nothing stored; these recipients get the original text.
+        if (Array.isArray(failures)) failures.push(targetLang);
+        return;
+      }
       await store.createTranslation({ messageId, sourceLang: senderLang, targetLang, translatedText });
       for (const uid of userIds) results[uid] = { translatedText, sourceLang: senderLang, targetLang };
     });
@@ -108,8 +116,10 @@ class TranslationService {
 
   // ─── Internal ───
 
+  // Only successful translations reach the cache; a Claude failure throws (503).
   async _translate(text, sourceLang, targetLang) {
-    const cacheKey = `${text.slice(0, 100)}|${text.length}|${sourceLang}|${targetLang}`;
+    const textHash = crypto.createHash("sha256").update(text).digest("hex");
+    const cacheKey = `${textHash}|${sourceLang}|${targetLang}`;
     if (this._textCache.has(cacheKey)) return this._textCache.get(cacheKey);
     if (this._inflight.has(cacheKey)) return this._inflight.get(cacheKey);
 
@@ -140,10 +150,12 @@ class TranslationService {
       });
       if (!resp.ok) throw new Error(`API ${resp.status}`);
       const data = await resp.json();
-      return data.content?.[0]?.text?.trim() || text;
+      const out = data.content?.[0]?.text?.trim();
+      if (!out) throw new Error("empty response");
+      return out;
     } catch (err) {
       console.error("Translation error:", err.message);
-      return `[${targetLang.toUpperCase()}] ${text}`;
+      throw ApiError.unavailable("Translation is temporarily unavailable");
     }
   }
 

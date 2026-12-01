@@ -137,9 +137,11 @@ class VoiceService {
     let recipientTranslations = {};
     let translationStatus = "ok";
     try {
+      const failures = [];
       recipientTranslations = await translationService.translateForRecipients(
-        message.id, transcript, senderLang, chatId, senderId, { forceTranslate: true }
+        message.id, transcript, senderLang, chatId, senderId, { forceTranslate: true, failures }
       );
+      if (failures.length) translationStatus = "failed"; // client offers Retry
     } catch (err) {
       console.error("Voice translation pipeline error:", err.message);
       translationStatus = "failed";
