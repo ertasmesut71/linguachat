@@ -35,13 +35,15 @@ class VoiceService {
   /**
    * Store audio to persistent storage. Returns audioId.
    */
-  async storeAudio(buffer, mimeType, duration) {
+  async storeAudio(buffer, mimeType, duration, uploadedBy) {
     const audioId = uuidv4();
     const key = `audio/${audioId}`;
     await storage.put(key, buffer, mimeType || "audio/webm", {
       duration: String(duration || 0),
       mimeType: mimeType || "audio/webm",
     });
+    // Access record for /api/voice/audio/:id (see utils/mediaAccess.js)
+    await store.createMediaFile({ fileId: audioId, kind: "audio", uploadedBy, purpose: "message" });
     return audioId;
   }
 
@@ -91,7 +93,7 @@ class VoiceService {
    * can show explicit state (Transcribing… / Translating… / unavailable / Retry).
    */
   async processVoiceMessage(audioBuffer, mimeType, duration, senderId, chatId) {
-    const audioId = await this.storeAudio(audioBuffer, mimeType, duration);
+    const audioId = await this.storeAudio(audioBuffer, mimeType, duration, senderId);
     const audioUrl = `/api/voice/audio/${audioId}`;
     const sender = await store.findUserById(senderId);
     const senderLang = sender?.primaryLang || "en";
@@ -125,6 +127,7 @@ class VoiceService {
       },
     });
 
+    await store.linkMediaFileToMessage({ fileId: audioId, messageId: message.id, chatId });
     await store.upsertReceipt(message.id, senderId, "sent");
     const members = await store.getChatMembers(chatId);
     for (const m of members) {

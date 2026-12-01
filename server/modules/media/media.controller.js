@@ -1,6 +1,7 @@
 const mediaService = require("./media.service");
 const ApiError = require("../../utils/ApiError");
 const config = require("../../config");
+const { assertCanReadFile } = require("../../utils/mediaAccess");
 
 function buildPublicSignedUrl(signedUrl) {
   if (!config.storage.publicUrl || !signedUrl) return null;
@@ -89,6 +90,7 @@ const mediaController = {
   async serve(req, res, next) {
     try {
       const { fileId } = req.params;
+      await assertCanReadFile(fileId, req.userId, "media");
 
       // Optional: redirect to public signed URL if configured
       if (config.storage.publicUrl) {
@@ -165,6 +167,7 @@ const mediaController = {
   async download(req, res, next) {
     try {
       const { fileId } = req.params;
+      await assertCanReadFile(fileId, req.userId, "media");
       const file = await mediaService.get(fileId);
       if (!file) throw ApiError.notFound("File");
 

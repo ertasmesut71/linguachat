@@ -520,6 +520,39 @@ const store = {
     return { ...message, metadata: message.metadata || {} };
   },
 
+  // ─── Media access (media_files / media_file_messages). Errors throw: callers fail closed. ───
+
+  async createMediaFile({ fileId, kind, uploadedBy, purpose = "message" }) {
+    return prisma.mediaFile.upsert({
+      where: { fileId },
+      create: { fileId, kind, uploadedBy: uploadedBy || null, purpose },
+      update: {},
+    });
+  },
+
+  async findMediaFile(fileId) {
+    return prisma.mediaFile.findUnique({ where: { fileId } });
+  },
+
+  async linkMediaFileToMessage({ fileId, messageId, chatId }) {
+    return prisma.mediaFileMessage.upsert({
+      where: { fileId_messageId: { fileId, messageId } },
+      create: { fileId, messageId, chatId },
+      update: {},
+    });
+  },
+
+  async listMediaFileLinks(fileId) {
+    const rows = await prisma.mediaFileMessage.findMany({
+      where: { fileId },
+      include: { message: { select: { deletedAt: true, expiresAt: true } } },
+    });
+    return rows.map((r) => ({
+      fileId: r.fileId, messageId: r.messageId, chatId: r.chatId,
+      deletedAt: r.message?.deletedAt || null, expiresAt: r.message?.expiresAt || null,
+    }));
+  },
+
   async findMessageById(id) {
     const msg = await prisma.message.findUnique({ where: { id } });
     return msg ? { ...msg, metadata: msg.metadata || {} } : null;

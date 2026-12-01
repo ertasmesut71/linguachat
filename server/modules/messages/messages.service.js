@@ -2,6 +2,7 @@ const store = require("../../db/store");
 const ApiError = require("../../utils/ApiError");
 const { sanitizeText } = require("../../utils/sanitize");
 const { publicUser } = require("../../utils/publicUser");
+const { assertCanAttachFile } = require("../../utils/mediaAccess");
 
 const MAX_MESSAGE_LENGTH = 10000;
 
@@ -15,9 +16,14 @@ class MessagesService {
     const cleanContent = type === "text" ? sanitizeText(content, { maxLength: 10000 }) : sanitizeText(content, { maxLength: 50000 });
     if (type === "text" && !cleanContent) throw ApiError.badRequest("Empty message");
 
+    // An attachment must be the sender's own, not-yet-sent upload (see utils/mediaAccess.js)
+    const fileId = metadata && typeof metadata === "object" ? metadata.fileId : null;
+    if (fileId) await assertCanAttachFile(fileId, senderId, "media");
+
     const message = await store.createMessage({
       chatId, senderId, type, content: cleanContent, metadata, replyToId,
     });
+    if (fileId) await store.linkMediaFileToMessage({ fileId, messageId: message.id, chatId });
     await store.upsertReceipt(message.id, senderId, "sent");
     const members = await store.getChatMembers(chatId);
     for (const m of members) {

@@ -37,6 +37,8 @@ function createMemoryStore() {
   const pinnedMessages = new Map();      // key: chatId -> Map(messageId -> pin record)
   const otpCodes = [];                   // { id, phone, code, purpose, attempts, maxAttempts, consumed, expiresAt, createdAt }
   const smsRateLimits = [];              // { id, phoneHash, purpose, createdAt } — never a plain number
+  const mediaFiles = new Map();          // fileId → { fileId, kind, uploadedBy, purpose, createdAt }
+  const mediaFileLinks = [];             // { fileId, messageId, chatId, createdAt }
   // Pack C: Custom Lists
   const chatLists = new Map();           // key: listId
   const chatListMembers = new Map();     // key: `${listId}:${chatId}`
@@ -670,6 +672,27 @@ function createMemoryStore() {
       return removed;
     },
 
+    // ─── Media access ───
+    async createMediaFile({ fileId, kind, uploadedBy, purpose = "message" }) {
+      if (!mediaFiles.has(fileId)) mediaFiles.set(fileId, { fileId, kind, uploadedBy: uploadedBy || null, purpose, createdAt: new Date() });
+      return { ...mediaFiles.get(fileId) };
+    },
+    async findMediaFile(fileId) {
+      const f = mediaFiles.get(fileId);
+      return f ? { ...f } : null;
+    },
+    async linkMediaFileToMessage({ fileId, messageId, chatId }) {
+      if (!mediaFileLinks.some((l) => l.fileId === fileId && l.messageId === messageId)) {
+        mediaFileLinks.push({ fileId, messageId, chatId, createdAt: new Date() });
+      }
+    },
+    async listMediaFileLinks(fileId) {
+      return mediaFileLinks.filter((l) => l.fileId === fileId).map((l) => {
+        const m = messages.get(l.messageId);
+        return { ...l, deletedAt: m?.deletedAt || null, expiresAt: m?.expiresAt || null };
+      });
+    },
+
     // ─── Contacts bulk match ───
     findUsersByPhones(phones) {
       if (!phones || phones.length === 0) return [];
@@ -880,7 +903,7 @@ function createMemoryStore() {
       return chatListMembers.delete(`${listId}:${chatId}`);
     },
 
-    _raw: { users, chats, chatMembers, messages, receipts, translations, refreshTokens, passwordResetTokens, pairingTokens, pushSubscriptions, blockedUsers, reports, otpCodes, smsRateLimits, chatLists, chatListMembers, hiddenMessages, starredMessages },
+    _raw: { users, chats, chatMembers, messages, receipts, translations, refreshTokens, passwordResetTokens, pairingTokens, pushSubscriptions, blockedUsers, reports, otpCodes, smsRateLimits, mediaFiles, mediaFileLinks, chatLists, chatListMembers, hiddenMessages, starredMessages },
   };
 
   return store;

@@ -1,5 +1,6 @@
 const { v4: uuidv4 } = require("uuid");
 const storage = require("../../utils/storage");
+const store = require("../../db/store");
 const virusScan = require("../../utils/virusScan");
 const mp = require("../../utils/mediaProcessing");
 
@@ -76,7 +77,7 @@ class MediaService {
    * Upload from an in-memory buffer (base64 path — small files).
    * Enforces per-MIME size limits and runs virus scan hook.
    */
-  async upload(buffer, originalName, mimeType, uploadedBy) {
+  async upload(buffer, originalName, mimeType, uploadedBy, { purpose = "message" } = {}) {
     const kind = classify(mimeType);
     if (!kind) throw new Error(`Unsupported file type: ${mimeType}`);
 
@@ -126,6 +127,8 @@ class MediaService {
         originalName, ext, uploadedBy, size: String(buffer.length), kind,
       });
     }
+    // Access record: without it nobody (not even the uploader) can read the file.
+    await store.createMediaFile({ fileId, kind: "media", uploadedBy, purpose });
 
     return {
       fileId,
@@ -180,6 +183,7 @@ class MediaService {
     await storage.putFromPath(key, sourcePath, mimeType, {
       originalName, ext, uploadedBy, size: String(size), kind,
     });
+    await store.createMediaFile({ fileId, kind: "media", uploadedBy, purpose: "message" });
 
     // E5 — video processing: probe metadata + extract poster frame
     let videoMeta = null;

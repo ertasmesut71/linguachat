@@ -29,12 +29,12 @@ async function createDirectChat(app, token, otherUserId) {
 }
 
 describe("Messages API", () => {
-  let app;
+  let app, store;
   let alice, bob, carol;    // { token, user }
   let chat;                 // direct chat between alice and bob
 
   beforeEach(async () => {
-    ({ app } = buildApp());
+    ({ app, store } = buildApp());
     alice = await registerUser(app, "alice@t.io");
     bob   = await registerUser(app, "bob@t.io");
     carol = await registerUser(app, "carol@t.io");   // not in the chat
@@ -75,6 +75,8 @@ describe("Messages API", () => {
         size: 1024,
         isImage: true,
       };
+      // Attachments must be the sender's own upload (media access control)
+      await store.createMediaFile({ fileId: "fake-uuid", kind: "media", uploadedBy: alice.user.id });
       const res = await request(app).post(`/api/chats/${chat.id}/messages`)
         .set("Authorization", `Bearer ${alice.token}`)
         .send({ content: "photo.png", type: "image", metadata: meta });
@@ -86,6 +88,7 @@ describe("Messages API", () => {
     });
 
     test("accepts Part 2 'video' message type", async () => {
+      await store.createMediaFile({ fileId: "x", kind: "media", uploadedBy: alice.user.id });
       const res = await request(app).post(`/api/chats/${chat.id}/messages`)
         .set("Authorization", `Bearer ${alice.token}`)
         .send({

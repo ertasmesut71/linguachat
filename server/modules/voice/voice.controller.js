@@ -3,6 +3,7 @@ const storage = require("../../utils/storage");
 const config = require("../../config");
 const ApiError = require("../../utils/ApiError");
 const store = require("../../db/store");
+const { assertCanReadFile } = require("../../utils/mediaAccess");
 
 function buildPublicSignedUrl(signedUrl) {
   if (!config.storage.publicUrl || !signedUrl) return null;
@@ -28,7 +29,7 @@ const voiceController = {
         throw ApiError.badRequest("Audio file too large (max 25MB)");
       }
 
-      const audioId = await voiceService.storeAudio(buffer, mimeType, duration);
+      const audioId = await voiceService.storeAudio(buffer, mimeType, duration, req.userId);
       res.status(201).json({
         status: "success",
         data: { audioId, audioUrl: `/api/voice/audio/${audioId}` },
@@ -41,6 +42,7 @@ const voiceController = {
   async getAudio(req, res, next) {
     try {
       const { audioId } = req.params;
+      await assertCanReadFile(audioId, req.userId, "audio");
 
       // Optional redirect to public signed URL if configured
       if (config.storage.publicUrl) {
@@ -72,6 +74,7 @@ const voiceController = {
     try {
       const { audioId, lang } = req.body;
       if (!audioId) throw ApiError.badRequest("audioId required");
+      await assertCanReadFile(audioId, req.userId, "audio");
       const result = await voiceService.transcribe(audioId, lang || "en");
       res.json({ status: "success", data: result });
     } catch (err) {

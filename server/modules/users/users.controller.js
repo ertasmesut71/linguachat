@@ -125,7 +125,7 @@ const usersController = {
 
       let result;
       try {
-        result = await mediaService.upload(buffer, "avatar.jpg", mimeType, req.userId);
+        result = await mediaService.upload(buffer, "avatar.jpg", mimeType, req.userId, { purpose: "avatar" });
       } catch (err) {
         // The media layer throws plain Errors. Log the REAL cause (visible in the app
         // container logs) and answer the client with a controlled, truthful error.

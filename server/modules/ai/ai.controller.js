@@ -2,6 +2,7 @@ const aiService = require("./ai.service");
 const documentsService = require("./documents.service");
 const ApiError = require("../../utils/ApiError");
 const store = require("../../db/store");
+const { assertCanReadFile } = require("../../utils/mediaAccess");
 
 /**
  * Resolve the target language for a document-intelligence response.
@@ -71,6 +72,7 @@ const aiController = {
     try {
       const { fileId } = req.params;
       if (!fileId) throw ApiError.badRequest("fileId required");
+      await assertCanReadFile(fileId, req.userId, "media");
       const targetLang = await resolveTargetLang(req, req.body?.chatId);
       const result = await documentsService.summarizeFile(fileId, targetLang);
       res.json({ status: "success", data: result });
@@ -92,6 +94,7 @@ const aiController = {
       const { question } = req.body || {};
       if (!fileId) throw ApiError.badRequest("fileId required");
       if (!question?.trim()) throw ApiError.badRequest("Question is required");
+      await assertCanReadFile(fileId, req.userId, "media");
       const targetLang = await resolveTargetLang(req, req.body?.chatId);
       const result = await documentsService.askFile(fileId, question, targetLang);
       res.json({ status: "success", data: result });
@@ -111,6 +114,7 @@ const aiController = {
     try {
       const { fileId } = req.params;
       if (!fileId) throw ApiError.badRequest("fileId required");
+      await assertCanReadFile(fileId, req.userId, "media");
       const targetLang = await resolveTargetLang(req, req.body?.chatId);
       const result = await documentsService.ocrImage(fileId, targetLang);
       res.json({ status: "success", data: result });

@@ -170,6 +170,7 @@ model Message {
   hiddenBy     HiddenMessage[]
   starredBy    StarredMessage[]
   pinnedIn     PinnedMessage[]
+  mediaLinks   MediaFileMessage[]
 
   @@index([chatId, createdAt(sort: Desc)])
   @@index([senderId])
@@ -412,4 +413,34 @@ model SmsRateLimit {
   @@index([phoneHash, purpose, createdAt], map: "idx_sms_rate_limits_lookup")
   @@index([createdAt], map: "idx_sms_rate_limits_created")
   @@map("sms_rate_limits")
+}
+
+// Who may read an uploaded file. kind "media" = /api/media/<fileId> (thumbnails and
+// posters share the base id), kind "audio" = /api/voice/audio/<audioId>.
+// purpose "avatar" = readable by any signed-in user; "message" = only members of
+// the chat of a linked, not-deleted message (or the uploader before it is sent).
+model MediaFile {
+  fileId     String   @id @map("file_id") @db.VarChar(64)
+  kind       String   @db.VarChar(10)
+  uploadedBy String?  @map("uploaded_by") @db.Uuid
+  purpose    String   @default("message") @db.VarChar(20)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  links MediaFileMessage[]
+
+  @@map("media_files")
+}
+
+model MediaFileMessage {
+  fileId    String   @map("file_id") @db.VarChar(64)
+  messageId String   @map("message_id") @db.Uuid
+  chatId    String   @map("chat_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  file    MediaFile @relation(fields: [fileId], references: [fileId], onDelete: Cascade)
+  message Message   @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@id([fileId, messageId])
+  @@index([chatId], map: "idx_media_file_messages_chat")
+  @@map("media_file_messages")
 }
