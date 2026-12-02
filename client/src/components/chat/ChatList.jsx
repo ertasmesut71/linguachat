@@ -3,6 +3,7 @@ import { useChatStore } from "../../store/chatStore";
 import { useAuthStore } from "../../store/authStore";
 import { getLanguage } from "../../lib/constants";
 import Avatar from "../ui/Avatar";
+import { callLogText } from "../../lib/callText";
 
 // Pack D: check localStorage for draft
 function getDraft(chatId) {
@@ -120,7 +121,9 @@ export default function ChatList({ searchQuery, onSelect, filter = "all", chatLi
               : isMine
               ? "You: "
               : "";
-          if (lastMsg.type === "voice") {
+          if (lastMsg.type === "system" && lastMsg.metadata?.call) {
+            preview = callLogText(lastMsg, currentUser?.id); // no "You:" prefix on call log lines
+          } else if (lastMsg.type === "voice") {
             preview = prefix + "🎤 Voice message";
           } else if (lastMsg.type === "image") {
             preview = prefix + "📷 Fotoğraf"; // content is only the camera's file name

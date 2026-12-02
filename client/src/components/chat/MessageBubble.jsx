@@ -5,6 +5,8 @@ import { getLanguage } from "../../lib/constants";
 import { mediaUrl } from "../../api/client";
 import api from "../../api/client";
 import ImageViewer from "../ui/ImageViewer";
+import { useCallStore } from "../../store/callStore";
+import { callLogText, canCallBack } from "../../lib/callText";
 import {
   Check, CheckCheck, Clock, Globe, ChevronDown, ChevronUp,
   Play, Pause, Mic, FileText, Download, Image, Video,
@@ -210,6 +212,23 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
   };
 
   // ─── System message ───
+  if (isSystem && meta.call) {
+    // Call log line: wording from my side, and "Geri ara" on calls I missed/declined.
+    return (
+      <div style={{ display: "flex", justifyContent: "center", padding: "6px 0" }}>
+        <div style={{ display: "inline-flex", alignItems: "center", gap: 10, padding: "6px 12px", borderRadius: 999, background: "var(--bg-tertiary)", border: "1px solid var(--border)", fontSize: 12, color: "var(--text-secondary)" }}>
+          <span>{callLogText(message, me?.id)}</span>
+          <span style={{ color: "var(--text-tertiary)" }}>{new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+          {canCallBack(message, me?.id) && !isGroup && (
+            <button type="button" onClick={() => useCallStore.getState().startCall(message.chatId)}
+              style={{ border: "none", background: "none", color: "var(--accent)", fontWeight: 600, fontSize: 12, cursor: "pointer", padding: 0, fontFamily: "inherit" }}>
+              Geri ara
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
   if (isSystem) {
     return (
       <div style={{ textAlign: "center", padding: "6px 0", fontSize: 12, color: "var(--text-tertiary)", fontStyle: "italic" }}>

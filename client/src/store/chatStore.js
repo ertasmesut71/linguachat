@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import api from "../api/client";
 import socket from "../api/socket";
+import { useAuthStore } from "./authStore";
 
 const EXPIRY_CHECK_MS = 1000;
 let expiryTimer = null;
@@ -54,8 +55,11 @@ export const useChatStore = create((set, get) => ({
         const ex = s.messages[cid] || [];
         if (ex.some((m) => m.id === message.id)) return s;
         const msgs = { ...s.messages, [cid]: [...ex, message] };
+        // My own messages that arrive as message:new (e.g. the call log line of a
+        // call I made) are not unread for me.
+        const mine = message.senderId === useAuthStore.getState().user?.id;
         const chats = s.chats.map((c) =>
-          c.id === cid ? { ...c, lastMessage: message, unreadCount: s.activeChatId === cid ? 0 : (c.unreadCount || 0) + 1, updatedAt: message.createdAt } : c
+          c.id === cid ? { ...c, lastMessage: message, unreadCount: s.activeChatId === cid ? 0 : mine ? (c.unreadCount || 0) : (c.unreadCount || 0) + 1, updatedAt: message.createdAt } : c
         ).sort((a, b) => new Date(b.lastMessage?.createdAt || b.createdAt) - new Date(a.lastMessage?.createdAt || a.createdAt));
         if (s.activeChatId === cid && socket.isVisible) socket.markSeen(cid);
         return { messages: msgs, chats };

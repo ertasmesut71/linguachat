@@ -11,6 +11,8 @@ import ChatList from "./chat/ChatList";
 import ChatView from "./chat/ChatView";
 import CreateGroupModal from "./chat/CreateGroupModal";
 import ContactImportModal from "./ContactImportModal";
+import CallOverlay from "./call/CallOverlay";
+import { useCallStore } from "../store/callStore";
 import { Settings, LogOut, Search, MessageSquarePlus, Users, Wifi, WifiOff, Plus, Phone, Upload, Bookmark, CheckCheck, Archive, ArrowLeft, List, Pencil, Trash2, PlusCircle, X } from "lucide-react";
 
 export default function AppLayout() {
@@ -21,6 +23,9 @@ export default function AppLayout() {
   const [searchQuery, setSearchQuery] = useState("");
   const [view, setView] = useState("chats");
   const [mobilePanel, setMobilePanel] = useState("sidebar");
+  // An accepted call opens its chat (live subtitles live inside the chat view).
+  const callActive = useCallStore((s) => s.call?.status === "active");
+  useEffect(() => { if (callActive) setMobilePanel("chat"); }, [callActive]);
   const [isLoadingArchived, setIsLoadingArchived] = useState(false);
   const [showCreateGroup, setShowCreateGroup] = useState(false);
   // Fix G: Custom Lists UI state
@@ -79,6 +84,7 @@ export default function AppLayout() {
 
   return (
     <div className="app-layout">
+      <CallOverlay />
       <div className={`sidebar${mobilePanel !== "sidebar" ? " is-hidden" : ""}`}>
         <div className="sidebar-header">
           <div className="sidebar-brand">

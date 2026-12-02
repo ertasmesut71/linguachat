@@ -9,6 +9,7 @@ import TypingIndicator from "./TypingIndicator";
 import ChatSettings from "./ChatSettings";
 import VoiceRecorder from "./VoiceRecorder";
 import LiveVoice from "./LiveVoice";
+import { useCallStore } from "../../store/callStore";
 import MediaUpload from "./MediaUpload";
 import SearchPanel from "./SearchPanel";
 import SummaryPanel from "./SummaryPanel";
@@ -56,6 +57,8 @@ export default function ChatView({ onBack }) {
     selectionMode, selectedMessageIds, exitSelectionMode, bulkAction,
     highlightMessage, getChatTheme,
   } = useChatStore();
+  const { call: currentCall, startCall, hangup } = useCallStore();
+  const inCallHere = currentCall?.status === "active" && currentCall.chatId === activeChatId;
 
   const [pinnedExpanded, setPinnedExpanded] = useState(false);
   const [bulkLoading, setBulkLoading] = useState(false);
@@ -217,7 +220,13 @@ export default function ChatView({ onBack }) {
           <button onClick={() => togglePanel("search")} className={`icon-btn chat-touch-target${rightPanel === "search" ? " active" : ""}`} title="Search"><Search size={15} /></button>
           <button onClick={() => togglePanel("summary")} className={`icon-btn chat-touch-target${rightPanel === "summary" ? " active" : ""}`} title="AI Summary"><Sparkles size={15} /></button>
           <button onClick={() => setShowMedia(!showMedia)} className="icon-btn chat-touch-target" title="Attach"><Paperclip size={15} /></button>
-          <button onClick={() => setLiveVoiceActive(true)} className="icon-btn chat-touch-target" title="Live Voice" style={{ background: "var(--green-soft)", color: "var(--green)" }}><Phone size={15} /></button>
+          <button
+            onClick={() => (!isGroup && !isSelfChat ? startCall(chat.id) : setLiveVoiceActive(true))}
+            disabled={!!currentCall}
+            className="icon-btn chat-touch-target"
+            title={!isGroup && !isSelfChat ? "Sesli arama (çevirili)" : "Live Voice"}
+            aria-label={!isGroup && !isSelfChat ? "Sesli arama" : "Live Voice"}
+            style={{ background: "var(--green-soft)", color: "var(--green)" }}><Phone size={15} /></button>
           <div onClick={() => togglePanel("settings")} style={{ display: "flex", alignItems: "center", gap: 5, padding: "4px 10px", borderRadius: "var(--radius-full)", cursor: "pointer", fontSize: 11, fontWeight: 600, background: autoTr ? "var(--accent-soft)" : "var(--bg-tertiary)", border: `1px solid ${autoTr ? "var(--accent)" : "var(--border)"}`, color: autoTr ? "var(--accent)" : "var(--text-tertiary)" }}>
             <Globe size={12} /> {rl?.flag} {rl?.name}
           </div>
@@ -338,7 +347,13 @@ export default function ChatView({ onBack }) {
       )}
 
       {showVoiceRec && <VoiceRecorder onSend={handleVoiceSend} onCancel={() => setShowVoiceRec(false)} />}
-      {liveVoiceActive && <LiveVoice chatId={activeChatId} onClose={() => setLiveVoiceActive(false)} />}
+      {liveVoiceActive && (
+        <LiveVoice
+          chatId={activeChatId}
+          autoStart={inCallHere}
+          onClose={() => (inCallHere ? hangup() : setLiveVoiceActive(false))}
+        />
+      )}
 
       <style>{`
         @keyframes msgSlideIn { from { opacity:0; transform:translateY(6px) } to { opacity:1; transform:translateY(0) } }

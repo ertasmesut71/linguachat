@@ -27,7 +27,8 @@ const SPEECH_LANG_MAP = {
   ru: "ru-RU", hi: "hi-IN", it: "it-IT", nl: "nl-NL", pl: "pl-PL",
 };
 
-export default function LiveVoice({ chatId, onClose }) {
+// autoStart: start listening right away (used when a call is accepted).
+export default function LiveVoice({ chatId, onClose, autoStart = false }) {
   const me = useAuthStore((s) => s.user);
   const { getActiveChat, onlineUsers } = useChatStore();
   const chat = getActiveChat();
@@ -189,6 +190,28 @@ export default function LiveVoice({ chatId, onClose }) {
     stopListening();
     onClose();
   };
+
+  // In a call, start listening as soon as the call is accepted.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (autoStart && !autoStarted.current) {
+      autoStarted.current = true;
+      startListening();
+    }
+  }, [autoStart, startListening]);
+
+  // Removed from the screen (e.g. the other side hung up): stop the mic,
+  // end the live session and any read-aloud still playing.
+  useEffect(() => () => {
+    const r = recognitionRef.current;
+    if (r) {
+      r.onend = null;
+      try { r.stop(); } catch { /* already stopped */ }
+      recognitionRef.current = null;
+      socket.send("voice:live:stop", { chatId });
+    }
+    if (synthRef.current) synthRef.current.cancel();
+  }, [chatId]);
 
   const otherMember = chat?.members?.find((m) => m.userId !== me?.id);
   const otherUser = otherMember?.user;
