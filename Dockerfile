@@ -8,6 +8,9 @@
 FROM node:24-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
+# Vendored packages referenced as file: deps (SheetJS xlsx 0.20.3 — the fixed
+# release is published on cdn.sheetjs.com, not npm; vendoring keeps builds offline-safe).
+COPY vendor/ ./vendor/
 COPY client/package.json client/package-lock.json ./client/
 COPY server/db/prisma/schema.prisma ./server/db/prisma/
 RUN npm ci
@@ -35,6 +38,7 @@ ENV PORT=4000
 # binary, so we cannot use --ignore-scripts here. The prisma CLI is installed too
 # (locked as a peer of @prisma/client); the entrypoint runs `prisma migrate deploy`.
 COPY package.json package-lock.json ./
+COPY vendor/ ./vendor/
 RUN npm ci --omit=dev
 
 # Prisma client + schema (needed for migrations at runtime)
