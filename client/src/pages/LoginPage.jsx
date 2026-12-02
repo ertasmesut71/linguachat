@@ -84,7 +84,7 @@ export default function LoginPage() {
       <div className="auth-orb auth-orb-2" />
 
       <div className="auth-card">
-        <div className="auth-logo">I</div>
+        <img className="auth-logo-img" src="/icons/brand-logo-light.png" alt="Interlisan" width="224" height="56" />
         <h1 className="auth-title">Welcome Back</h1>
         <p className="auth-desc">
           Sign in to continue your multilingual conversations

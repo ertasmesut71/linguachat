@@ -119,7 +119,7 @@ export default function RegisterPage() {
       <div className="auth-orb auth-orb-1" />
       <div className="auth-orb auth-orb-2" />
       <div className="auth-card">
-        <div className="auth-logo">I</div>
+        <img className="auth-logo-img" src="/icons/brand-logo-light.png" alt="Interlisan" width="224" height="56" />
         <h1 className="auth-title">Join Interlisan</h1>
         <p className="auth-desc">Break language barriers, one chat at a time</p>
 

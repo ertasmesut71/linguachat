@@ -82,7 +82,7 @@ export default function AppLayout() {
       <div className={`sidebar${mobilePanel !== "sidebar" ? " is-hidden" : ""}`}>
         <div className="sidebar-header">
           <div className="sidebar-brand">
-            <div className="sidebar-logo">I</div>
+            <img className="sidebar-logo-img" src="/icons/brand-mark-128.png" alt="" width="36" height="36" />
             <div className="sidebar-brand-text">
               <div className="sidebar-brand-name">Interlisan</div>
               <div className="sidebar-brand-tag" style={{ display: "flex", alignItems: "center", gap: 6 }}>

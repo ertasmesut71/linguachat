@@ -368,6 +368,16 @@ a:hover {
   box-shadow: 0 0 40px var(--accent-glow);
 }
 
+/* Interlisan logo (icon + wordmark). The app is dark-only, so the light
+   variant (light text) is used; brand/interlisan-logo-dark.png is for light backgrounds. */
+.auth-logo-img {
+  display: block;
+  height: 56px;
+  width: auto;
+  max-width: 100%;
+  margin: 0 auto var(--space-xl);
+}
+
 .auth-title {
   font-size: 26px;
   font-weight: 700;
@@ -443,6 +453,13 @@ a:hover {
   color: white;
   box-shadow: 0 0 16px var(--accent-glow);
   flex-shrink: 0;
+}
+
+.sidebar-logo-img {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  display: block;
 }
 
 .sidebar-brand-text {

@@ -21,10 +21,20 @@ describe("Visible app name: Interlisan", () => {
     expect(manifest.short_name).toBe("Interlisan");
   });
 
-  test("logos show I and screens show the new name", () => {
-    expect(read("client/src/components/AppLayout.jsx")).toMatch(/sidebar-logo">I</);
-    expect(read("client/src/components/AppLayout.jsx")).toContain('sidebar-brand-name">Interlisan<');
-    expect(read("client/src/pages/LoginPage.jsx")).toMatch(/auth-logo">I</);
+  test("brand logo images replace the letter logo; screens show the new name", () => {
+    const layout = read("client/src/components/AppLayout.jsx");
+    expect(layout).toContain('src="/icons/brand-mark-128.png"');
+    expect(layout).not.toMatch(/sidebar-logo">I</);
+    expect(layout).toContain('sidebar-brand-name">Interlisan<');
+    for (const page of ["LoginPage", "RegisterPage"]) {
+      const src = read(`client/src/pages/${page}.jsx`);
+      expect(src).toContain('src="/icons/brand-logo-light.png"'); // dark UI → light logo
+      expect(src).not.toMatch(/auth-logo">I</);
+    }
+    for (const f of ["brand-mark-128.png", "brand-logo-light.png", "favicon-32.png"]) {
+      expect(fs.existsSync(path.join(ROOT, "client/public/icons", f))).toBe(true);
+    }
+    expect(read("client/index.html")).toContain('href="/icons/favicon-32.png"');
     expect(read("client/src/pages/RegisterPage.jsx")).toContain("Join Interlisan");
     expect(read("client/src/pages/KvkkPage.jsx")).toContain("Interlisan uygulaması kapsamında");
   });
@@ -83,6 +93,50 @@ describe("Visible app name: Interlisan", () => {
     expect(m.text).toContain("your Interlisan account");
     expect(m.text).toContain("— Interlisan");
     expect(m.html).toContain("Reset your Interlisan password");
+    expect(m.html).toContain('<img src="https://app.test/icons/icon-192.png"');
     expect(`${m.subject}${m.text}${m.html}`).not.toContain("LinguaChat");
+  });
+});
+
+describe("Interlisan app icons", () => {
+  const sharp = require("sharp");
+  const icon = (f) => path.join(ROOT, "client/public/icons", f);
+
+  test("manifest icons exist with the declared sizes", async () => {
+    const manifest = JSON.parse(read("client/public/manifest.webmanifest"));
+    for (const i of manifest.icons) {
+      const m = await sharp(path.join(ROOT, "client/public", i.src)).metadata();
+      expect(`${m.width}x${m.height}`).toBe(i.sizes);
+    }
+    for (const [f, s] of [["icon-1024.png", 1024], ["favicon-32.png", 32]]) {
+      const m = await sharp(icon(f)).metadata();
+      expect([m.width, m.height]).toEqual([s, s]);
+    }
+  });
+
+  // Farthest non-background pixel from the centre, as a fraction of the canvas.
+  async function reach(file, isBackground) {
+    const { data, info } = await sharp(icon(file)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const W = info.width, c = W / 2;
+    let max = 0;
+    for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4;
+      if (!isBackground(data[i], data[i + 1], data[i + 2], data[i + 3])) max = Math.max(max, Math.hypot(x + 0.5 - c, y + 0.5 - c));
+    }
+    return max / W;
+  }
+
+  test("maskable icon: dark background, whole symbol inside the 80% safe circle", async () => {
+    const near = (a, b) => Math.abs(a - b) < 6;
+    const r = await reach("icon-maskable-512.png", (R, G, B) => near(R, 10) && near(G, 10) && near(B, 15));
+    expect(r).toBeGreaterThan(0.3);            // the symbol is there and not tiny
+    expect(r).toBeLessThanOrEqual(0.40);       // radius of the 80% safe zone
+    const { data } = await sharp(icon("icon-maskable-512.png")).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    expect([data[0], data[1], data[2], data[3]]).toEqual([10, 10, 15, 255]);   // opaque dark corner
+  });
+
+  test("Android adaptive foreground fits the 66/108 safe circle", async () => {
+    const r = await reach("icon-foreground.png", (R, G, B, A) => A <= 8);
+    expect(r).toBeLessThanOrEqual(33 / 108);
   });
 });

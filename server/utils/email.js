@@ -126,6 +126,8 @@ async function sendPasswordResetEmail({ to, token, expiresAt, appUrl } = {}) {
   if (!to || !token) throw new Error("sendPasswordResetEmail requires { to, token }");
   const base = appUrl || process.env.CLIENT_URL || "http://localhost:5173";
   const link = `${base.replace(/\/+$/, "")}/reset-password?token=${encodeURIComponent(token)}`;
+  // Mail clients need an absolute URL; the app serves the brand icon publicly.
+  const iconUrl = `${base.replace(/\/+$/, "")}/icons/icon-192.png`;
   const expiryDate = expiresAt ? new Date(expiresAt) : null;
   const expiryReadable = expiryDate ? expiryDate.toUTCString() : "1 hour from now";
 
@@ -150,6 +152,7 @@ async function sendPasswordResetEmail({ to, token, expiresAt, appUrl } = {}) {
 <!DOCTYPE html>
 <html>
   <body style="font-family: -apple-system, Segoe UI, sans-serif; color: #222; line-height: 1.55; max-width: 540px; margin: 0 auto; padding: 24px;">
+    <img src="${iconUrl}" width="56" height="56" alt="Interlisan" style="display: block; width: 56px; height: 56px; border: 0; margin: 0 0 16px;">
     <h2 style="color: #6c5ce7; margin: 0 0 16px;">Reset your Interlisan password</h2>
     <p>A password reset was requested for your account. If this wasn't you, you can ignore this email — no action is needed.</p>
     <p>
