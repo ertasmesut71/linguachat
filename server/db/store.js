@@ -520,6 +520,16 @@ const store = {
     return { ...message, metadata: message.metadata || {} };
   },
 
+  // ─── Calls (one-to-one call log) ───
+
+  async createCall({ chatId, callerId, calleeId, type = "voice", status = "ringing" }) {
+    return prisma.call.create({ data: { chatId, callerId, calleeId, type, status } });
+  },
+
+  async updateCall(id, data) {
+    return prisma.call.update({ where: { id }, data });
+  },
+
   // ─── Media access (media_files / media_file_messages). Errors throw: callers fail closed. ───
 
   async createMediaFile({ fileId, kind, uploadedBy, purpose = "message" }) {

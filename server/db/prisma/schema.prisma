@@ -110,6 +110,7 @@ model Chat {
   members        ChatMember[]
   messages       Message[]
   pinnedMessages PinnedMessage[]
+  calls          Call[]
 
   @@index([type])
   @@map("chats")
@@ -443,4 +444,26 @@ model MediaFileMessage {
   @@id([fileId, messageId])
   @@index([chatId], map: "idx_media_file_messages_chat")
   @@map("media_file_messages")
+}
+
+// One-to-one call (translated voice call, step 1: ringing / accept / decline / missed).
+// status: ringing → answered | declined | missed. end_reason says why it ended:
+// hangup, declined, cancelled, no_answer, busy, disconnected.
+model Call {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  chatId     String    @map("chat_id") @db.Uuid
+  callerId   String    @map("caller_id") @db.Uuid
+  calleeId   String    @map("callee_id") @db.Uuid
+  type       String    @default("voice") @db.VarChar(10)
+  status     String    @db.VarChar(20)
+  endReason  String?   @map("end_reason") @db.VarChar(20)
+  startedAt  DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  answeredAt DateTime? @map("answered_at") @db.Timestamptz(6)
+  endedAt    DateTime? @map("ended_at") @db.Timestamptz(6)
+
+  chat Chat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+
+  @@index([chatId, startedAt(sort: Desc)], map: "idx_calls_chat")
+  @@index([calleeId, startedAt(sort: Desc)], map: "idx_calls_callee")
+  @@map("calls")
 }

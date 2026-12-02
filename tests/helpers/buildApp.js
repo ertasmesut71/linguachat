@@ -39,6 +39,7 @@ function createMemoryStore() {
   const smsRateLimits = [];              // { id, phoneHash, purpose, createdAt } — never a plain number
   const mediaFiles = new Map();          // fileId → { fileId, kind, uploadedBy, purpose, createdAt }
   const mediaFileLinks = [];             // { fileId, messageId, chatId, createdAt }
+  const calls = new Map();               // id → call row
   // Pack C: Custom Lists
   const chatLists = new Map();           // key: listId
   const chatListMembers = new Map();     // key: `${listId}:${chatId}`
@@ -672,6 +673,19 @@ function createMemoryStore() {
       return removed;
     },
 
+    // ─── Calls ───
+    async createCall({ chatId, callerId, calleeId, type = "voice", status = "ringing" }) {
+      const call = { id: uuidv4(), chatId, callerId, calleeId, type, status, endReason: null, startedAt: new Date(), answeredAt: null, endedAt: null };
+      calls.set(call.id, call);
+      return { ...call };
+    },
+    async updateCall(id, data) {
+      const c = calls.get(id);
+      if (!c) throw new Error("Call not found");
+      Object.assign(c, data);
+      return { ...c };
+    },
+
     // ─── Media access ───
     async createMediaFile({ fileId, kind, uploadedBy, purpose = "message" }) {
       if (!mediaFiles.has(fileId)) mediaFiles.set(fileId, { fileId, kind, uploadedBy: uploadedBy || null, purpose, createdAt: new Date() });
@@ -903,7 +917,7 @@ function createMemoryStore() {
       return chatListMembers.delete(`${listId}:${chatId}`);
     },
 
-    _raw: { users, chats, chatMembers, messages, receipts, translations, refreshTokens, passwordResetTokens, pairingTokens, pushSubscriptions, blockedUsers, reports, otpCodes, smsRateLimits, mediaFiles, mediaFileLinks, chatLists, chatListMembers, hiddenMessages, starredMessages },
+    _raw: { users, chats, chatMembers, messages, receipts, translations, refreshTokens, passwordResetTokens, pairingTokens, pushSubscriptions, blockedUsers, reports, otpCodes, smsRateLimits, mediaFiles, mediaFileLinks, calls, chatLists, chatListMembers, hiddenMessages, starredMessages },
   };
 
   return store;

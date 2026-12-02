@@ -11,6 +11,7 @@ const voiceService = require("../modules/voice/voice.service");
 const pushService = require("../utils/push");
 const pubsub = require("../utils/pubsub");
 const { mediaPreviewText } = require("../utils/messagePreview");
+const { createCallManager } = require("../modules/calls/callManager");
 
 // Unique per-process ID so cross-instance relay skips own messages.
 const INSTANCE_ID = crypto.randomUUID();
@@ -35,7 +36,16 @@ const EVENT_SIZE_LIMITS = {
   "typing:stop": 500,
   "settings:update": 1000,
   "sync:since": 5000,           // small payload: timestamp + optional chatId list
+  "call:start": 500,
+  "call:accept": 200,
+  "call:decline": 200,
+  "call:end": 200,
+  "call:rejoin": 200,
 };
+
+// One-to-one call signalling (see modules/calls/callManager.js). Function
+// declarations below are hoisted, so they can be passed in here.
+const calls = createCallManager({ sendToSocket: send, sendToUser, sendToUserExcept });
 
 // ─── D2 Reconnect Sync: config ───
 const SYNC_MAX_MESSAGES_PER_CHAT = 200;
@@ -104,6 +114,7 @@ function createSocketServer(httpServer) {
     });
 
     ws.on("close", async () => {
+      calls.socketClosed(ws, userId);
       const conns = connections.get(userId);
       if (conns) {
         conns.delete(ws);
@@ -147,6 +158,11 @@ async function handleMessage(ws, userId, data) {
     case "typing:stop": return handleTypingStop(userId, payload);
     case "settings:update": return handleSettingsUpdate(ws, userId, payload);
     case "sync:since": return handleSyncSince(ws, userId, payload);
+    case "call:start": return calls.start(ws, userId, payload);
+    case "call:accept": return calls.accept(ws, userId, payload);
+    case "call:decline": return calls.decline(ws, userId, payload);
+    case "call:end": return calls.end(ws, userId, payload);
+    case "call:rejoin": return calls.rejoin(ws, userId, payload);
     default: send(ws, "error", { message: `Unknown event: ${event}` });
   }
 }
@@ -589,6 +605,13 @@ function _sendLocal(uid, event, payload) {
 function sendToUser(uid, event, payload) {
   _sendLocal(uid, event, payload);
   pubsub.publish("ws:relay", { iid: INSTANCE_ID, uid, event, payload });
+}
+
+/** Send to every local socket of `uid` except `exceptWs` (e.g. "answered on another device"). */
+function sendToUserExcept(uid, exceptWs, event, payload) {
+  const conns = connections.get(uid);
+  if (!conns) return;
+  for (const w of conns) if (w !== exceptWs) send(w, event, payload);
 }
 
 /**
