@@ -222,6 +222,18 @@ function createCallManager({ sendToSocket, sendToUser, sendToUserExcept }) {
     });
   }
 
+  /**
+   * A device connected while the user's call is still ringing (typically opened
+   * from the incoming-call push): ring on it too.
+   */
+  function socketOpened(ws, userId) {
+    const callId = userCall.get(userId);
+    const s = callId && calls.get(callId);
+    if (!s || s.calleeId !== userId || s.status !== "ringing") return;
+    const left = Math.max(0, RING_TIMEOUT_MS - (Date.now() - s.startedAt));
+    sendToSocket(ws, "call:incoming", { callId: s.id, chatId: s.chatId, type: s.type, caller: s.callerPublic, ringTimeoutMs: left });
+  }
+
   /** A socket closed: give the participant a short grace period to reconnect. */
   function socketClosed(ws, userId) {
     const callId = userCall.get(userId);
@@ -239,7 +251,7 @@ function createCallManager({ sendToSocket, sendToUser, sendToUserExcept }) {
   }
 
   return {
-    start, accept, decline, end, rejoin, socketClosed,
+    start, accept, decline, end, rejoin, socketOpened, socketClosed,
     _state: () => ({ calls: calls.size, users: userCall.size }),
   };
 }

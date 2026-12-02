@@ -87,6 +87,7 @@ function createSocketServer(httpServer) {
       if (u) onlineUsers[uid] = u.status;
     }
     send(ws, "presence:init", { onlineUsers });
+    calls.socketOpened(ws, userId);
 
     ws.on("pong", () => { ws.isAlive = true; });
 

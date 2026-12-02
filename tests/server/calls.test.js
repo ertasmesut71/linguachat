@@ -207,6 +207,21 @@ describe("Calls (step 1: ring, accept, decline, missed)", () => {
     await waitFor(() => b._events.some((e) => e.event === "call:error" && e.payload.code === "NOT_RINGING"), "second accept rejected");
   });
 
+  test("a callee device that connects while the call is ringing (opened from the push) rings too", async () => {
+    const { callId } = await ring();
+    await sleep(100);
+    const late = await openSocket(bob.id);
+    const incoming = await waitEvent(late, "call:incoming");
+    expect(incoming.payload).toMatchObject({ callId, chatId: chat.id, caller: { id: alice.id } });
+    expect(incoming.payload.ringTimeoutMs).toBeLessThan(400);
+    emit(late, "call:accept", { callId });
+    await waitEvent(late, "call:accepted");
+    // the caller's own new devices are not rung
+    const aliceOther = await openSocket(alice.id);
+    await sleep(100);
+    expect(got(aliceOther, "call:incoming")).toBeUndefined();
+  });
+
   test("active call: a dropped socket that rejoins in time keeps the call; one that doesn't ends it", async () => {
     const { a, bs: [b], callId } = await ring();
     emit(b, "call:accept", { callId });
