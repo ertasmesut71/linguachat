@@ -32,7 +32,19 @@ Co-Authored-By: Claude <noreply@anthropic.com>
 
 (Model adı her oturumda farklı olabilir, sabit "Claude" yaz)
 
-## Durum (2 Aralık 2026, main @ 0f247210)
+## Durum (3 Aralık 2026, main @ a1100883)
+- 1. aşama (güvenlik) TAMAMLANDI:
+  - 400 dönen hatalı yüklemeler, d) sharp 0.35 (SVG sharp'a verilmiyor), logo ve ikonlar
+  - e) SheetJS 0.20.3, vendor/xlsx-0.20.3.tgz içinden (Dockerfile npm ci'dan önce vendor/'u kopyalar)
+  - PDF/Excel ayrıştırma child process'te: 20 sn süre sınırı, 512 MB bellek, en fazla 2 eşzamanlı (worker thread değil: pdf-parse'ın yerel canvas modülü worker kapanınca Node'u çökertiyor)
+- Çevirili arama 1. adım push edildi (a1100883, 846 test), canlıda henüz denenmedi:
+  - Zil, Kabul et / Reddet, 30 sn sonra cevapsız, meşgul, geri ara; sadece birebir sohbet
+  - calls tablosu + sohbette sistem mesajı; cevapsız aramada push
+  - Kabulde canlı altyazı + sesli okuma otomatik başlar
+- Yarın:
+  1. Arşiv düzeltmesi: yeni mesaj ve gelen arama arşivlenmiş sohbeti arşivden ÇIKARMAYACAK; sadece gizlenmiş sohbet geri gelecek. Test 73 doğru kabul edilir (unhideChatForUser şu an archived_at'i de temizliyor)
+  2. Canlıda iki cihazla arama denemesi
+  3. Canlıda PDF özeti denemesi (yerel makinenin işlemcisi AVX desteklemediği için PDF Linux Docker'da doğrulanamıyor)
 - Tamamlananlar (1-2 Aralık), hepsi canlıda:
   - 1. aşama güvenlik A-D: üyelik kontrolleri (sesli mesaj, canlı ses, çeviri, akıllı yanıt), medya/doküman/ses erişimi sadece sohbet üyelerine (media_files tabloları), hatalı çeviri önbelleğe/DB'ye yazılmıyor, grup yönetimi (admin_muted ayrı alan; susturulan üye gönderemez)
   - Medya düzeltmeleri: dosya adı (R2 metadata, Türkçe ad, Content-Disposition), medya mesajları çeviriye gitmiyor, push metni (📷 Fotoğraf vb.), grupta çeviri sonrası push hatası
@@ -60,17 +72,13 @@ Co-Authored-By: Claude <noreply@anthropic.com>
   - Çevirili sesli/görüntülü arama
   - Adil kullanım sınırı: ücretsiz günde 500, Plus günde 3.000 çeviri (mesaj değil; grupta her farklı hedef dil ayrı bir çeviri sayılır)
   - Görünen ad Interlisan (repo, DB, bucket, env ve kod içi adlar değişmedi)
-- Sıradaki adımlar:
-  - Hatalı multipart yüklemeleri 400 dönsün
-  - d) sharp 0.35, SVG'ler sharp'a verilmesin
-  - e) xlsx yerine exceljs (önce plan)
-  - Sonra çevirili arama (aşağıda)
+  - Arşivlenmiş sohbet arşivde kalır: yeni mesaj ya da gelen arama onu arşivden çıkarmaz; sadece gizlenmiş sohbet geri gelir
 - Bekleyen (sonraya): zod 4, Sentry 11; nodemailer 3. aşamada SMTP'den önce
 
 ## Aşamalar
-1. Güvenlik (A-D yukarıda)
+1. Güvenlik — tamamlandı (3 Aralık)
    - Çevirili arama: güvenlik işlerinden sonra öne alındı (2. aşamadan önce). Sıra:
-     1. Zil, Kabul et / Reddet, cevapsız arama
+     1. Zil, Kabul et / Reddet, cevapsız arama — push edildi, canlıda denenecek
      2. Sunucuda doğal sesle çeviri okuma
      3. Kamera görüntüsü (ses çeviriden gelir; orijinal ses isteğe bağlı, kısık)
 2. Maliyet ve kurallar: Haiku 5.5, kota, Kullanım Koşulları, yönetici paneli
