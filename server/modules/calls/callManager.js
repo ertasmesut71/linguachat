@@ -161,6 +161,11 @@ function createCallManager({ sendToSocket, sendToUser, sendToUserExcept }) {
     userCall.set(callee.userId, s.id);
     s.ringTimer = later(() => { finish(s, "missed", "no_answer"); }, RING_TIMEOUT_MS);
 
+    // Like a new message: an incoming call brings a hidden/archived chat back to
+    // the callee's list, so accepting can open it.
+    try { await store.unhideChatForUser(chatId, callee.userId); } catch (_) {}
+    sendToUser(callee.userId, "chat:updated", { chatId });
+
     sendToSocket(ws, "call:ringing", { callId: s.id, chatId, clientRef, callee: callee.user || null, ringTimeoutMs: RING_TIMEOUT_MS });
     sendToUser(callee.userId, "call:incoming", { callId: s.id, chatId, type, caller: callerPublic, ringTimeoutMs: RING_TIMEOUT_MS });
     if (!base.calleeMuted) sendPush(callee.userId, chatId, "📞 Gelen arama", base.callerName);

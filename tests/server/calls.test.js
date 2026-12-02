@@ -207,6 +207,15 @@ describe("Calls (step 1: ring, accept, decline, missed)", () => {
     await waitFor(() => b._events.some((e) => e.event === "call:error" && e.payload.code === "NOT_RINGING"), "second accept rejected");
   });
 
+  test("an incoming call brings the chat back to the callee's list (same unhide as a new message)", async () => {
+    const unhide = jest.spyOn(store, "unhideChatForUser");
+    await store.updateChatMember(chat.id, bob.id, { hiddenAt: new Date().toISOString() });
+    const { bs: [b] } = await ring();
+    await waitFor(() => b._events.some((e) => e.event === "chat:updated" && e.payload.chatId === chat.id), "chat:updated");
+    expect(unhide).toHaveBeenCalledWith(chat.id, bob.id);
+    expect((await store.findChatMember(chat.id, bob.id)).hiddenAt).toBeNull();
+  });
+
   test("a callee device that connects while the call is ringing (opened from the push) rings too", async () => {
     const { callId } = await ring();
     await sleep(100);
