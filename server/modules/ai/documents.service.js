@@ -2,22 +2,16 @@ const config = require("../../config");
 const mediaService = require("../media/media.service");
 const storage = require("../../utils/storage");
 
-// ─── Lazy parsers so tests / non-doc routes don't pay startup cost ───
-let _pdfParseMod = null;
-let _mammothMod = null;
-let _xlsxMod = null;
+const { runParser } = require("./documentParserPool");
 
-function pdfParser() {
-  if (!_pdfParseMod) _pdfParseMod = require("pdf-parse");
-  return _pdfParseMod;
-}
+// ─── Lazy parsers so tests / non-doc routes don't pay startup cost ───
+// PDF and spreadsheet parsing run in a child process with a time limit
+// (documentParserPool.js / documentParsers.js).
+let _mammothMod = null;
+
 function mammoth() {
   if (!_mammothMod) _mammothMod = require("mammoth");
   return _mammothMod;
-}
-function xlsx() {
-  if (!_xlsxMod) _xlsxMod = require("xlsx");
-  return _xlsxMod;
 }
 
 const LANG_NAMES = {
@@ -44,17 +38,8 @@ function truncateForModel(text) {
 // EXTRACTORS
 // ═══════════════════════════════════════════════
 
-async function extractPdf(buffer) {
-  try {
-    const { PDFParse } = pdfParser();
-    const parser = new PDFParse({ data: new Uint8Array(buffer) });
-    const result = await parser.getText();
-    const text = (result?.text || "").trim();
-    const pages = result?.pages?.length || result?.total || null;
-    return { text, pages, kind: "pdf" };
-  } catch (err) {
-    throw new Error(`PDF extraction failed: ${err.message}`);
-  }
+function extractPdf(buffer) {
+  return runParser("pdf", buffer);
 }
 
 async function extractDocx(buffer) {
@@ -66,20 +51,8 @@ async function extractDocx(buffer) {
   }
 }
 
-async function extractXlsx(buffer) {
-  try {
-    const XLSX = xlsx();
-    const wb = XLSX.read(buffer, { type: "buffer" });
-    const parts = [];
-    for (const sheetName of wb.SheetNames) {
-      const sheet = wb.Sheets[sheetName];
-      const csv = XLSX.utils.sheet_to_csv(sheet);
-      parts.push(`=== Sheet: ${sheetName} ===\n${csv}`);
-    }
-    return { text: parts.join("\n\n").trim(), sheets: wb.SheetNames, kind: "xlsx" };
-  } catch (err) {
-    throw new Error(`XLSX extraction failed: ${err.message}`);
-  }
+function extractXlsx(buffer) {
+  return runParser("xlsx", buffer);
 }
 
 async function extractText(buffer) {
