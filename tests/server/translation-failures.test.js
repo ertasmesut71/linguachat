@@ -12,7 +12,7 @@ describe("Translation failures are not cached", () => {
   const savedKey = process.env.ANTHROPIC_API_KEY;
   const savedFetch = global.fetch;
 
-  const ok = (text) => Promise.resolve({ ok: true, json: () => Promise.resolve({ content: [{ text }] }) });
+  const ok = (text) => Promise.resolve({ ok: true, json: () => Promise.resolve({ content: [{ type: "text", text }], stop_reason: "end_turn" }) });
   const fail = (status = 529) => Promise.resolve({ ok: false, status, json: () => Promise.resolve({}) });
 
   beforeEach(async () => {

@@ -1,0 +1,106 @@
+const config = require("../config");
+const ApiError = require("./ApiError");
+
+/**
+ * One place that calls the Claude Messages API and reads the answer.
+ *
+ * Current models (e.g. claude-haiku-5-5) think by default, and the thinking
+ * block comes back FIRST with empty text — so "content[0].text" is not the
+ * answer. We join every `type: "text"` block and skip thinking blocks, then
+ * check stop_reason: a refusal or an answer cut off by max_tokens before any
+ * text is an explicit error, never an empty string (callers used to show a
+ * mock reply then, as if no API key were set).
+ *
+ * Diagnostics: one warning line on a problem — label, model, stop_reason,
+ * block types, token counts. Never prompt or answer text.
+ */
+class ClaudeError extends Error {
+  constructor(code, message, details = {}) {
+    super(message);
+    this.name = "ClaudeError";
+    this.code = code; // "http" | "network" | "refusal" | "max_tokens" | "empty"
+    Object.assign(this, details);
+  }
+}
+
+/** Models that accept output_config.effort (Claude 5 family, Opus/Sonnet 4.6+). */
+function supportsEffort(model) {
+  const m = /^claude-(opus|sonnet|haiku|fable|mythos)-(\d+)(?:-(\d{1,2}))?(?:$|-)/.exec(String(model || ""));
+  if (!m) return false;
+  const major = Number(m[2]);
+  const minor = m[3] === undefined ? 0 : Number(m[3]);
+  return major >= 5 || (major === 4 && minor >= 6);
+}
+
+function textOf(data) {
+  return (Array.isArray(data?.content) ? data.content : [])
+    .filter((b) => b && b.type === "text" && typeof b.text === "string")
+    .map((b) => b.text)
+    .join("")
+    .trim();
+}
+
+function describe(label, data, extra = "") {
+  const blocks = (Array.isArray(data?.content) ? data.content : []).map((b) => b?.type).join(",") || "none";
+  const u = data?.usage || {};
+  return `[claude] ${label}: model=${data?.model || config.anthropic.model} stop=${data?.stop_reason} blocks=${blocks} in=${u.input_tokens ?? "?"} out=${u.output_tokens ?? "?"}${extra}`;
+}
+
+/**
+ * @param {object} opts
+ * @param {Array|string} opts.content  user message content (string or content blocks)
+ * @param {number} opts.maxTokens
+ * @param {"low"|"medium"|"high"|"xhigh"|"max"} [opts.effort]  sent only to models that support it
+ * @param {string} opts.label           short name for diagnostics ("translate", "doc-summary", …)
+ * @returns {Promise<string>} the answer text (never empty)
+ */
+async function callClaude({ content, maxTokens, effort, label }) {
+  const model = config.anthropic.model;
+  const body = { model, max_tokens: maxTokens, messages: [{ role: "user", content }] };
+  if (effort && supportsEffort(model)) body.output_config = { effort };
+
+  let resp;
+  try {
+    resp = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": config.anthropic.apiKey,
+        "anthropic-version": "2023-06-01",
+      },
+      body: JSON.stringify(body),
+    });
+  } catch (err) {
+    console.warn(`[claude] ${label}: request failed (${err?.name || "Error"})`);
+    throw new ClaudeError("network", `Claude request failed: ${err?.message || err}`);
+  }
+  if (!resp.ok) {
+    console.warn(`[claude] ${label}: HTTP ${resp.status} model=${model}`);
+    throw new ClaudeError("http", `Claude API ${resp.status}`, { status: resp.status });
+  }
+
+  const data = await resp.json();
+  const text = textOf(data);
+  if (data?.stop_reason === "refusal") {
+    console.warn(describe(label, data, ` category=${data?.stop_details?.category ?? "none"}`));
+    throw new ClaudeError("refusal", "Claude declined this request", { category: data?.stop_details?.category || null });
+  }
+  if (!text) {
+    console.warn(describe(label, data, " — no text"));
+    if (data?.stop_reason === "max_tokens") throw new ClaudeError("max_tokens", "Claude ran out of output tokens before answering");
+    throw new ClaudeError("empty", "Claude returned no text");
+  }
+  if (data?.stop_reason === "max_tokens") console.warn(describe(label, data, " — answer cut off"));
+  return text;
+}
+
+/** Turn a Claude failure into a clear API error for the user (`what`: "Summary", "OCR", …). */
+function toApiError(err, what) {
+  if (err instanceof ApiError) return err;
+  if (err?.code === "refusal") return new ApiError(422, `${what}: the AI declined this request.`);
+  if (err?.code === "max_tokens") return ApiError.unavailable(`${what}: the AI ran out of room before answering. Please try again.`);
+  if (err?.code === "empty") return ApiError.unavailable(`${what}: the AI returned no answer. Please try again.`);
+  return ApiError.unavailable(`${what}: the AI service is unavailable right now. Please try again.`);
+}
+
+module.exports = { callClaude, toApiError, textOf, supportsEffort, ClaudeError };

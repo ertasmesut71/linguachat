@@ -2,6 +2,7 @@ const config = require("../../config");
 const store = require("../../db/store");
 const documentsService = require("./documents.service");
 const ApiError = require("../../utils/ApiError");
+const { callClaude, toApiError } = require("../../utils/claude");
 
 class AiService {
   /**
@@ -28,14 +29,18 @@ class AiService {
       return this._mockSmartReplies(userLang);
     }
 
+    // Routine and frequent: low effort. With a key, never fall back to canned replies.
+    let text;
     try {
-      const text = await this._callClaude(prompt, 300);
-      const cleaned = text.replace(/```json|```/g, "").trim();
-      const parsed = JSON.parse(cleaned);
-      if (Array.isArray(parsed)) return parsed.slice(0, count);
-      return this._mockSmartReplies(userLang);
+      text = await this._callClaude(prompt, 1024, { effort: "low", label: "smart-replies" });
+    } catch (err) {
+      throw toApiError(err, "Smart replies");
+    }
+    try {
+      const parsed = JSON.parse(text.replace(/```json|```/g, "").trim());
+      return Array.isArray(parsed) ? parsed.slice(0, count) : [];
     } catch {
-      return this._mockSmartReplies(userLang);
+      return []; // the model answered, but not with a JSON array
     }
   }
 
@@ -70,9 +75,9 @@ class AiService {
     }
 
     try {
-      return await this._callClaude(prompt, 500);
-    } catch {
-      return "Summary generation failed. Please try again.";
+      return await this._callClaude(prompt, 3000, { label: "chat-summary" });
+    } catch (err) {
+      throw toApiError(err, "Summary");
     }
   }
 
@@ -102,9 +107,9 @@ class AiService {
     }
 
     try {
-      return await this._callClaude(prompt, 500);
-    } catch {
-      return text;
+      return await this._callClaude(prompt, 2000, { label: "rewrite" });
+    } catch (err) {
+      throw toApiError(err, "Rewrite");
     }
   }
 
@@ -120,15 +125,16 @@ class AiService {
       return { corrected: text, hasChanges: false };
     }
 
+    let corrected;
     try {
-      const corrected = await this._callClaude(prompt, 500);
-      return {
-        corrected: corrected.trim(),
-        hasChanges: corrected.trim() !== text.trim(),
-      };
-    } catch {
-      return { corrected: text, hasChanges: false };
+      corrected = await this._callClaude(prompt, 2000, { effort: "low", label: "grammar" });
+    } catch (err) {
+      throw toApiError(err, "Grammar check");
     }
+    return {
+      corrected: corrected.trim(),
+      hasChanges: corrected.trim() !== text.trim(),
+    };
   }
 
   /**
@@ -157,23 +163,9 @@ class AiService {
 
   // ─── Internal ───
 
-  async _callClaude(prompt, maxTokens = 1000) {
-    const resp = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": config.anthropic.apiKey,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
-        model: config.anthropic.model,
-        max_tokens: maxTokens,
-        messages: [{ role: "user", content: prompt }],
-      }),
-    });
-    if (!resp.ok) throw new Error(`Claude API ${resp.status}`);
-    const data = await resp.json();
-    return data.content?.[0]?.text?.trim() || "";
+  // Reads every text block (thinking skipped); throws on refusal / no text (utils/claude.js).
+  async _callClaude(prompt, maxTokens, { effort, label = "ai" } = {}) {
+    return callClaude({ content: prompt, maxTokens, effort, label });
   }
 
   _langName(code) {

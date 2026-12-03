@@ -3,6 +3,7 @@ const mediaService = require("../media/media.service");
 const storage = require("../../utils/storage");
 
 const { runParser } = require("./documentParserPool");
+const { callClaude, toApiError } = require("../../utils/claude");
 
 // ─── Lazy parsers so tests / non-doc routes don't pay startup cost ───
 // PDF and spreadsheet parsing run in a child process with a time limit
@@ -98,52 +99,23 @@ async function extractByMime(buffer, mimeType, originalName = "") {
 // CLAUDE CALLERS
 // ═══════════════════════════════════════════════
 
-async function callClaudeText(prompt, maxTokens = 1500) {
-  if (!config.anthropic.apiKey) {
-    return null; // caller handles mock fallback
-  }
-  const resp = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-key": config.anthropic.apiKey,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model: config.anthropic.model,
-      max_tokens: maxTokens,
-      messages: [{ role: "user", content: prompt }],
-    }),
-  });
-  if (!resp.ok) throw new Error(`Claude API ${resp.status}`);
-  const data = await resp.json();
-  return data.content?.[0]?.text?.trim() || "";
+// Returns null only when no API key is set (callers then show their mock); with a
+// key it returns the answer text or throws (see utils/claude.js).
+async function callClaudeText(prompt, maxTokens, label) {
+  if (!config.anthropic.apiKey) return null;
+  return callClaude({ content: prompt, maxTokens, label });
 }
 
-async function callClaudeVision(prompt, imageBase64, mediaType, maxTokens = 1500) {
+async function callClaudeVision(prompt, imageBase64, mediaType, maxTokens, label) {
   if (!config.anthropic.apiKey) return null;
-  const resp = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-key": config.anthropic.apiKey,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model: config.anthropic.model,
-      max_tokens: maxTokens,
-      messages: [{
-        role: "user",
-        content: [
-          { type: "image", source: { type: "base64", media_type: mediaType, data: imageBase64 } },
-          { type: "text", text: prompt },
-        ],
-      }],
-    }),
+  return callClaude({
+    content: [
+      { type: "image", source: { type: "base64", media_type: mediaType, data: imageBase64 } },
+      { type: "text", text: prompt },
+    ],
+    maxTokens,
+    label,
   });
-  if (!resp.ok) throw new Error(`Claude API ${resp.status}`);
-  const data = await resp.json();
-  return data.content?.[0]?.text?.trim() || "";
 }
 
 // ═══════════════════════════════════════════════
@@ -193,11 +165,11 @@ ${body}`;
 
     let summary;
     try {
-      summary = await callClaudeText(prompt, 1500);
-      if (!summary) summary = this._mockSummary(extracted, targetLang);
+      summary = await callClaudeText(prompt, 6000, "doc-summary");
     } catch (err) {
-      summary = `[Summary unavailable: ${err.message}]`;
+      throw toApiError(err, "Summary");
     }
+    if (summary === null) summary = this._mockSummary(extracted, targetLang); // no API key only
 
     return {
       summary,
@@ -251,11 +223,11 @@ ${question}`;
 
     let answer;
     try {
-      answer = await callClaudeText(prompt, 1200);
-      if (!answer) answer = `[AI disabled. Question: ${question}]`;
+      answer = await callClaudeText(prompt, 4000, "doc-ask");
     } catch (err) {
-      answer = `[Unable to answer: ${err.message}]`;
+      throw toApiError(err, "Answer");
     }
+    if (answer === null) answer = `[AI disabled. Question: ${question}]`; // no API key only
 
     return { answer, kind: extracted.kind, lang: targetLang };
   }
@@ -296,24 +268,21 @@ TRANSLATION (${langName(targetLang)}):
       };
     }
 
+    let full;
     try {
       const base64 = file.buffer.toString("base64");
-      const full = await callClaudeVision(prompt, base64, mediaType, 2000);
-      const parts = (full || "").split(/\n-{3,}\n/);
-      const extracted = (parts[0] || "").replace(/^EXTRACTED TEXT:\s*/i, "").trim();
-      const translated = (parts[1] || "").replace(/^TRANSLATION[^:]*:\s*/i, "").trim();
-      return {
-        extracted: extracted || full || "",
-        translated,
-        lang: targetLang,
-      };
+      full = await callClaudeVision(prompt, base64, mediaType, 6000, "doc-ocr");
     } catch (err) {
-      return {
-        extracted: `[OCR failed: ${err.message}]`,
-        translated: "",
-        lang: targetLang,
-      };
+      throw toApiError(err, "OCR");
     }
+    const parts = full.split(/\n-{3,}\n/);
+    const extracted = (parts[0] || "").trim().replace(/^EXTRACTED TEXT:\s*/i, "").trim();
+    const translated = (parts[1] || "").trim().replace(/^TRANSLATION[^:]*:\s*/i, "").trim();
+    return {
+      extracted: extracted || full,
+      translated,
+      lang: targetLang,
+    };
   }
 
   /**
@@ -340,13 +309,17 @@ ${text}`;
 
     if (!config.anthropic.apiKey) return [];
 
+    let raw;
     try {
-      const raw = await callClaudeText(prompt, 1200);
-      const cleaned = (raw || "").replace(/```json|```/g, "").trim();
-      const parsed = JSON.parse(cleaned);
+      raw = await callClaudeText(prompt, 4000, "tasks");
+    } catch (err) {
+      throw toApiError(err, "Tasks");
+    }
+    try {
+      const parsed = JSON.parse(raw.replace(/```json|```/g, "").trim());
       return Array.isArray(parsed) ? parsed : [];
     } catch {
-      return [];
+      return []; // the model answered, but not with a JSON array
     }
   }
 

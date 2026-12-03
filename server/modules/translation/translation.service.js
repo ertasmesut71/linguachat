@@ -2,6 +2,7 @@ const crypto = require("crypto");
 const config = require("../../config");
 const store = require("../../db/store");
 const ApiError = require("../../utils/ApiError");
+const { callClaude } = require("../../utils/claude");
 
 const LANG_NAMES = {
   en:"English",tr:"Turkish",es:"Spanish",fr:"French",de:"German",
@@ -140,19 +141,13 @@ class TranslationService {
 
   async _claudeTranslate(text, sourceLang, targetLang) {
     try {
-      const resp = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-api-key": config.anthropic.apiKey, "anthropic-version": "2023-06-01" },
-        body: JSON.stringify({
-          model: config.anthropic.model, max_tokens: 2048,
-          messages: [{ role: "user", content: `Translate from ${langName(sourceLang)} to ${langName(targetLang)}. Return ONLY the translated text, nothing else. Preserve tone, formality, and emoji.\n\n${text}` }],
-        }),
+      // Routine and frequent: low effort. Reads every text block (utils/claude.js).
+      return await callClaude({
+        content: `Translate from ${langName(sourceLang)} to ${langName(targetLang)}. Return ONLY the translated text, nothing else. Preserve tone, formality, and emoji.\n\n${text}`,
+        maxTokens: 4096,
+        effort: "low",
+        label: "translate",
       });
-      if (!resp.ok) throw new Error(`API ${resp.status}`);
-      const data = await resp.json();
-      const out = data.content?.[0]?.text?.trim();
-      if (!out) throw new Error("empty response");
-      return out;
     } catch (err) {
       console.error("Translation error:", err.message);
       throw ApiError.unavailable("Translation is temporarily unavailable");
