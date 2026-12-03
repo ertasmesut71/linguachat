@@ -1,6 +1,8 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { useChatStore } from "../../store/chatStore";
+import { useAuthStore } from "../../store/authStore";
 import SmartReplies from "./SmartReplies";
+import PlusPromo from "../PlusPromo";
 import AiToolbar from "./AiToolbar";
 import { Send, Mic, X, Reply } from "lucide-react";
 
@@ -9,7 +11,7 @@ export default function MessageInput({ onVoiceRecord }) {
   const [originalText, setOriginalText] = useState(null);
   const ref = useRef(null);
   const typingTimeout = useRef(null);
-  const { sendMessage, emitTyping, emitStopTyping, activeChatId, voiceSending, smartReplies, smartRepliesLoading, fetchSmartReplies, replyTo, clearReplyTo, isChatBlocked, getDraft, setDraft, clearDraft, chats } = useChatStore();
+  const { sendMessage, emitTyping, emitStopTyping, activeChatId, voiceSending, smartReplies, smartRepliesLoading, fetchSmartReplies, replyTo, clearReplyTo, isChatBlocked, getDraft, setDraft, clearDraft, chats, messages } = useChatStore();
   const blocked = isChatBlocked(activeChatId);
   // Direct chat with a deleted account: history stays readable, sending is not possible.
   const activeChat = chats?.find((c) => c.id === activeChatId);
@@ -33,10 +35,14 @@ export default function MessageInput({ onVoiceRecord }) {
     prevChatId.current = activeChatId;
   }, [activeChatId]);
 
-  // Fetch smart replies when chat changes or new messages arrive
-  useEffect(() => {
+  // Smart replies are made only when the user taps "Yanıt öner" (cost).
+  const isPlus = useAuthStore((s) => s.user?.subscriptionStatus === "active");
+  const hasMessages = (messages[activeChatId] || []).length > 0;
+  const [showPlusPromo, setShowPlusPromo] = useState(false);
+  const handleRequestReplies = useCallback(() => {
+    if (!isPlus) { setShowPlusPromo(true); return; } // locked: promo only, no request
     if (activeChatId) fetchSmartReplies(activeChatId);
-  }, [activeChatId]);
+  }, [isPlus, activeChatId, fetchSmartReplies]);
 
   const handleSend = useCallback(() => {
     if (!text.trim()) return;
@@ -48,14 +54,12 @@ export default function MessageInput({ onVoiceRecord }) {
     if (ref.current) ref.current.style.height = "auto";
     clearTimeout(typingTimeout.current);
     emitStopTyping();
-    // Refresh smart replies after sending
-    setTimeout(() => { if (activeChatId) fetchSmartReplies(activeChatId); }, 500);
-  }, [text, sendMessage, emitStopTyping, activeChatId, fetchSmartReplies, clearDraft]);
+  }, [text, sendMessage, emitStopTyping, activeChatId, clearDraft]);
 
+  // sendMessage clears the suggestions; new ones only on the next tap.
   const handleSmartReplySelect = useCallback((reply) => {
     sendMessage(reply);
-    setTimeout(() => { if (activeChatId) fetchSmartReplies(activeChatId); }, 500);
-  }, [sendMessage, activeChatId, fetchSmartReplies]);
+  }, [sendMessage]);
 
   const handleChange = useCallback((e) => {
     const val = e.target.value;
@@ -111,7 +115,11 @@ export default function MessageInput({ onVoiceRecord }) {
           replies={smartReplies}
           isLoading={smartRepliesLoading}
           onSelect={handleSmartReplySelect}
+          canRequest={hasMessages}
+          locked={!isPlus}
+          onRequest={handleRequestReplies}
         />
+        {showPlusPromo && <PlusPromo onClose={() => setShowPlusPromo(false)} />}
 
         {/* AI toolbar — shows when there's text to transform */}
         <AiToolbar

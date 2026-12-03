@@ -1,6 +1,16 @@
-import { Sparkles } from "lucide-react";
+import { Sparkles, Lock } from "lucide-react";
 
-export default function SmartReplies({ replies, onSelect, isLoading }) {
+const chipStyle = {
+  display: "inline-flex", alignItems: "center", gap: 5,
+  padding: "4px 10px", borderRadius: "var(--radius-full)",
+  border: "1px dashed var(--border)", background: "transparent",
+  color: "var(--text-tertiary)", fontSize: 12, cursor: "pointer",
+  fontFamily: "var(--font-sans)",
+};
+
+// Replies are made only on request (cost). Free users see the button locked;
+// tapping it opens the Plus promo and sends no request.
+export default function SmartReplies({ replies, onSelect, isLoading, canRequest, locked, onRequest }) {
   if (isLoading) {
     return (
       <div style={{
@@ -23,7 +33,18 @@ export default function SmartReplies({ replies, onSelect, isLoading }) {
     );
   }
 
-  if (!replies || replies.length === 0) return null;
+  if (!replies || replies.length === 0) {
+    if (!canRequest) return null;
+    return (
+      <div style={{ padding: "6px 0" }}>
+        <button type="button" onClick={onRequest} style={chipStyle}
+          title={locked ? "Plus özelliği" : "Bu sohbet için yanıt önerileri üret"}>
+          {locked ? <Lock size={12} /> : <Sparkles size={12} style={{ color: "var(--accent)" }} />}
+          Yanıt öner
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div style={{ display: "flex", gap: 6, flexWrap: "wrap", padding: "6px 0" }}>

@@ -71,11 +71,8 @@ export const useChatStore = create((set, get) => ({
         get().fetchChats();
       }
 
-      // Refresh smart replies on incoming message
-      const s = get();
-      if (message.chatId === s.activeChatId && message.senderId !== "__self__") {
-        get().fetchSmartReplies(s.activeChatId);
-      }
+      // Suggestions were for the previous message: drop them (new ones only on request).
+      if (message.chatId === get().activeChatId && get().smartReplies.length) set({ smartReplies: [] });
     });
 
     // Server sends this when a message arrives in a chat the recipient may not have in their list yet
@@ -311,12 +308,11 @@ export const useChatStore = create((set, get) => ({
     const d = await api.post("/chats/direct", { otherUserId });
     const chat = d.data.chat;
     const wasMissing = !get().chats.some((c) => c.id === chat.id);
-    set((s) => ({ chats: wasMissing ? [chat, ...s.chats] : s.chats, activeChatId: chat.id }));
+    set((s) => ({ chats: wasMissing ? [chat, ...s.chats] : s.chats, activeChatId: chat.id, smartReplies: [] }));
     // POST /chats/direct has no lastMessage; reload the list so the preview and date are right.
     if (wasMissing) get().fetchChats();
     get().fetchMessages(chat.id);
     get().fetchMySettings(chat.id);
-    get().fetchSmartReplies(chat.id);
     socket.openChat(chat.id);
     return chat;
   },
@@ -337,7 +333,6 @@ export const useChatStore = create((set, get) => ({
     if (chatId) {
       if (!get().messages[chatId]) get().fetchMessages(chatId);
       get().fetchMySettings(chatId);
-      get().fetchSmartReplies(chatId);
       socket.openChat(chatId);
     }
   },
@@ -409,8 +404,11 @@ export const useChatStore = create((set, get) => ({
 
   // ═══ AI FEATURES ═══
 
+  // Only on request (the "Yanıt öner" button). Never for free users: no request at all.
   fetchSmartReplies: async (chatId) => {
-    set({ smartRepliesLoading: true });
+    if (useAuthStore.getState().user?.subscriptionStatus !== "active") return;
+    if (get().smartRepliesLoading) return;
+    set({ smartRepliesLoading: true, smartReplies: [] });
     try {
       const d = await api.get(`/ai/chats/${chatId}/smart-replies`);
       // Only update if still on the same chat
