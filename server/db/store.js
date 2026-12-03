@@ -1438,11 +1438,13 @@ const store = {
   },
 
   /**
-   * Reveal a hidden chat for user (called when a new message arrives for them).
+   * Reveal a hidden ("deleted locally") chat for user — called when a new message
+   * or call arrives for them. An ARCHIVED chat stays archived (like WhatsApp):
+   * archived_at is deliberately not touched here.
    */
   async unhideChatForUser(chatId, userId) {
     await prisma.$executeRawUnsafe(
-      `UPDATE chat_members SET hidden_at = NULL, archived_at = NULL WHERE chat_id = $1::uuid AND user_id = $2::uuid`,
+      `UPDATE chat_members SET hidden_at = NULL WHERE chat_id = $1::uuid AND user_id = $2::uuid`,
       chatId, userId
     );
     return true;

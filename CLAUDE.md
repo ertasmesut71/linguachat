@@ -41,10 +41,10 @@ Co-Authored-By: Claude <noreply@anthropic.com>
   - Zil, Kabul et / Reddet, 30 sn sonra cevapsız, meşgul, geri ara; sadece birebir sohbet
   - calls tablosu + sohbette sistem mesajı; cevapsız aramada push
   - Kabulde canlı altyazı + sesli okuma otomatik başlar
-- Yarın:
-  1. Arşiv düzeltmesi: yeni mesaj ve gelen arama arşivlenmiş sohbeti arşivden ÇIKARMAYACAK; sadece gizlenmiş sohbet geri gelecek. Test 73 doğru kabul edilir (unhideChatForUser şu an archived_at'i de temizliyor)
-  2. Canlıda iki cihazla arama denemesi
-  3. Canlıda PDF özeti denemesi (yerel makinenin işlemcisi AVX desteklemediği için PDF Linux Docker'da doğrulanamıyor)
+- 4 Aralık: arşiv düzeltmesi yapıldı — unhideChatForUser sadece hidden_at'i temizler; yeni mesaj ve gelen arama arşivlenmiş sohbeti arşivde bırakır (arama yine çalar, kabulde client sohbeti arşivden açar). Kişiler'den yeniden açmak bilinçli eylem: gizli + arşivden çıkarır. Test 73 doğru.
+- Sıradaki:
+  1. Canlıda iki cihazla arama denemesi
+  2. PDF özeti canlıda "[Mock summary]" dönüyor (metin çıkarma çalışıyor) — nedeni raporlandı, düzeltme onay bekliyor
 - Tamamlananlar (1-2 Aralık), hepsi canlıda:
   - 1. aşama güvenlik A-D: üyelik kontrolleri (sesli mesaj, canlı ses, çeviri, akıllı yanıt), medya/doküman/ses erişimi sadece sohbet üyelerine (media_files tabloları), hatalı çeviri önbelleğe/DB'ye yazılmıyor, grup yönetimi (admin_muted ayrı alan; susturulan üye gönderemez)
   - Medya düzeltmeleri: dosya adı (R2 metadata, Türkçe ad, Content-Disposition), medya mesajları çeviriye gitmiyor, push metni (📷 Fotoğraf vb.), grupta çeviri sonrası push hatası

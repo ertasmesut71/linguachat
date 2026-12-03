@@ -161,8 +161,9 @@ function createCallManager({ sendToSocket, sendToUser, sendToUserExcept }) {
     userCall.set(callee.userId, s.id);
     s.ringTimer = later(() => { finish(s, "missed", "no_answer"); }, RING_TIMEOUT_MS);
 
-    // Like a new message: an incoming call brings a hidden/archived chat back to
-    // the callee's list, so accepting can open it.
+    // Like a new message: an incoming call brings a hidden chat back to the callee's
+    // list. An archived chat stays archived; the call still rings and the client
+    // opens it from the archive on accept.
     try { await store.unhideChatForUser(chatId, callee.userId); } catch (_) {}
     sendToUser(callee.userId, "chat:updated", { chatId });
 

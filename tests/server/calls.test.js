@@ -216,6 +216,20 @@ describe("Calls (step 1: ring, accept, decline, missed)", () => {
     expect((await store.findChatMember(chat.id, bob.id)).hiddenAt).toBeNull();
   });
 
+  test("archived chat: the call rings and can be accepted, the chat stays archived", async () => {
+    const t = new Date().toISOString();
+    await store.updateChatMember(chat.id, bob.id, { archivedAt: t });
+    const { a, bs: [b], callId } = await ring();
+    expect(got(b, "call:incoming").payload).toMatchObject({ callId, chatId: chat.id });
+    emit(b, "call:accept", { callId });
+    await waitEvent(a, "call:accepted");
+    await waitEvent(b, "call:accepted");
+    emit(b, "call:end", { callId });
+    await waitEvent(a, "call:ended");
+    await waitFor(() => callMessages().length === 1, "call log message");
+    expect((await store.findChatMember(chat.id, bob.id)).archivedAt).toBe(t);
+  });
+
   test("a callee device that connects while the call is ringing (opened from the push) rings too", async () => {
     const { callId } = await ring();
     await sleep(100);

@@ -42,10 +42,16 @@ export const useCallStore = create((set, get) => {
     if (!call) return;
     stopTones();
     set({ call: { ...call, status: "active", answeredAt: answeredAt || Date.now(), liveOpened: true } });
-    // The chat may not be in the list yet (it was hidden/archived): reload first.
-    if (!useChatStore.getState().chats.some((c) => c.id === call.chatId)) {
-      try { await useChatStore.getState().fetchChats(); } catch { /* the chat view shows what it can */ }
-    }
+    // The chat may not be loaded: it was hidden (now back in the list) or it is
+    // archived (stays archived — load the archive so the chat view can open it).
+    const known = () => {
+      const s = useChatStore.getState();
+      return s.chats.some((c) => c.id === call.chatId) || (s.archivedChats || []).some((c) => c.id === call.chatId);
+    };
+    try {
+      if (!known()) await useChatStore.getState().fetchChats();
+      if (!known()) await useChatStore.getState().fetchArchivedChats();
+    } catch { /* the chat view shows what it can */ }
     if (get().call?.callId !== call.callId) return; // ended meanwhile
     const chat = useChatStore.getState();
     if (chat.activeChatId !== call.chatId) chat.setActiveChat(call.chatId);

@@ -9,8 +9,13 @@ class ChatsService {
 
     const existing = await store.findDirectChat(userId, otherUserId);
     if (existing) {
-      // Reopening from Contacts: bring the chat back for the requester only (clears hidden + archived).
-      try { await store.unhideChatForUser(existing.id, userId); } catch (_) {}
+      // Reopening from Contacts is an explicit choice: bring the chat back for the
+      // requester only — out of hidden AND out of the archive. (Incoming messages and
+      // calls only unhide; they leave an archived chat archived.)
+      try {
+        await store.unhideChatForUser(existing.id, userId);
+        await store.updateChatMember(existing.id, userId, { archivedAt: null });
+      } catch (_) {}
       const members = await store.getChatMembers(existing.id); return { ...existing, members, isNew: false }; }
 
     // An existing chat with a deleted account can still be opened (history stays), a new one cannot.
