@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useAuthStore } from "../../store/authStore";
 import api from "../../api/client";
-import { Sparkles, CheckCircle, MessageCircle, Briefcase, Zap, AlignLeft, Heart } from "lucide-react";
+import PlusPromo, { useIsPlus } from "../PlusPromo";
+import { Sparkles, CheckCircle, MessageCircle, Briefcase, Zap, AlignLeft, Heart, Lock } from "lucide-react";
 
 const TONES = [
   { key: "formal", label: "Formal", icon: Briefcase },
@@ -15,6 +16,9 @@ const TONES = [
 export default function AiToolbar({ text, onTextChange, disabled }) {
   const me = useAuthStore((s) => s.user);
   const [loading, setLoading] = useState(null); // 'grammar' | tone key | null
+  // Tone rewrite is Plus only (grammar stays free): free users get the promo, no request.
+  const isPlus = useIsPlus();
+  const [showPlusPromo, setShowPlusPromo] = useState(false);
 
   const handleGrammar = async () => {
     if (!text?.trim() || loading) return;
@@ -30,13 +34,14 @@ export default function AiToolbar({ text, onTextChange, disabled }) {
 
   const handleTone = async (tone) => {
     if (!text?.trim() || loading) return;
+    if (!isPlus) { setShowPlusPromo(true); return; }
     setLoading(tone);
     try {
       const data = await api.post("/ai/rewrite", { text, tone, lang: me?.primaryLang || "en" });
       onTextChange(data.data.rewritten);
     } catch (err) {
       if (err?.code === "PREMIUM_REQUIRED") {
-        window.__linguachat_toast?.("Bu özellik yalnızca Premium üyeler için geçerlidir. Profil sayfasından Premium'a geçebilirsiniz.", "error");
+        window.__linguachat_toast?.("Bu özellik yalnızca Plus üyeler için geçerlidir. Profil sayfasından Plus'a geçebilirsiniz.", "error");
         setLoading(null);
         return;
       }
@@ -83,10 +88,11 @@ export default function AiToolbar({ text, onTextChange, disabled }) {
           onMouseEnter={(e) => { if (!loading) { e.currentTarget.style.borderColor = "var(--accent)"; e.currentTarget.style.color = "var(--accent)"; } }}
           onMouseLeave={(e) => { if (!loading) { e.currentTarget.style.borderColor = "var(--border)"; e.currentTarget.style.color = "var(--text-tertiary)"; } }}
         >
-          {loading === key ? <div className="spinner spinner-sm" style={{ width: 10, height: 10, borderWidth: 1.5 }} /> : <Icon size={11} />}
+          {loading === key ? <div className="spinner spinner-sm" style={{ width: 10, height: 10, borderWidth: 1.5 }} /> : isPlus ? <Icon size={11} /> : <Lock size={11} />}
           {label}
         </button>
       ))}
+      {showPlusPromo && <PlusPromo onClose={() => setShowPlusPromo(false)} />}
     </div>
   );
 }

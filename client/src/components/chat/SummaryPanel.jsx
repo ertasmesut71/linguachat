@@ -15,7 +15,7 @@ export default function SummaryPanel({ chatId, onClose }) {
       setSummary(data.data.summary);
     } catch (err) {
       if (err?.code === "PREMIUM_REQUIRED") {
-        setError("Bu özellik yalnızca Premium üyeler için geçerlidir.");
+        setError("Bu özellik yalnızca Plus üyeler için geçerlidir.");
         setLoading(false);
         return;
       }

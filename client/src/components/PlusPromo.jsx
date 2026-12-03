@@ -1,5 +1,11 @@
 import { useNavigate } from "react-router-dom";
 import { Sparkles, X, Check } from "lucide-react";
+import { useAuthStore } from "../store/authStore";
+
+/** True for Plus members. Plus-only buttons show a lock otherwise and open this promo. */
+export function useIsPlus() {
+  return useAuthStore((s) => s.user?.subscriptionStatus === "active");
+}
 
 // What a free user sees when they tap a Plus-only feature (no API request is made).
 const FEATURES = [

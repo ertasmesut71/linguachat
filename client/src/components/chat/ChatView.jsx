@@ -14,7 +14,8 @@ import MediaUpload from "./MediaUpload";
 import SearchPanel from "./SearchPanel";
 import SummaryPanel from "./SummaryPanel";
 import DocChatPanel from "./DocChatPanel";
-import { ArrowLeft, Globe, Phone, Search, Paperclip, Sparkles, Pin, Star, Trash2, X, ChevronDown } from "lucide-react";
+import PlusPromo, { useIsPlus } from "../PlusPromo";
+import { ArrowLeft, Globe, Phone, Search, Paperclip, Sparkles, Pin, Star, Trash2, X, ChevronDown, Lock } from "lucide-react";
 
 function fmtStatus(u, s) {
   if (!u) return "";
@@ -68,6 +69,9 @@ export default function ChatView({ onBack }) {
   // Right-panel routing — mutually exclusive.
   // rightPanel can be: null | "settings" | "search" | "summary" | "docChat"
   const [rightPanel, setRightPanel] = useState(null);
+  // Plus-only panels (chat summary, document AI): free users get the promo, no request.
+  const isPlus = useIsPlus();
+  const [showPlusPromo, setShowPlusPromo] = useState(false);
   const [docChatFile, setDocChatFile] = useState(null); // { fileId, originalName, kindHint }
 
   const [showVoiceRec, setShowVoiceRec] = useState(false);
@@ -159,6 +163,7 @@ export default function ChatView({ onBack }) {
   // Mutually exclusive with settings/search/summary.
   const handleOpenDocChat = (fileId, originalName, kindHint) => {
     if (!fileId) return;
+    if (!isPlus) { setShowPlusPromo(true); return; }
     setDocChatFile({ fileId, originalName, kindHint });
     setRightPanel("docChat");
   };
@@ -218,7 +223,14 @@ export default function ChatView({ onBack }) {
             </div>
           </div>
           <button onClick={() => togglePanel("search")} className={`icon-btn chat-touch-target${rightPanel === "search" ? " active" : ""}`} title="Search"><Search size={15} /></button>
-          <button onClick={() => togglePanel("summary")} className={`icon-btn chat-touch-target${rightPanel === "summary" ? " active" : ""}`} title="AI Summary"><Sparkles size={15} /></button>
+          <button onClick={() => (isPlus ? togglePanel("summary") : setShowPlusPromo(true))} className={`icon-btn chat-touch-target${rightPanel === "summary" ? " active" : ""}`} title={isPlus ? "AI Summary" : "AI Summary (Plus)"}>
+            {isPlus ? <Sparkles size={15} /> : (
+              <span style={{ position: "relative", display: "inline-flex" }}>
+                <Sparkles size={15} />
+                <Lock size={9} aria-label="Plus" style={{ position: "absolute", right: -5, bottom: -4, background: "var(--bg-secondary)", borderRadius: 3 }} />
+              </span>
+            )}
+          </button>
           <button onClick={() => setShowMedia(!showMedia)} className="icon-btn chat-touch-target" title="Attach"><Paperclip size={15} /></button>
           <button
             onClick={() => (!isGroup && !isSelfChat ? startCall(chat.id) : setLiveVoiceActive(true))}
@@ -347,6 +359,7 @@ export default function ChatView({ onBack }) {
       )}
 
       {showVoiceRec && <VoiceRecorder onSend={handleVoiceSend} onCancel={() => setShowVoiceRec(false)} />}
+      {showPlusPromo && <PlusPromo onClose={() => setShowPlusPromo(false)} />}
       {liveVoiceActive && (
         <LiveVoice
           chatId={activeChatId}

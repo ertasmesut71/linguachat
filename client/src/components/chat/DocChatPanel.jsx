@@ -52,7 +52,7 @@ export default function DocChatPanel({ fileId, originalName, kindHint, chatId, o
       setSummary(resp.data);
     } catch (err) {
       if (err?.code === "PREMIUM_REQUIRED") {
-        setSummaryError("Bu özellik yalnızca Premium üyeler için geçerlidir.");
+        setSummaryError("Bu özellik yalnızca Plus üyeler için geçerlidir.");
         setSummaryLoading(false);
         return;
       }
@@ -68,7 +68,7 @@ export default function DocChatPanel({ fileId, originalName, kindHint, chatId, o
       setOcr(resp.data);
     } catch (err) {
       if (err?.code === "PREMIUM_REQUIRED") {
-        setOcrError("Bu özellik yalnızca Premium üyeler için geçerlidir.");
+        setOcrError("Bu özellik yalnızca Plus üyeler için geçerlidir.");
         setOcrLoading(false);
         return;
       }
@@ -96,7 +96,7 @@ export default function DocChatPanel({ fileId, originalName, kindHint, chatId, o
       if (err?.code === "PREMIUM_REQUIRED") {
         setQaHistory((h) => {
           const copy = [...h];
-          copy[copy.length - 1] = { q, a: "Bu özellik yalnızca Premium üyeler için geçerlidir.", lang: null, pending: false, error: true };
+          copy[copy.length - 1] = { q, a: "Bu özellik yalnızca Plus üyeler için geçerlidir.", lang: null, pending: false, error: true };
           return copy;
         });
         setAsking(false);

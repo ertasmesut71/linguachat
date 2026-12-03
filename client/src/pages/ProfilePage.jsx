@@ -656,7 +656,7 @@ export default function ProfilePage() {
             </div>
           )}
 
-          {/* Premium (Stripe billing) */}
+          {/* Plus (Stripe billing) */}
           <div
             style={{
               marginTop: 32,
@@ -667,14 +667,14 @@ export default function ProfilePage() {
             }}
           >
             <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", textTransform: "uppercase", letterSpacing: "0.8px", marginBottom: 12 }}>
-              Premium
+              Plus
             </div>
             {user?.subscriptionStatus === "active" ? (
-              <div style={{ fontSize: 13, color: "var(--green)" }}>Premium üyeliğiniz aktif.</div>
+              <div style={{ fontSize: 13, color: "var(--green)" }}>Plus üyeliğiniz aktif.</div>
             ) : (
               <>
                 <button className="btn btn-primary" onClick={handleGoPremium} disabled={premiumLoading}>
-                  {premiumLoading ? <Spinner size="sm" /> : "Premium'a Geç"}
+                  {premiumLoading ? <Spinner size="sm" /> : "Plus'a Geç"}
                 </button>
                 {premiumError && (
                   <div style={{ marginTop: 8, fontSize: 12, color: "var(--red)" }}>{premiumError}</div>

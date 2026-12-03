@@ -12,7 +12,7 @@ import {
   Play, Pause, Mic, FileText, Download, Image, Video,
   Sparkles, Eye, Trash2, Reply, MoreVertical, Copy,
   RefreshCw, Languages, AlertCircle, Loader,
-  Star, Pin, PinOff, Pencil, BoxSelect,
+  Star, Pin, PinOff, Pencil, BoxSelect, Lock,
 } from "lucide-react";
 
 // BCP-47 locale tags for Web Speech API — mirrors LiveVoice.jsx SPEECH_LANG_MAP
@@ -201,6 +201,8 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
   const fileId = meta.fileId || null;
   const canSummarize = !!onOpenDocChat && isFile && fileId && isSummarizable(meta);
   const canOcr = !!onOpenDocChat && isImage && fileId;
+  // Plus only: free users see a lock; ChatView opens the Plus promo instead of the panel.
+  const plusLocked = me?.subscriptionStatus !== "active";
 
   const handleSummarize = () => {
     if (!fileId) return;
@@ -613,7 +615,7 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
                   </div>
                 )}
                 {canOcr && (
-                  <BubbleAction onClick={handleOcr} icon={Eye} label="OCR + translate" isMine={isMine} title="Extract and translate text from this image" />
+                  <BubbleAction onClick={handleOcr} icon={plusLocked ? Lock : Eye} label="OCR + translate" isMine={isMine} title="Extract and translate text from this image" />
                 )}
               </div>
             ) : null}
@@ -684,8 +686,8 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
             {/* Part 3: Summarize action */}
             {canSummarize && (
               <div style={{ marginTop: 8, display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <BubbleAction onClick={handleSummarize} icon={Sparkles} label="Summarize" isMine={isMine} title="Summarize this document with AI" />
-                <BubbleAction onClick={handleSummarize} icon={FileText} label="Ask" isMine={isMine} title="Ask questions about this document" />
+                <BubbleAction onClick={handleSummarize} icon={plusLocked ? Lock : Sparkles} label="Summarize" isMine={isMine} title="Summarize this document with AI" />
+                <BubbleAction onClick={handleSummarize} icon={plusLocked ? Lock : FileText} label="Ask" isMine={isMine} title="Ask questions about this document" />
               </div>
             )}
           </>

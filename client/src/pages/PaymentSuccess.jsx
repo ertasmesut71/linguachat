@@ -19,7 +19,7 @@ export default function PaymentSuccess() {
     <div style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, background: "var(--bg-primary)", color: "var(--text-primary)" }}>
       <div style={{ maxWidth: 420, width: "100%", textAlign: "center", padding: 32, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)" }}>
         <div style={{ fontSize: 44, marginBottom: 12 }} aria-hidden="true">✅</div>
-        <h2 style={{ fontSize: 18, fontWeight: 600, marginBottom: 8 }}>Ödeme başarılı! Premium üyeliğiniz aktif edildi.</h2>
+        <h2 style={{ fontSize: 18, fontWeight: 600, marginBottom: 8 }}>Ödeme başarılı! Plus üyeliğiniz aktif edildi.</h2>
         <p style={{ fontSize: 13, color: "var(--text-tertiary)" }}>3 saniye içinde ana sayfaya yönlendiriliyorsunuz…</p>
       </div>
     </div>
