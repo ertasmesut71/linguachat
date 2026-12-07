@@ -28,6 +28,14 @@ describe("npm allowScripts", () => {
     expect(pkg.scripts.postinstall).toMatch(/prisma generate --schema=server\/db\/prisma\/schema\.prisma/);
   });
 
+  test("client uses react-router v7 (v6 had open-redirect / ReDoS advisories)", () => {
+    const pkg = JSON.parse(read("client/package.json"));
+    expect(pkg.dependencies["react-router-dom"]).toMatch(/^\^7\./);
+    const lock = JSON.parse(read("client/package-lock.json"));
+    expect(lock.packages["node_modules/react-router-dom"].version).toMatch(/^7\./);
+    expect(lock.packages["node_modules/react-router"].version).toMatch(/^7\./);
+  });
+
   test("client approves esbuild (used by vite)", () => {
     const pkg = JSON.parse(read("client/package.json"));
     expect(pkg.allowScripts).toEqual({ esbuild: true });
