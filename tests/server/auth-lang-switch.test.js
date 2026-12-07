@@ -8,7 +8,8 @@ const { buildApp } = require("../helpers/buildApp");
  * TR | EN switch on the signed-out pages.
  *  - the choice works without signing in (kept on this device)
  *  - after sign-in / sign-up it is saved to users.ui_lang
- *  - a language already saved in the profile wins
+ *  - a language changed by hand there wins over the profile (and is saved);
+ *    otherwise the language saved in the profile applies
  */
 const root = path.resolve(__dirname, "../..");
 const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
@@ -66,12 +67,40 @@ describe("Language switch before sign-in (client logic)", () => {
     expect(i.store.has("linguachat_ui_lang_pending")).toBe(false);
   });
 
-  test("a language saved in the profile wins over the sign-in page choice", () => {
-    const i = loadI18n({ navLang: "en-US" });
+  test("a language changed by hand on the sign-in page wins over the profile and is saved", () => {
+    // Live bug: EN chosen on the sign-in page, profile has tr → interface went back to Turkish.
+    const i = loadI18n({ navLang: "tr-TR" });
     i.chooseUiLangSignedOut("en");
+    expect(i.applyUserUiLang("tr")).toBe("en"); // caller writes it to ui_lang
+    expect(i.getUiLang()).toBe("en");
+    expect(i.store.has("linguachat_ui_lang_pending")).toBe(false);
+    // The saved profile now matches: later sign-ins keep English.
+    expect(i.applyUserUiLang("en")).toBeNull();
+    expect(i.getUiLang()).toBe("en");
+  });
+
+  test("not changed by hand → the profile language applies, even if the page showed another", () => {
+    const i = loadI18n({ navLang: "en-US" });
+    expect(i.getUiLang()).toBe("en");
     expect(i.applyUserUiLang("tr")).toBeNull();
     expect(i.getUiLang()).toBe("tr");
+  });
+
+  test("clicking the language already shown is not a change", () => {
+    const i = loadI18n({ navLang: "en-US" });
+    i.chooseUiLangSignedOut("en");
     expect(i.store.has("linguachat_ui_lang_pending")).toBe(false);
+    expect(i.applyUserUiLang("tr")).toBeNull();
+    expect(i.getUiLang()).toBe("tr");
+  });
+
+  test("changed back and forth: the last choice counts; same as profile → nothing to save", () => {
+    const i = loadI18n({ navLang: "tr-TR" });
+    i.chooseUiLangSignedOut("en");
+    i.chooseUiLangSignedOut("tr");
+    expect(i.store.get("linguachat_ui_lang_pending")).toBe("tr");
+    expect(i.applyUserUiLang("tr")).toBeNull();
+    expect(i.getUiLang()).toBe("tr");
   });
 
   test("no choice and nothing saved → device language, nothing to save", () => {
@@ -110,6 +139,33 @@ describe("Language switch on the signed-out pages (source)", () => {
     expect(src).toContain('btn("tr", "TR")');
     expect(src).toContain('btn("en", "EN")');
     expect(src).toContain("chooseUiLangSignedOut(lang)");
+    expect(src).toContain('className="auth-lang-icon" aria-hidden="true">🌐<');
+  });
+
+  test("switching language re-translates form errors already on screen", () => {
+    const src = read("client/src/hooks/useForm.js");
+    expect(src).toMatch(/const uiLang = useT\(\)\.lang;/);
+    expect(src).toMatch(/const fresh = validate\(values\);/);
+    expect(src).toMatch(/next\[k\] = fresh\[k\] \|\| prev\[k\]/); // server errors kept
+    expect(src).toMatch(/\}, \[uiLang\]\);/);
+  });
+
+  test("the switch is easy to see and to tap", () => {
+    const css = read("client/src/styles/globals.css");
+    const rule = (sel) => {
+      const m = css.match(new RegExp(`(^|\\n)${sel.replace(/[.]/g, "\\.")} \\{([^}]*)\\}`));
+      return m ? m[2] : "";
+    };
+    const px = (decl) => Number((decl.match(/font-size:\s*(\d+)px/) || [])[1]);
+    expect(px(rule(".auth-lang-btn"))).toBeGreaterThanOrEqual(14);
+    // Selected: purple background, bold. Not selected: lighter but readable (not tertiary).
+    expect(rule(".auth-lang-btn.active")).toMatch(/background:\s*var\(--accent\)/);
+    expect(rule(".auth-lang-btn.active")).toMatch(/font-weight:\s*700/);
+    expect(rule(".auth-lang-btn")).toMatch(/color:\s*var\(--text-secondary\)/);
+    // Phones / touch: at least 44px tap height.
+    const touch = css.match(/@media \(max-width: 520px\), \(pointer: coarse\) \{\s*\.auth-lang-btn \{([^}]*)\}/);
+    expect(touch).not.toBeNull();
+    expect(Number(touch[1].match(/min-height:\s*(\d+)px/)[1])).toBeGreaterThanOrEqual(44);
   });
 
   test("after sign-in the App saves a pending choice to the profile", () => {

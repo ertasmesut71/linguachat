@@ -27,8 +27,8 @@ function AppInner() {
 
   useEffect(() => { initialize(); }, [initialize]);
 
-  // Interface language: the signed-in user's profile choice (null = device language).
-  // With none saved, a TR | EN choice made on the sign-in pages is saved to the profile.
+  // Interface language: a TR | EN change made by hand on the sign-in pages wins and is
+  // saved to the profile; otherwise the profile choice (null = device language).
   useEffect(() => {
     if (!user) return;
     const toSave = applyUserUiLang(user.uiLang);

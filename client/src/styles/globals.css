@@ -349,25 +349,36 @@ a:hover {
   z-index: 2;
   display: flex;
   align-items: center;
-  gap: 2px;
-  font-size: 13px;
+  gap: 4px;
+  padding: 4px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 15px;
 }
+.auth-lang-icon { font-size: 14px; padding: 0 4px 0 6px; line-height: 1; }
 .auth-lang-btn {
+  min-width: 40px;
+  min-height: 32px;
   background: none;
   border: none;
-  padding: 4px 6px;
-  border-radius: var(--radius-sm, 6px);
-  color: var(--text-tertiary);
+  padding: 4px 12px;
+  border-radius: 999px;
+  color: var(--text-secondary);
   font-family: var(--font-sans);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 500;
   cursor: pointer;
 }
-.auth-lang-btn.active { color: var(--accent); }
 .auth-lang-btn:hover { color: var(--text-primary); }
-.auth-lang-sep { color: var(--text-tertiary); opacity: 0.6; }
+.auth-lang-btn.active { background: var(--accent); color: #fff; font-weight: 700; }
+.auth-lang-btn:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
+/* Phones / touch screens: at least 44px to tap */
+@media (max-width: 520px), (pointer: coarse) {
+  .auth-lang-btn { min-width: 48px; min-height: 44px; }
+}
 @media (max-width: 520px) {
-  .auth-page { padding-top: 52px; }
+  .auth-page { padding-top: 68px; }
 }
 
 .auth-card {

@@ -1,5 +1,5 @@
-import { useState, useCallback } from "react";
-import { t } from "../i18n";
+import { useState, useCallback, useEffect, useRef } from "react";
+import { t, useT } from "../i18n";
 
 /**
  * Generic form state hook.
@@ -55,6 +55,22 @@ export function useForm({ initialValues, validate, onSubmit }) {
     },
     [values, validate]
   );
+
+  // Interface language switched (TR | EN): re-run validation so the error texts
+  // already on screen show in the new language. Only fields already in error;
+  // an error the form does not produce itself (from the server) is kept.
+  const uiLang = useT().lang;
+  const shownLang = useRef(uiLang);
+  useEffect(() => {
+    if (uiLang === shownLang.current || !validate) return;
+    shownLang.current = uiLang;
+    const fresh = validate(values);
+    setErrors((prev) => {
+      const next = {};
+      for (const k of Object.keys(prev)) next[k] = fresh[k] || prev[k];
+      return next;
+    });
+  }, [uiLang]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setValue = useCallback((name, value) => {
     setValues((prev) => ({ ...prev, [name]: value }));

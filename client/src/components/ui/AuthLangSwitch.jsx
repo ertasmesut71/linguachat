@@ -2,8 +2,8 @@ import { useT, chooseUiLangSignedOut } from "../../i18n";
 
 /**
  * TR | EN switch in the top-right corner of the signed-out pages (sign-in,
- * sign-up, forgot / reset password, QR sign-in). Kept on this device; saved
- * to the profile after sign-in unless the profile already has a language.
+ * sign-up, forgot / reset password, QR sign-in). Kept on this device; a change
+ * made here wins over the profile language after sign-in and is saved to it.
  */
 export default function AuthLangSwitch() {
   const t = useT();
@@ -20,8 +20,8 @@ export default function AuthLangSwitch() {
   );
   return (
     <div className="auth-lang-switch" role="group" aria-label={t("profile.uiLang")}>
+      <span className="auth-lang-icon" aria-hidden="true">🌐</span>
       {btn("tr", "TR")}
-      <span className="auth-lang-sep" aria-hidden="true">|</span>
       {btn("en", "EN")}
     </div>
   );

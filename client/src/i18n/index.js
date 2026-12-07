@@ -64,17 +64,23 @@ export function setUiLang(choice) {
 // to the profile once the user is signed in.
 const PENDING_KEY = "linguachat_ui_lang_pending";
 
-/** TR | EN switch on the signed-out pages: applies now, kept on this device. */
+/**
+ * TR | EN switch on the signed-out pages: applies now, kept on this device.
+ * Only an actual change counts as the user's choice (clicking the language
+ * already shown changes nothing).
+ */
 export function chooseUiLangSignedOut(lang) {
-  if (!UI_LANGS.includes(lang)) return;
+  if (!UI_LANGS.includes(lang) || lang === current) return;
   setUiLang(lang);
   try { localStorage.setItem(PENDING_KEY, lang); } catch { /* in-memory only */ }
 }
 
 /**
  * Apply the signed-in user's language (undefined = server did not send it: keep).
- * A language saved in the profile wins. Without one, a choice made on the
- * sign-in pages is applied and returned so the caller saves it to the profile.
+ * A language the user changed by hand on the sign-in / sign-up pages wins and is
+ * returned so the caller saves it to the profile (null when the profile already
+ * has it). Without one, the language saved in the profile applies; with neither,
+ * the device language.
  */
 export function applyUserUiLang(uiLang) {
   if (uiLang === undefined) return null;
@@ -83,8 +89,8 @@ export function applyUserUiLang(uiLang) {
     pending = localStorage.getItem(PENDING_KEY);
     localStorage.removeItem(PENDING_KEY);
   } catch { /* nothing pending */ }
+  if (UI_LANGS.includes(pending)) { setUiLang(pending); return pending === uiLang ? null : pending; }
   if (UI_LANGS.includes(uiLang)) { setUiLang(uiLang); return null; }
-  if (UI_LANGS.includes(pending)) { setUiLang(pending); return pending; }
   setUiLang(null);
   return null;
 }
