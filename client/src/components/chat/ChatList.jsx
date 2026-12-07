@@ -3,7 +3,7 @@ import { useChatStore } from "../../store/chatStore";
 import { useAuthStore } from "../../store/authStore";
 import { getLanguage } from "../../lib/constants";
 import Avatar from "../ui/Avatar";
-import { callLogText } from "../../lib/callText";
+import { callLogText, systemText } from "../../lib/callText";
 import { useT } from "../../i18n";
 
 // Pack D: check localStorage for draft
@@ -125,6 +125,8 @@ export default function ChatList({ searchQuery, onSelect, filter = "all", chatLi
               : "";
           if (lastMsg.type === "system" && lastMsg.metadata?.call) {
             preview = callLogText(lastMsg, currentUser?.id); // no "You:" prefix on call log lines
+          } else if (lastMsg.type === "system") {
+            preview = systemText(lastMsg).slice(0, 50); // group events name the people themselves
           } else if (lastMsg.type === "voice") {
             preview = prefix + t("msgType.voice");
           } else if (lastMsg.type === "image") {

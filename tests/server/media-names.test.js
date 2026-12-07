@@ -159,12 +159,13 @@ describe("Photo/video/file messages: no translation, short push text", () => {
     await waitFor(() => pushService.sendPushToUser.mock.calls.length >= 2, "two pushes");
   }
 
-  test("photo: not translated, push says 📷 Fotoğraf", async () => {
+  test("photo: not translated, push says 📷 Fotoğraf (📷 Photo for a non-Turkish user)", async () => {
     await store.createMediaFile({ fileId: "img-1", kind: "media", uploadedBy: alice.id });
     const a = await openSocket(alice.id);
     await sendAndWait(a, { chatId: chat.id, content: "1796146196531521343707.jpg", type: "image", metadata: { fileId: "img-1", originalName: "1796146196531521343707.jpg" }, tempId: "t1" });
     expect(translationService.translateForRecipients).not.toHaveBeenCalled();
-    expect(pushBodies()).toEqual({ [bob.id]: "📷 Fotoğraf", [carol.id]: "📷 Fotoğraf" });
+    // No saved interface language: Bob (tr) gets Turkish, Carol (de) English.
+    expect(pushBodies()).toEqual({ [bob.id]: "📷 Fotoğraf", [carol.id]: "📷 Photo" });
     const sent = a._events.find((e) => e.event === "message:sent");
     expect(sent.payload.translations).toEqual({});
   });

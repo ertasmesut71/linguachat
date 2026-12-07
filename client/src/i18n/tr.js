@@ -336,6 +336,12 @@ export default {
 
   "callLog.callBack": "Geri ara",
 
+  // Group system messages (metadata.event)
+  "system.groupCreated": "{name}, \"{group}\" grubunu oluşturdu",
+  "system.memberAdded": "{name}, {target} kişisini ekledi",
+  "system.memberLeft": "{name} gruptan ayrıldı",
+  "system.memberRemoved": "{name}, {target} kişisini çıkardı",
+
   "bubble.translatedTo": "{count} dile çevrildi",
   "bubble.translatedTo_one": "{count} dile çevrildi",
   "bubble.original": "Orijinal",

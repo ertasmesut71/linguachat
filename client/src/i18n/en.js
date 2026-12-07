@@ -336,6 +336,12 @@ export default {
 
   "callLog.callBack": "Call back",
 
+  // Group system messages (metadata.event)
+  "system.groupCreated": "{name} created the group \"{group}\"",
+  "system.memberAdded": "{name} added {target}",
+  "system.memberLeft": "{name} left the group",
+  "system.memberRemoved": "{name} removed {target}",
+
   "bubble.translatedTo": "Translated to {count} languages",
   "bubble.translatedTo_one": "Translated to {count} language",
   "bubble.original": "Original",

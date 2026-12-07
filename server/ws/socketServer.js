@@ -11,6 +11,7 @@ const voiceService = require("../modules/voice/voice.service");
 const pushService = require("../utils/push");
 const pubsub = require("../utils/pubsub");
 const { mediaPreviewText } = require("../utils/messagePreview");
+const { pushLang, pushText } = require("../utils/pushText");
 const { createCallManager } = require("../modules/calls/callManager");
 
 // Unique per-process ID so cross-instance relay skips own messages.
@@ -226,12 +227,14 @@ async function handleSendMessage(ws, userId, payload) {
       // the notification when a focused window exists.
       if (m.muted) pushService.logPushSkip(m.userId, "muted");
       else {
-        const body = mediaText || recipientTranslations[m.userId]?.translatedText || message.content || "";
+        const lang = pushLang(await store.findUserById(m.userId));
+        const body = (mediaText && mediaPreviewText(message.type, message.metadata?.originalName || message.content, lang))
+          || recipientTranslations[m.userId]?.translatedText || message.content || "";
         pushService.sendPushToUser(m.userId, {
           type: "message:new",
           chatId,
           messageId: message.id,
-          title: sender?.displayName || "New message",
+          title: sender?.displayName || pushText(lang, "newMessage"),
           body: String(body).slice(0, 140),
           url: `/chats/${chatId}`,
         }).catch(() => {}); // fire-and-forget; push must never block delivery
@@ -296,12 +299,13 @@ async function handleVoiceSend(ws, userId, payload) {
       // E2 — push to every recipient (skip muted chats); the service worker decides display.
       if (m.muted) pushService.logPushSkip(m.userId, "muted");
       else {
+        const lang = pushLang(await store.findUserById(m.userId));
         pushService.sendPushToUser(m.userId, {
           type: "message:new",
           chatId,
           messageId: message.id,
-          title: sender?.displayName || "Voice message",
-          body: "🎤 Voice message",
+          title: sender?.displayName || pushText(lang, "newMessage"),
+          body: pushText(lang, "voice"),
           url: `/chats/${chatId}`,
         }).catch(() => {});
       }

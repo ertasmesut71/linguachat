@@ -1,4 +1,4 @@
-import { t } from "../i18n";
+import { t, hasKey } from "../i18n";
 
 /**
  * Text for a call log message (system message with metadata.call), seen from
@@ -16,6 +16,17 @@ export function callLogText(message, myId) {
   }
   if (call.status === "declined") return t(outgoing ? "callLog.declinedByOther" : "callLog.declined");
   return t(outgoing ? "callLog.noAnswer" : "callLog.missed");
+}
+
+/**
+ * Text for a group system message. New ones carry metadata.event { key, vars }
+ * and are shown in the interface language; older ones only have the stored
+ * (English) content, which is shown as is.
+ */
+export function systemText(message) {
+  const ev = message?.metadata?.event;
+  if (ev?.key && hasKey(`system.${ev.key}`)) return t(`system.${ev.key}`, ev.vars || {});
+  return message?.content || "";
 }
 
 /** A call the viewer could return: one they missed or declined. */

@@ -71,6 +71,7 @@ class ChatsService {
     await store.createMessage({
       chatId: chat.id, senderId: creatorId, type: "system",
       content: `${creator?.displayName} created the group "${name.trim()}"`,
+      metadata: { event: { key: "groupCreated", vars: { name: creator?.displayName || "", group: name.trim() } } },
     });
 
     const members = await store.getChatMembers(chat.id);
@@ -104,6 +105,7 @@ class ChatsService {
     await store.createMessage({
       chatId, senderId: adminId, type: "system",
       content: `${adminUser?.displayName} added ${user.displayName}`,
+      metadata: { event: { key: "memberAdded", vars: { name: adminUser?.displayName || "", target: user.displayName || "" } } },
     });
 
     return store.getChatMembers(chatId);
@@ -130,6 +132,7 @@ class ChatsService {
       await store.createMessage({
         chatId, senderId: adminId, type: "system",
         content: `${user?.displayName || "A member"} left the group`,
+        metadata: { event: { key: "memberLeft", vars: { name: user?.displayName || "" } } },
       });
     } else {
       // Admin removing another member — requires admin/owner role.
@@ -147,6 +150,7 @@ class ChatsService {
       await store.createMessage({
         chatId, senderId: adminId, type: "system",
         content: `${adminUser?.displayName} removed ${targetUser?.displayName}`,
+        metadata: { event: { key: "memberRemoved", vars: { name: adminUser?.displayName || "", target: targetUser?.displayName || "" } } },
       });
     }
 

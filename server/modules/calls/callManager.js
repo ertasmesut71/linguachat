@@ -1,6 +1,7 @@
 const store = require("../../db/store");
 const pushService = require("../../utils/push");
 const { publicUser } = require("../../utils/publicUser");
+const { pushLang, pushText } = require("../../utils/pushText");
 
 /**
  * One-to-one call signalling (translated voice call, step 1):
@@ -52,8 +53,11 @@ function createCallManager({ sendToSocket, sendToUser, sendToUserExcept }) {
     return false;
   }
 
-  function sendPush(userId, chatId, title, body) {
-    pushService.sendPushToUser(userId, { type: "call", chatId, title, body, url: `/chats/${chatId}` }).catch(() => {});
+  // textKey: "missedCall" | "incomingCall", in the recipient's interface language.
+  function sendPush(userId, chatId, textKey, body) {
+    Promise.resolve(store.findUserById(userId)).catch(() => null)
+      .then((user) => pushService.sendPushToUser(userId, { type: "call", chatId, title: pushText(pushLang(user), textKey), body, url: `/chats/${chatId}` }))
+      .catch(() => {});
   }
 
   async function postCallMessage(s, status, reason, duration) {
@@ -98,7 +102,7 @@ function createCallManager({ sendToSocket, sendToUser, sendToUserExcept }) {
     sendToUser(s.callerId, "call:ended", payload);
     sendToUser(s.calleeId, "call:ended", payload);
     await postCallMessage(s, status, reason, duration);
-    if (status === "missed" && !s.calleeMuted) sendPush(s.calleeId, s.chatId, "📞 Cevapsız arama", s.callerName);
+    if (status === "missed" && !s.calleeMuted) sendPush(s.calleeId, s.chatId, "missedCall", s.callerName);
   }
 
   async function start(ws, callerId, payload = {}) {
@@ -133,7 +137,7 @@ function createCallManager({ sendToSocket, sendToUser, sendToUserExcept }) {
         const s = { ...base, id: row.id, graceTimers: {}, finished: true };
         await store.updateCall(row.id, { endReason: "busy", endedAt: new Date() });
         await postCallMessage(s, "missed", "busy", 0);
-        if (!base.calleeMuted) sendPush(callee.userId, chatId, "📞 Cevapsız arama", base.callerName);
+        if (!base.calleeMuted) sendPush(callee.userId, chatId, "missedCall", base.callerName);
       } catch (err) {
         console.error("[calls] could not record busy call:", err?.message || err);
       }
@@ -169,7 +173,7 @@ function createCallManager({ sendToSocket, sendToUser, sendToUserExcept }) {
 
     sendToSocket(ws, "call:ringing", { callId: s.id, chatId, clientRef, callee: callee.user || null, ringTimeoutMs: RING_TIMEOUT_MS });
     sendToUser(callee.userId, "call:incoming", { callId: s.id, chatId, type, caller: callerPublic, ringTimeoutMs: RING_TIMEOUT_MS });
-    if (!base.calleeMuted) sendPush(callee.userId, chatId, "📞 Gelen arama", base.callerName);
+    if (!base.calleeMuted) sendPush(callee.userId, chatId, "incomingCall", base.callerName);
   }
 
   function lookup(ws, userId, callId) {

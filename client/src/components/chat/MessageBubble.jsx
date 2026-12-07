@@ -6,7 +6,7 @@ import { mediaUrl } from "../../api/client";
 import api from "../../api/client";
 import ImageViewer from "../ui/ImageViewer";
 import { useCallStore } from "../../store/callStore";
-import { callLogText, canCallBack } from "../../lib/callText";
+import { callLogText, canCallBack, systemText } from "../../lib/callText";
 import { useT } from "../../i18n";
 import {
   Check, CheckCheck, Clock, Globe, ChevronDown, ChevronUp,
@@ -236,7 +236,7 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
   if (isSystem) {
     return (
       <div style={{ textAlign: "center", padding: "6px 0", fontSize: 12, color: "var(--text-tertiary)", fontStyle: "italic" }}>
-        {message.content}
+        {systemText(message)}
       </div>
     );
   }
