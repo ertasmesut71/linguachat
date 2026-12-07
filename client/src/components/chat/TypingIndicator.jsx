@@ -1,12 +1,15 @@
+import { useT } from "../../i18n";
+
 export default function TypingIndicator({ names }) {
+  const t = useT();
   if (!names || names.length === 0) return null;
 
   const text =
     names.length === 1
-      ? `${names[0]} is typing`
+      ? t("typing.one", { name: names[0] })
       : names.length === 2
-      ? `${names[0]} and ${names[1]} are typing`
-      : `${names[0]} and ${names.length - 1} others are typing`;
+      ? t("typing.two", { name: names[0], other: names[1] })
+      : t("typing.many", { name: names[0], count: names.length - 1 });
 
   return (
     <div

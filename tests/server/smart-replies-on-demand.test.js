@@ -52,7 +52,9 @@ describe("Smart replies only on request (source-level)", () => {
   });
 
   test("the button shows a lock for free users and is labelled 'Yanıt öner'", () => {
-    expect(chips).toContain("Yanıt öner");
+    // Label from the TR/EN dictionaries (i18n).
+    expect(chips).toContain('t("smart.request")');
+    expect(read("i18n/tr.js")).toContain('"smart.request": "Yanıt öner"');
     expect(chips).toMatch(/locked \? <Lock/);
     expect(chips).toContain("onClick={onRequest}");
   });

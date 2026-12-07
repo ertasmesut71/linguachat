@@ -5,8 +5,10 @@ import SmartReplies from "./SmartReplies";
 import PlusPromo from "../PlusPromo";
 import AiToolbar from "./AiToolbar";
 import { Send, Mic, X, Reply } from "lucide-react";
+import { useT } from "../../i18n";
 
 export default function MessageInput({ onVoiceRecord }) {
+  const t = useT();
   const [text, setText] = useState("");
   const [originalText, setOriginalText] = useState(null);
   const ref = useRef(null);
@@ -83,7 +85,7 @@ export default function MessageInput({ onVoiceRecord }) {
     return (
       <div style={{ borderTop: "1px solid var(--border)", background: "var(--bg-secondary)", padding: "14px 24px", textAlign: "center" }}>
         <div style={{ fontSize: 13, color: "var(--text-tertiary)", fontWeight: 500 }}>
-          Bu hesap silindi. Mesaj gönderemezsiniz.
+          {t("input.accountDeleted")}
         </div>
       </div>
     );
@@ -93,7 +95,7 @@ export default function MessageInput({ onVoiceRecord }) {
     return (
       <div style={{ borderTop: "1px solid var(--border)", background: "var(--bg-secondary)", padding: "14px 24px", textAlign: "center" }}>
         <div style={{ fontSize: 13, color: "var(--red)", fontWeight: 500 }}>
-          You blocked this user. Unblock to send messages.
+          {t("input.blocked")}
         </div>
       </div>
     );
@@ -105,7 +107,7 @@ export default function MessageInput({ onVoiceRecord }) {
       {voiceSending && (
         <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 24px", background: "var(--accent-soft)", fontSize: 12, color: "var(--accent)" }}>
           <div className="spinner spinner-sm" style={{ borderTopColor: "var(--accent)" }} />
-          Processing voice message — transcribing & translating...
+          {t("input.voiceProcessing")}
         </div>
       )}
 
@@ -150,7 +152,7 @@ export default function MessageInput({ onVoiceRecord }) {
             }}
             style={{ fontSize: 12, color: "#888", marginLeft: 4, background: "none", border: "none", cursor: "pointer" }}
           >
-            ↩ Geri Al
+            {t("input.undo")}
           </button>
         )}
       </div>
@@ -168,16 +170,16 @@ export default function MessageInput({ onVoiceRecord }) {
             paddingLeft: 8, overflow: "hidden",
           }}>
             <div style={{ fontSize: 11, fontWeight: 600, color: "var(--accent)" }}>
-              {replyTo.sender?.displayName || "Message"}
+              {replyTo.sender?.displayName || t("input.message")}
             </div>
             <div style={{
               fontSize: 12, color: "var(--text-secondary)",
               overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
             }}>
-              {replyTo.content?.slice(0, 80) || (replyTo.type === "voice" ? "🎤 Voice message" : replyTo.type === "image" ? "📷 Image" : "📎 File")}
+              {replyTo.content?.slice(0, 80) || (replyTo.type === "voice" ? t("msgType.voice") : replyTo.type === "image" ? t("msgType.image") : t("msgType.file"))}
             </div>
           </div>
-          <button onClick={clearReplyTo} title="Cancel reply" style={{
+          <button onClick={clearReplyTo} title={t("input.cancelReply")} style={{
             width: 24, height: 24, borderRadius: 6, border: "none",
             background: "transparent", color: "var(--text-tertiary)",
             cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
@@ -191,7 +193,7 @@ export default function MessageInput({ onVoiceRecord }) {
           <div style={{ flex: 1, position: "relative" }}>
             <textarea
               ref={ref} value={text} onChange={handleChange} onKeyDown={handleKeyDown}
-              placeholder="Type a message..." rows={1}
+              placeholder={t("input.placeholder")} rows={1}
               className="chat-msg-input-textarea"
               style={{
                 width: "100%", padding: "12px 88px 12px 16px",
@@ -205,7 +207,7 @@ export default function MessageInput({ onVoiceRecord }) {
               onBlur={(e) => { e.target.style.borderColor = "var(--border)"; e.target.style.boxShadow = "none"; }}
             />
             <div style={{ position: "absolute", right: 8, bottom: 7, display: "flex", gap: 2, alignItems: "center" }}>
-              <button onClick={onVoiceRecord} disabled={voiceSending} title="Voice message" className="chat-msg-input-btn" style={{
+              <button onClick={onVoiceRecord} disabled={voiceSending} title={t("input.voiceMessage")} className="chat-msg-input-btn" style={{
                 width: 32, height: 32, borderRadius: 10, border: "none",
                 background: "transparent", color: "var(--text-tertiary)", cursor: "pointer",
                 display: "flex", alignItems: "center", justifyContent: "center",

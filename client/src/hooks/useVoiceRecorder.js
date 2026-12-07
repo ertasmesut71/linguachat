@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from "react";
+import { t } from "../i18n";
 
 /**
  * Hook for recording audio using the MediaRecorder API.
@@ -76,7 +77,7 @@ export function useVoiceRecorder() {
         setDuration(Math.floor((Date.now() - startTimeRef.current) / 1000));
       }, 200);
     } catch (err) {
-      setError(err.message || "Microphone access denied");
+      setError(err?.name === "NotAllowedError" || !err?.message ? t("voice.micDenied") : err.message);
       cleanup();
     }
   }, [cleanup]);

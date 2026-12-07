@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X, Download } from "lucide-react";
+import { useT } from "../../i18n";
 
 /**
  * Full-screen image viewer (message photos, avatars).
@@ -9,6 +10,7 @@ import { X, Download } from "lucide-react";
  * 2× zoom; pinch-zoom works natively. `downloadHref` adds a download button.
  */
 export default function ImageViewer({ src, alt = "", fileName, downloadHref, onClose }) {
+  const t = useT();
   const [zoomed, setZoomed] = useState(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -47,7 +49,7 @@ export default function ImageViewer({ src, alt = "", fileName, downloadHref, onC
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={alt || "Görsel"}
+      aria-label={alt || t("viewer.image")}
       onClick={close}
       style={{
         position: "fixed", inset: 0, zIndex: 1000, background: "rgba(0,0,0,0.92)",
@@ -60,11 +62,11 @@ export default function ImageViewer({ src, alt = "", fileName, downloadHref, onC
         style={{ position: "fixed", top: "max(12px, env(safe-area-inset-top))", right: 12, display: "flex", gap: 8, zIndex: 1 }}
       >
         {downloadHref && (
-          <a href={downloadHref} download={fileName || undefined} style={btn} title="İndir" aria-label="İndir">
+          <a href={downloadHref} download={fileName || undefined} style={btn} title={t("viewer.download")} aria-label={t("viewer.download")}>
             <Download size={18} />
           </a>
         )}
-        <button type="button" onClick={close} style={btn} title="Kapat" aria-label="Kapat">
+        <button type="button" onClick={close} style={btn} title={t("common.close")} aria-label={t("common.close")}>
           <X size={20} />
         </button>
       </div>

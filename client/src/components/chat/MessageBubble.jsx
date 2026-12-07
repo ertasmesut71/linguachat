@@ -7,6 +7,7 @@ import api from "../../api/client";
 import ImageViewer from "../ui/ImageViewer";
 import { useCallStore } from "../../store/callStore";
 import { callLogText, canCallBack } from "../../lib/callText";
+import { useT } from "../../i18n";
 import {
   Check, CheckCheck, Clock, Globe, ChevronDown, ChevronUp,
   Play, Pause, Mic, FileText, Download, Image, Video,
@@ -43,7 +44,7 @@ function selectVoice(locale, voices) {
   return prefix || null;
 }
 
-function formatTime(ts) { return new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }
+function formatTime(ts, locale) { return new Date(ts).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }); }
 function formatDur(s) { return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }
 function formatBytes(bytes) {
   if (!bytes) return "";
@@ -116,6 +117,7 @@ function BubbleAction({ onClick, icon: Icon, label, isMine, title }) {
  *     - kindHint: "image" | "file" (document)
  */
 export default function MessageBubble({ message, showSender, isGroup, onOpenDocChat, onSelect, isSelected, selectionMode }) {
+  const t = useT();
   const me = useAuthStore((s) => s.user);
   const {
     deleteMessage, setReplyTo, hideMessageForMe,
@@ -220,11 +222,11 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
       <div style={{ display: "flex", justifyContent: "center", padding: "6px 0" }}>
         <div style={{ display: "inline-flex", alignItems: "center", gap: 10, padding: "6px 12px", borderRadius: 999, background: "var(--bg-tertiary)", border: "1px solid var(--border)", fontSize: 12, color: "var(--text-secondary)" }}>
           <span>{callLogText(message, me?.id)}</span>
-          <span style={{ color: "var(--text-tertiary)" }}>{new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+          <span style={{ color: "var(--text-tertiary)" }}>{formatTime(message.createdAt, t.locale)}</span>
           {canCallBack(message, me?.id) && !isGroup && (
             <button type="button" onClick={() => useCallStore.getState().startCall(message.chatId)}
               style={{ border: "none", background: "none", color: "var(--accent)", fontWeight: 600, fontSize: 12, cursor: "pointer", padding: 0, fontFamily: "inherit" }}>
-              Geri ara
+              {t("callLog.callBack")}
             </button>
           )}
         </div>
@@ -243,16 +245,16 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
     if (forSender && sentTransEntries.length > 0) return (
       <>
         <div onClick={() => setShowSentTrans(!showSentTrans)} style={{ marginTop: 6, paddingTop: 4, borderTop: "1px solid rgba(255,255,255,0.15)", cursor: "pointer", userSelect: "none", display: "flex", alignItems: "center", gap: 4, fontSize: 11, opacity: 0.7 }}>
-          <Globe size={10} /><span style={{ flex: 1 }}>Translated to {sentTransEntries.length} lang{sentTransEntries.length > 1 ? "s" : ""}</span>
+          <Globe size={10} /><span style={{ flex: 1 }}>{t("bubble.translatedTo", { count: sentTransEntries.length })}</span>
           {showSentTrans ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
         </div>
-        {showSentTrans && sentTransEntries.map((t, i) => <div key={i} style={{ marginTop: 3, fontSize: 12, opacity: 0.75, display: "flex", gap: 4 }}><span>{getLanguage(t.targetLang)?.flag}</span><span style={{ fontStyle: "italic" }}>{t.translatedText}</span></div>)}
+        {showSentTrans && sentTransEntries.map((tr, i) => <div key={i} style={{ marginTop: 3, fontSize: 12, opacity: 0.75, display: "flex", gap: 4 }}><span>{getLanguage(tr.targetLang)?.flag}</span><span style={{ fontStyle: "italic" }}>{tr.translatedText}</span></div>)}
       </>
     );
     if (!forSender && hasTranslation) return (
       <>
         <div onClick={() => setShowOriginal(!showOriginal)} style={{ marginTop: 6, paddingTop: 6, borderTop: `1px solid ${isMine ? "rgba(255,255,255,0.15)" : "var(--border)"}`, cursor: "pointer", userSelect: "none", display: "flex", alignItems: "center", gap: 4, fontSize: 11, color: isMine ? "rgba(255,255,255,0.5)" : "var(--text-tertiary)" }}>
-          <Globe size={10} /><span style={{ flex: 1 }}>Original ({getLanguage(translation.sourceLang)?.flag})</span>
+          <Globe size={10} /><span style={{ flex: 1 }}>{t("bubble.original")} ({getLanguage(translation.sourceLang)?.flag})</span>
           {showOriginal ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
         </div>
         {showOriginal && <div style={{ marginTop: 4, fontSize: 13, fontStyle: "italic", opacity: 0.6 }}>{message.content}</div>}
@@ -262,18 +264,18 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
   };
 
   const handleDelete = async () => {
-    if (!confirm("Delete this message?")) return;
+    if (!confirm(t("bubble.confirmDelete"))) return;
     try { await deleteMessage(message.id); } catch {}
   };
 
   const handleHideForMe = async () => {
-    if (!confirm("Delete this message for you? It will stay visible to everyone else.")) return;
+    if (!confirm(t("bubble.confirmHide"))) return;
     try {
       await hideMessageForMe(message.id, message.chatId);
     } catch (err) {
       // The API client already toasts HTTP errors (other than 400); surface the rest here.
       if (!err?.status || err.status === 400) {
-        const msg = err?.message || "Could not delete the message";
+        const msg = err?.message || t("bubble.deleteFailed");
         if (window.__linguachat_toast) window.__linguachat_toast(msg, "error"); else alert(msg);
       }
     }
@@ -308,7 +310,7 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
   // Pin/Unpin
   const handlePin = async () => {
     try { await pinMessage(activeChatId, message.id); } catch (err) {
-      const msg = err?.response?.data?.error || err?.message || "Could not pin message";
+      const msg = err?.response?.data?.error || err?.message || t("bubble.pinFailed");
       if (window.__linguachat_toast) window.__linguachat_toast(msg, "error"); else alert(msg);
     }
   };
@@ -332,7 +334,7 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
       await editMessage(message.id, trimmed);
       setIsEditing(false);
     } catch (err) {
-      setEditError(err?.response?.data?.error || "Failed to save edit");
+      setEditError(err?.response?.data?.error || err?.message || t("bubble.editFailed"));
     }
     setEditLoading(false);
   };
@@ -427,10 +429,10 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
           opacity: 0.5, fontSize: 13, fontStyle: "italic",
           color: isMine ? "rgba(255,255,255,0.7)" : "var(--text-tertiary)",
         }}>
-          🚫 This message was deleted
+          {t("bubble.deleted")}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 5, paddingRight: isMine ? 2 : 0, paddingLeft: isMine ? 0 : 2 }}>
-          <span style={{ fontSize: 10, color: "var(--text-tertiary)" }}>{formatTime(message.createdAt)}</span>
+          <span style={{ fontSize: 10, color: "var(--text-tertiary)" }}>{formatTime(message.createdAt, t.locale)}</span>
         </div>
       </div>
     );
@@ -482,17 +484,17 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
           border: "1px solid var(--border)", borderRadius: "var(--radius-md)",
           padding: "2px 4px", boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
         }}>
-          <button onClick={handleCopy} title="Copy" style={{
+          <button onClick={handleCopy} title={t("bubble.copy")} style={{
             width: 28, height: 28, borderRadius: 6, border: "none", background: "transparent",
             color: "var(--text-secondary)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
           }}><Copy size={14} /></button>
-          <button onClick={handleReply} title="Reply" style={{
+          <button onClick={handleReply} title={t("bubble.reply")} style={{
             width: 28, height: 28, borderRadius: 6, border: "none", background: "transparent",
             color: "var(--text-secondary)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
           }}><Reply size={14} /></button>
           {/* Star/Unstar */}
           <button onClick={isStarred ? handleUnstar : handleStar}
-            title={isStarred ? "Unstar" : "Star"}
+            title={isStarred ? t("chat.unstar") : t("chat.star")}
             style={{ width: 28, height: 28, borderRadius: 6, border: "none", background: "transparent",
               color: isStarred ? "var(--yellow, #f59e0b)" : "var(--text-secondary)", cursor: "pointer",
               display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -500,7 +502,7 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
           </button>
           {/* Pin/Unpin */}
           <button onClick={isPinned ? handleUnpin : handlePin}
-            title={isPinned ? "Unpin" : "Pin"}
+            title={isPinned ? t("bubble.unpin") : t("bubble.pin")}
             style={{ width: 28, height: 28, borderRadius: 6, border: "none", background: "transparent",
               color: isPinned ? "var(--accent)" : "var(--text-secondary)", cursor: "pointer",
               display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -508,24 +510,24 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
           </button>
           {/* Edit — own text messages only */}
           {isMine && !isDeleted && !isVoice && !isImage && !isVideo && !isFile && (
-            <button onClick={handleStartEdit} title="Edit" style={{
+            <button onClick={handleStartEdit} title={t("bubble.edit")} style={{
               width: 28, height: 28, borderRadius: 6, border: "none", background: "transparent",
               color: "var(--text-secondary)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
             }}><Pencil size={14} /></button>
           )}
           {/* Select */}
-          <button onClick={handleSelect} title="Select" style={{
+          <button onClick={handleSelect} title={t("bubble.select")} style={{
             width: 28, height: 28, borderRadius: 6, border: "none", background: "transparent",
             color: "var(--text-secondary)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
           }}><BoxSelect size={14} /></button>
           {!isMine && (
-            <button onClick={handleHideForMe} title="Delete for me" aria-label="Delete for me" style={{
+            <button onClick={handleHideForMe} title={t("chat.deleteForMe")} aria-label={t("chat.deleteForMe")} style={{
               width: 28, height: 28, borderRadius: 6, border: "none", background: "transparent",
               color: "var(--red)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
             }}><Trash2 size={14} /></button>
           )}
           {isMine && (
-            <button onClick={handleDelete} title="Delete" style={{
+            <button onClick={handleDelete} title={t("lists.delete")} style={{
               width: 28, height: 28, borderRadius: 6, border: "none", background: "transparent",
               color: "var(--red)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
             }}><Trash2 size={14} /></button>
@@ -559,10 +561,10 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
             borderRadius: "0 6px 6px 0", fontSize: 12, lineHeight: 1.4,
           }}>
             <div style={{ fontWeight: 600, fontSize: 11, opacity: 0.7, marginBottom: 2 }}>
-              {message.replyTo.sender?.displayName || "Message"}
+              {message.replyTo.sender?.displayName || t("input.message")}
             </div>
             <div style={{ opacity: 0.8, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 250 }}>
-              {message.replyTo.content?.slice(0, 80) || (message.replyTo.type === "voice" ? "🎤 Voice message" : message.replyTo.type === "image" ? "📷 Image" : "📎 File")}
+              {message.replyTo.content?.slice(0, 80) || (message.replyTo.type === "voice" ? t("msgType.voice") : message.replyTo.type === "image" ? t("msgType.image") : t("msgType.file"))}
             </div>
           </div>
         )}
@@ -571,11 +573,11 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
         {isImage && (
           <>
             {imageHref && !imgError ? (
-              <button type="button" onClick={() => { if (!selectionMode) setViewerOpen(true); }} aria-label="Fotoğrafı büyüt"
+              <button type="button" onClick={() => { if (!selectionMode) setViewerOpen(true); }} aria-label={t("bubble.enlargePhoto")}
                 style={{ display: "block", padding: 0, border: "none", background: "none", cursor: "zoom-in" }}>
                 <img
                   src={imageHref}
-                  alt={meta.originalName || "Image"}
+                  alt={meta.originalName || t("bubble.photo")}
                   onError={() => setImgError(true)}
                   style={{ maxWidth: "100%", maxHeight: 300, borderRadius: 12, display: "block", cursor: "zoom-in" }}
                 />
@@ -584,8 +586,8 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
               <div style={{ padding: "20px 16px", display: "flex", alignItems: "center", gap: 10, color: isMine ? "rgba(255,255,255,0.85)" : "var(--text-secondary)" }}>
                 <Image size={24} style={{ opacity: 0.7 }} />
                 <div style={{ fontSize: 12 }}>
-                  <div style={{ fontWeight: 500 }}>{meta.originalName || "Image"}</div>
-                  <div style={{ fontSize: 10, opacity: 0.6 }}>Preview unavailable</div>
+                  <div style={{ fontWeight: 500 }}>{meta.originalName || t("bubble.photo")}</div>
+                  <div style={{ fontSize: 10, opacity: 0.6 }}>{t("bubble.previewUnavailable")}</div>
                 </div>
                 {downloadHref && (
                   <a href={downloadHref} download={meta.originalName || undefined} style={{ color: "inherit", marginLeft: "auto", display: "flex", alignItems: "center" }}>
@@ -598,7 +600,7 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
             {viewerOpen && (
               <ImageViewer
                 src={imageHref}
-                alt={meta.originalName || "Fotoğraf"}
+                alt={meta.originalName || t("bubble.photo")}
                 fileName={meta.originalName}
                 downloadHref={downloadHref}
                 onClose={() => setViewerOpen(false)}
@@ -615,7 +617,7 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
                   </div>
                 )}
                 {canOcr && (
-                  <BubbleAction onClick={handleOcr} icon={plusLocked ? Lock : Eye} label="OCR + translate" isMine={isMine} title="Extract and translate text from this image" />
+                  <BubbleAction onClick={handleOcr} icon={plusLocked ? Lock : Eye} label={t("bubble.ocr")} isMine={isMine} title={t("bubble.ocrHint")} />
                 )}
               </div>
             ) : null}
@@ -636,18 +638,18 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
               <div style={{ padding: "20px 16px", display: "flex", alignItems: "center", gap: 10, color: isMine ? "rgba(255,255,255,0.85)" : "var(--text-secondary)" }}>
                 <Video size={24} style={{ opacity: 0.7 }} />
                 <div style={{ fontSize: 12 }}>
-                  <div style={{ fontWeight: 500 }}>{meta.originalName || "Video"}</div>
-                  <div style={{ fontSize: 10, opacity: 0.6 }}>Video unavailable</div>
+                  <div style={{ fontWeight: 500 }}>{meta.originalName || t("bubble.video")}</div>
+                  <div style={{ fontSize: 10, opacity: 0.6 }}>{t("bubble.videoUnavailable")}</div>
                 </div>
               </div>
             )}
             {/* Caption / filename row */}
             <div style={{ padding: "6px 10px 4px", fontSize: 12, color: isMine ? "rgba(255,255,255,0.85)" : "var(--text-secondary)", display: "flex", alignItems: "center", gap: 8 }}>
               <Video size={11} />
-              <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{meta.originalName || "Video"}</span>
+              <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{meta.originalName || t("bubble.video")}</span>
               {meta.size ? <span style={{ opacity: 0.6, fontSize: 11 }}>{formatBytes(meta.size)}</span> : null}
               {downloadHref && (
-                <a href={downloadHref} download={meta.originalName || undefined} style={{ color: "inherit", display: "flex", alignItems: "center" }} title="Download">
+                <a href={downloadHref} download={meta.originalName || undefined} style={{ color: "inherit", display: "flex", alignItems: "center" }} title={t("viewer.download")}>
                   <Download size={13} />
                 </a>
               )}
@@ -669,7 +671,7 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
                 <FileText size={18} style={{ color: isMine ? "white" : "var(--text-tertiary)" }} />
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{meta.originalName || "File"}</div>
+                <div style={{ fontSize: 13, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{meta.originalName || t("bubble.file")}</div>
                 <div style={{ fontSize: 11, opacity: 0.6 }}>{meta.size ? formatBytes(meta.size) : ""}</div>
               </div>
               {downloadHref && (
@@ -677,7 +679,7 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
                   href={downloadHref}
                   download={meta.originalName || undefined}
                   style={{ color: isMine ? "white" : "var(--accent)", display: "flex", alignItems: "center", padding: 6 }}
-                  title="Download"
+                  title={t("viewer.download")}
                 >
                   <Download size={16} />
                 </a>
@@ -686,8 +688,8 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
             {/* Part 3: Summarize action */}
             {canSummarize && (
               <div style={{ marginTop: 8, display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <BubbleAction onClick={handleSummarize} icon={plusLocked ? Lock : Sparkles} label="Summarize" isMine={isMine} title="Summarize this document with AI" />
-                <BubbleAction onClick={handleSummarize} icon={plusLocked ? Lock : FileText} label="Ask" isMine={isMine} title="Ask questions about this document" />
+                <BubbleAction onClick={handleSummarize} icon={plusLocked ? Lock : Sparkles} label={t("bubble.summarize")} isMine={isMine} title={t("bubble.summarizeHint")} />
+                <BubbleAction onClick={handleSummarize} icon={plusLocked ? Lock : FileText} label={t("bubble.ask")} isMine={isMine} title={t("bubble.askHint")} />
               </div>
             )}
           </>
@@ -709,7 +711,7 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
                     setIsPlaying(!isPlaying);
                   }}
                   disabled={!audioHref}
-                  title="Play original recording"
+                  title={t("bubble.playOriginal")}
                   style={{
                     width: 34, height: 34, borderRadius: "50%", border: "none",
                     background: isPlaying ? (isMine ? "rgba(255,255,255,0.35)" : "var(--accent)") : (isMine ? "rgba(255,255,255,0.2)" : "var(--accent-soft)"),
@@ -722,7 +724,7 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
                   {audioHref ? (isPlaying ? <Pause size={14} /> : <Play size={14} />) : <Mic size={14} />}
                 </button>
                 {audioHref && (
-                  <span style={{ fontSize: 9, opacity: 0.55, whiteSpace: "nowrap", letterSpacing: 0 }}>Original</span>
+                  <span style={{ fontSize: 9, opacity: 0.55, whiteSpace: "nowrap", letterSpacing: 0 }}>{t("bubble.original")}</span>
                 )}
               </div>
 
@@ -732,7 +734,7 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
                   <button
                     onClick={handlePlayTranslation}
                     disabled={ttsState === "speaking"}
-                    title={`Play translated audio (${effectiveVoiceTranslation?.targetLang?.toUpperCase() || ""})`}
+                    title={t("bubble.playTranslated", { lang: effectiveVoiceTranslation?.targetLang?.toUpperCase() || "" })}
                     style={{
                       width: 34, height: 34, borderRadius: "50%",
                       background: ttsState === "speaking"
@@ -754,7 +756,7 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
                     {ttsState === "speaking" ? <Pause size={14} /> : ttsState === "error" ? <AlertCircle size={14} /> : <Play size={14} />}
                   </button>
                   <span style={{ fontSize: 9, opacity: 0.55, whiteSpace: "nowrap" }}>
-                    {ttsState === "speaking" ? "Speaking…" : ttsState === "error" ? "TTS error" : `${effectiveVoiceTranslation?.targetLang?.toUpperCase() || "Trans"}`}
+                    {ttsState === "speaking" ? t("bubble.speaking") : ttsState === "error" ? t("bubble.ttsError") : `${effectiveVoiceTranslation?.targetLang?.toUpperCase() || t("bubble.translationShort")}`}
                   </span>
                 </div>
               )}
@@ -768,9 +770,9 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
             {!isMine && ttsState === "error" && (
               <div style={{ marginBottom: 4, fontSize: 11, display: "flex", alignItems: "center", gap: 6, color: "var(--red)" }}>
                 <AlertCircle size={11} />
-                <span>Translated audio unavailable</span>
+                <span>{t("bubble.ttsUnavailable")}</span>
                 <button onClick={handlePlayTranslation} style={{ border: "none", background: "none", cursor: "pointer", padding: 0, color: "var(--accent)", fontSize: 11, fontFamily: "inherit", display: "flex", alignItems: "center", gap: 2 }}>
-                  <RefreshCw size={10} /> Retry
+                  <RefreshCw size={10} /> {t("bubble.retry")}
                 </button>
               </div>
             )}
@@ -778,7 +780,7 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
             {/* Feature E — explicit transcript/translation status */}
             {isMine && sttStatus === "failed" && (
               <div style={{ fontSize: 11, display: "flex", alignItems: "center", gap: 4, opacity: 0.7, marginBottom: 4 }}>
-                <AlertCircle size={11} /> <span>Transcription unavailable</span>
+                <AlertCircle size={11} /> <span>{t("bubble.transcriptUnavailable")}</span>
               </div>
             )}
 
@@ -794,7 +796,7 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
               <div onClick={() => setShowOriginal(!showOriginal)} style={{ marginTop: 4, paddingTop: 4, borderTop: `1px solid ${isMine ? "rgba(255,255,255,0.15)" : "var(--border)"}`, cursor: "pointer", userSelect: "none", display: "flex", alignItems: "center", gap: 4, fontSize: 11, color: isMine ? "rgba(255,255,255,0.5)" : "var(--text-tertiary)" }}>
                 <Globe size={10} />
                 <span style={{ flex: 1 }}>
-                  {showOriginal ? `Translation (${effectiveVoiceTranslation.targetLang?.toUpperCase()})` : `Original (${getLanguage(effectiveVoiceTranslation.sourceLang)?.flag || effectiveVoiceTranslation.sourceLang?.toUpperCase()})`}
+                  {showOriginal ? `${t("bubble.translation")} (${effectiveVoiceTranslation.targetLang?.toUpperCase()})` : `${t("bubble.original")} (${getLanguage(effectiveVoiceTranslation.sourceLang)?.flag || effectiveVoiceTranslation.sourceLang?.toUpperCase()})`}
                 </span>
                 {showOriginal ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
               </div>
@@ -804,9 +806,9 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
             {!isMine && !hasVoiceTranslation && translationStatus === "failed" && (
               <div style={{ marginTop: 4, display: "flex", alignItems: "center", gap: 6, fontSize: 11, opacity: 0.7 }}>
                 <AlertCircle size={11} />
-                <span>Translation unavailable</span>
+                <span>{t("bubble.translationUnavailable")}</span>
                 <button onClick={handleRetranslate} disabled={voiceTransState === "retranslating"} style={{ border: "none", background: "none", cursor: "pointer", padding: 0, color: "var(--accent)", fontSize: 11, fontFamily: "inherit", display: "flex", alignItems: "center", gap: 2 }}>
-                  <RefreshCw size={10} /> Retry
+                  <RefreshCw size={10} /> {t("bubble.retry")}
                 </button>
               </div>
             )}
@@ -814,19 +816,19 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
             {/* Feature C — Retranslate button (always available for receiver) */}
             {!isMine && voiceTransState === "retranslating" && (
               <div style={{ marginTop: 4, fontSize: 11, opacity: 0.6, display: "flex", alignItems: "center", gap: 4 }}>
-                <Loader size={10} style={{ animation: "spin 1s linear infinite" }} /> Translating…
+                <Loader size={10} style={{ animation: "spin 1s linear infinite" }} /> {t("bubble.translating")}
               </div>
             )}
             {!isMine && voiceTransState === "error" && (
               <div style={{ marginTop: 4, fontSize: 11, color: "var(--red)", display: "flex", alignItems: "center", gap: 4 }}>
-                <AlertCircle size={10} /> Translation failed —{" "}
-                <button onClick={handleRetranslate} style={{ border: "none", background: "none", cursor: "pointer", padding: 0, color: "var(--accent)", fontSize: 11, fontFamily: "inherit" }}>Retry</button>
+                <AlertCircle size={10} /> {t("translation.failed")} —{" "}
+                <button onClick={handleRetranslate} style={{ border: "none", background: "none", cursor: "pointer", padding: 0, color: "var(--accent)", fontSize: 11, fontFamily: "inherit" }}>{t("bubble.retry")}</button>
               </div>
             )}
             {!isMine && voiceTransState === null && (
               <div style={{ marginTop: 6, display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-                <BubbleAction onClick={handleRetranslate} icon={RefreshCw} label="Retranslate" isMine={isMine} title="Retranslate into your current language" />
-                <BubbleAction onClick={() => setShowSourceOverride(!showSourceOverride)} icon={Languages} label="Source lang" isMine={isMine} title="Override detected source language" />
+                <BubbleAction onClick={handleRetranslate} icon={RefreshCw} label={t("bubble.retranslate")} isMine={isMine} title={t("bubble.retranslateHint")} />
+                <BubbleAction onClick={() => setShowSourceOverride(!showSourceOverride)} icon={Languages} label={t("bubble.sourceLang")} isMine={isMine} title={t("bubble.sourceLangHint")} />
               </div>
             )}
 
@@ -834,12 +836,12 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
             {!isMine && showSourceOverride && (
               <div style={{ marginTop: 6, display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
                 <select value={overrideLang} onChange={(e) => setOverrideLang(e.target.value)} style={{ fontSize: 11, padding: "2px 4px", borderRadius: 4, border: "1px solid var(--border)", background: "var(--bg-tertiary)", color: "var(--text-primary)", fontFamily: "inherit" }}>
-                  <option value="">— select —</option>
+                  <option value="">{t("bubble.selectPlaceholder")}</option>
                   {["en","tr","es","fr","de","ja","zh","ar","ko","pt","ru","hi","it","nl","pl"].map((l) => (
-                    <option key={l} value={l}>{getLanguage(l)?.flag} {getLanguage(l)?.name || l}</option>
+                    <option key={l} value={l}>{getLanguage(l)?.flag} {t.langName(l)}</option>
                   ))}
                 </select>
-                <BubbleAction onClick={handleSourceOverride} icon={RefreshCw} label="Apply" isMine={isMine} title="Apply source language override and retranslate" />
+                <BubbleAction onClick={handleSourceOverride} icon={RefreshCw} label={t("bubble.apply")} isMine={isMine} title={t("bubble.applyHint")} />
               </div>
             )}
 
@@ -873,14 +875,14 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
                     padding: "3px 10px", borderRadius: 6, border: `1px solid ${isMine ? "rgba(255,255,255,0.4)" : "var(--border)"}`,
                     background: "transparent", color: isMine ? "rgba(255,255,255,0.8)" : "var(--text-secondary)",
                     fontSize: 12, cursor: "pointer", fontFamily: "var(--font-sans)",
-                  }}>Cancel</button>
+                  }}>{t("common.cancel")}</button>
                   <button onClick={handleSaveEdit} disabled={editLoading || !editContent.trim()} style={{
                     padding: "3px 10px", borderRadius: 6, border: "none",
                     background: isMine ? "rgba(255,255,255,0.3)" : "var(--accent)",
                     color: "white", fontSize: 12, cursor: editLoading ? "default" : "pointer", fontFamily: "var(--font-sans)",
                     display: "flex", alignItems: "center", gap: 4,
                   }}>
-                    {editLoading ? <><Loader size={10} style={{ animation: "spin 1s linear infinite" }} />Saving…</> : "Save"}
+                    {editLoading ? <><Loader size={10} style={{ animation: "spin 1s linear infinite" }} />{t("forgot.saving")}</> : t("common.save")}
                   </button>
                 </div>
               </div>
@@ -904,13 +906,13 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
         {/* Pin indicator */}
         {isPinned && <Pin size={10} style={{ color: "var(--accent)" }} />}
         {/* Edited indicator — Feature J */}
-        {message.editedAt && !isDeleted && <span style={{ fontSize: 10, color: "var(--text-tertiary)", fontStyle: "italic" }}>edited</span>}
+        {message.editedAt && !isDeleted && <span style={{ fontSize: 10, color: "var(--text-tertiary)", fontStyle: "italic" }}>{t("bubble.edited")}</span>}
         {!isMine && hasTranslation && <span style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 10, fontWeight: 500, padding: "1px 6px", borderRadius: "var(--radius-full)", color: "var(--accent)", background: "var(--accent-soft)" }}><Globe size={9} /> {translation.sourceLang?.toUpperCase()} → {translation.targetLang?.toUpperCase()}</span>}
         {isVoice && <Mic size={10} style={{ color: "var(--text-tertiary)" }} />}
         {isImage && <Image size={10} style={{ color: "var(--text-tertiary)" }} />}
         {isVideo && <Video size={10} style={{ color: "var(--text-tertiary)" }} />}
         {isFile && <FileText size={10} style={{ color: "var(--text-tertiary)" }} />}
-        <span style={{ fontSize: 10, color: "var(--text-tertiary)" }}>{formatTime(message.createdAt)}</span>
+        <span style={{ fontSize: 10, color: "var(--text-tertiary)" }}>{formatTime(message.createdAt, t.locale)}</span>
         {isMine && <StatusIcon status={status} />}
       </div>
     </div>

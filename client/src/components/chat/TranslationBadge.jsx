@@ -1,4 +1,5 @@
 import { Globe, Loader2 } from "lucide-react";
+import { useT } from "../../i18n";
 
 /**
  * Small inline badge showing translation state.
@@ -8,6 +9,7 @@ import { Globe, Loader2 } from "lucide-react";
  * @param {string} [props.targetLang] - target language code
  */
 export default function TranslationBadge({ status, sourceLang, targetLang }) {
+  const t = useT();
   if (status === "idle") return null;
 
   const styles = {
@@ -36,7 +38,7 @@ export default function TranslationBadge({ status, sourceLang, targetLang }) {
             animation: "spin 1s linear infinite",
           }}
         />
-        Translating
+        {t("translation.translating")}
       </span>
     );
   }
@@ -51,7 +53,7 @@ export default function TranslationBadge({ status, sourceLang, targetLang }) {
         }}
       >
         <Globe size={9} />
-        Translation failed
+        {t("translation.failed")}
       </span>
     );
   }

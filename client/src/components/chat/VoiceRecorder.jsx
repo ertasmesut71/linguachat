@@ -1,12 +1,14 @@
 import { useEffect, useCallback } from "react";
 import { useVoiceRecorder } from "../../hooks/useVoiceRecorder";
 import { Mic, X, Send, Square } from "lucide-react";
+import { useT } from "../../i18n";
 
 function formatDuration(s) {
   return `${Math.floor(s / 60).toString().padStart(2, "0")}:${(s % 60).toString().padStart(2, "0")}`;
 }
 
 export default function VoiceRecorder({ onSend, onCancel }) {
+  const t = useT();
   const { isRecording, duration, audioBlob, audioBase64, mimeType, error, start, stop, cancel } = useVoiceRecorder();
 
   // Auto-start recording on mount
@@ -49,7 +51,7 @@ export default function VoiceRecorder({ onSend, onCancel }) {
               padding: "10px 28px", borderRadius: "var(--radius-full)", border: "none",
               background: "var(--bg-tertiary)", color: "var(--text-secondary)",
               fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "var(--font-sans)",
-            }}>Close</button>
+            }}>{t("common.close")}</button>
           </>
         ) : isRecording ? (
           <>
@@ -69,7 +71,7 @@ export default function VoiceRecorder({ onSend, onCancel }) {
               {formatDuration(duration)}
             </div>
             <div style={{ fontSize: 13, color: "var(--text-secondary)", marginBottom: 28 }}>
-              Recording voice message...
+              {t("voice.recording")}
             </div>
             <div style={{ display: "flex", gap: 12, justifyContent: "center" }}>
               <button onClick={handleCancel} style={{
@@ -77,13 +79,13 @@ export default function VoiceRecorder({ onSend, onCancel }) {
                 background: "var(--bg-tertiary)", color: "var(--text-secondary)",
                 fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "var(--font-sans)",
                 display: "flex", alignItems: "center", gap: 6,
-              }}><X size={14} /> Cancel</button>
+              }}><X size={14} /> {t("common.cancel")}</button>
               <button onClick={handleStop} style={{
                 padding: "10px 24px", borderRadius: "var(--radius-full)", border: "none",
                 background: "var(--accent)", color: "white",
                 fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "var(--font-sans)",
                 display: "flex", alignItems: "center", gap: 6,
-              }}><Square size={12} /> Stop</button>
+              }}><Square size={12} /> {t("voice.stop")}</button>
             </div>
           </>
         ) : hasStopped ? (
@@ -103,7 +105,7 @@ export default function VoiceRecorder({ onSend, onCancel }) {
               {formatDuration(duration)}
             </div>
             <div style={{ fontSize: 13, color: "var(--text-secondary)", marginBottom: 12 }}>
-              Voice message ready
+              {t("voice.ready")}
             </div>
 
             {/* Playback preview */}
@@ -122,13 +124,13 @@ export default function VoiceRecorder({ onSend, onCancel }) {
                 background: "var(--bg-tertiary)", color: "var(--text-secondary)",
                 fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "var(--font-sans)",
                 display: "flex", alignItems: "center", gap: 6,
-              }}><X size={14} /> Discard</button>
+              }}><X size={14} /> {t("voice.discard")}</button>
               <button onClick={handleSend} style={{
                 padding: "10px 24px", borderRadius: "var(--radius-full)", border: "none",
                 background: "var(--green)", color: "white",
                 fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "var(--font-sans)",
                 display: "flex", alignItems: "center", gap: 6,
-              }}><Send size={14} /> Send</button>
+              }}><Send size={14} /> {t("common.send")}</button>
             </div>
           </>
         ) : (

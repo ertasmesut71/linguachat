@@ -1,4 +1,5 @@
 import { Sparkles, Lock } from "lucide-react";
+import { useT } from "../../i18n";
 
 const chipStyle = {
   display: "inline-flex", alignItems: "center", gap: 5,
@@ -11,6 +12,7 @@ const chipStyle = {
 // Replies are made only on request (cost). Free users see the button locked;
 // tapping it opens the Plus promo and sends no request.
 export default function SmartReplies({ replies, onSelect, isLoading, canRequest, locked, onRequest }) {
+  const t = useT();
   if (isLoading) {
     return (
       <div style={{
@@ -27,7 +29,7 @@ export default function SmartReplies({ replies, onSelect, isLoading, canRequest,
             }} />
           ))}
         </span>
-        Thinking of replies...
+        {t("smart.thinking")}
         <style>{`@keyframes typingBounce { 0%,80%,100% { transform:translateY(0); } 40% { transform:translateY(-4px); } }`}</style>
       </div>
     );
@@ -38,9 +40,9 @@ export default function SmartReplies({ replies, onSelect, isLoading, canRequest,
     return (
       <div style={{ padding: "6px 0" }}>
         <button type="button" onClick={onRequest} style={chipStyle}
-          title={locked ? "Plus özelliği" : "Bu sohbet için yanıt önerileri üret"}>
+          title={locked ? t("smart.plusFeature") : t("smart.requestHint")}>
           {locked ? <Lock size={12} /> : <Sparkles size={12} style={{ color: "var(--accent)" }} />}
-          Yanıt öner
+          {t("smart.request")}
         </button>
       </div>
     );

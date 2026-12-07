@@ -35,6 +35,20 @@ const AREAS = {
     "client/src/components/ui/LanguageSelect.jsx",
     "client/src/lib/callText.js",
   ],
+  "(b) chat screen, bubbles, input": [
+    "client/src/components/chat/ChatView.jsx",
+    "client/src/components/chat/MessageBubble.jsx",
+    "client/src/components/chat/MessageInput.jsx",
+    "client/src/components/chat/TypingIndicator.jsx",
+    "client/src/components/chat/TranslationBadge.jsx",
+    "client/src/components/chat/SmartReplies.jsx",
+    "client/src/components/chat/VoiceRecorder.jsx",
+    "client/src/components/chat/MediaUpload.jsx",
+    "client/src/components/chat/AiToolbar.jsx",
+    "client/src/components/ui/ImageViewer.jsx",
+    "client/src/store/chatStore.js",
+    "client/src/hooks/useVoiceRecorder.js",
+  ],
 };
 
 describe("6b: no hard-coded interface text", () => {

@@ -2,6 +2,7 @@ import { create } from "zustand";
 import api from "../api/client";
 import socket from "../api/socket";
 import { useAuthStore } from "./authStore";
+import { t } from "../i18n";
 
 const EXPIRY_CHECK_MS = 1000;
 let expiryTimer = null;
@@ -163,7 +164,7 @@ export const useChatStore = create((set, get) => ({
     socket.on("sync:complete", ({ at, chatsSynced, totalMessages }) => {
       if (totalMessages > 0 && typeof window !== "undefined" && window.__linguachat_toast) {
         window.__linguachat_toast(
-          `Restored ${totalMessages} missed message${totalMessages === 1 ? "" : "s"} across ${chatsSynced} chat${chatsSynced === 1 ? "" : "s"}.`,
+          t("sync.restored", { count: totalMessages, chats: chatsSynced }),
           "info",
         );
       }
@@ -197,7 +198,7 @@ export const useChatStore = create((set, get) => ({
             ? {
                 ...s.messages,
                 [cid]: msgs.map((m) => m.id === messageId && !m.deletedAt
-                  ? { ...m, content: "This message was deleted", deletedAt, translation: null, _allTranslations: null }
+                  ? { ...m, content: t("bubble.deletedText"), deletedAt, translation: null, _allTranslations: null }
                   : m
                 ),
               }
@@ -243,7 +244,7 @@ export const useChatStore = create((set, get) => ({
     socket.on("sync:truncated", ({ chatIds, capPerChat }) => {
       if (typeof window !== "undefined" && window.__linguachat_toast) {
         window.__linguachat_toast(
-          `You missed more than ${capPerChat} messages in ${chatIds.length} chat${chatIds.length === 1 ? "" : "s"}. Scroll up to load older history.`,
+          t("sync.truncated", { max: capPerChat, count: chatIds.length }),
           "info",
         );
       }
@@ -381,7 +382,7 @@ export const useChatStore = create((set, get) => ({
     set((s) => ({
       messages: { ...s.messages, [chatId]: [...(s.messages[chatId] || []), {
         id: tempId, chatId, senderId: "__self__", type: "voice",
-        content: "🎤 Processing voice message...",
+        content: t("voice.processing"),
         metadata: { duration, audioUrl: null, originalTranscript: null },
         createdAt: new Date().toISOString(),
         _isOptimistic: true, _aggregateStatus: "sending", translation: null,
@@ -449,7 +450,7 @@ export const useChatStore = create((set, get) => ({
             ...s.messages,
             [chatId]: (s.messages[chatId] || []).map((m) =>
               m.id === messageId && !m.deletedAt
-                ? { ...m, content: "This message was deleted", deletedAt: new Date().toISOString() }
+                ? { ...m, content: t("bubble.deletedText"), deletedAt: new Date().toISOString() }
                 : m
             ),
           },

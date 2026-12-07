@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback } from "react";
 import { FileText, X, Upload, Image as ImageIcon, Video, File as FileIcon } from "lucide-react";
 import { getAccessToken } from "../../api/client";
+import { useT } from "../../i18n";
 
 // Must match server/modules/media/media.service.js SIZE_LIMITS
 const LIMITS = {
@@ -45,6 +46,7 @@ function KindIcon({ kind, size = 20 }) {
 }
 
 export default function MediaUpload({ onUploaded, onCancel }) {
+  const t = useT();
   const [files, setFiles] = useState([]);   // [{ file, previewUrl, kind, id }]
   const [uploading, setUploading] = useState(false);
   const [currentIdx, setCurrentIdx] = useState(-1); // which file is uploading
@@ -61,16 +63,16 @@ export default function MediaUpload({ onUploaded, onCancel }) {
     const newEntries = [];
     for (const f of fileList) {
       const kind = classify(f.type);
-      if (!kind) { setError(`Unsupported: ${f.name}`); continue; }
+      if (!kind) { setError(t("media.unsupported", { name: f.name })); continue; }
       const max = LIMITS[kind];
-      if (f.size > max) { setError(`${f.name} too large (${fmtSize(f.size)}, max ${fmtSize(max)})`); continue; }
+      if (f.size > max) { setError(t("media.tooLarge", { name: f.name, size: fmtSize(f.size), max: fmtSize(max) })); continue; }
       const previewUrl = (kind === "image" || kind === "video") ? URL.createObjectURL(f) : null;
       newEntries.push({ file: f, previewUrl, kind, id: `f_${nextId.current++}` });
     }
     if (newEntries.length > 0) {
       setFiles((prev) => [...prev, ...newEntries]);
     }
-  }, []);
+  }, [t]);
 
   const handleDrop = useCallback((e) => {
     e.preventDefault();
@@ -110,7 +112,7 @@ export default function MediaUpload({ onUploaded, onCancel }) {
         const result = await uploadOne(files[i]);
         if (result) onUploaded(result);
       } catch (err) {
-        setError(`Failed: ${files[i].file.name} — ${err.message || "upload error"}`);
+        setError(t("media.failed", { name: files[i].file.name, error: err.message || t("media.uploadError") }));
         // Continue with remaining files
       }
     }
@@ -150,8 +152,8 @@ export default function MediaUpload({ onUploaded, onCancel }) {
       } catch { reject(new Error(`HTTP ${xhr.status}`)); }
     };
 
-    xhr.onerror = () => { xhrRef.current = null; reject(new Error("Network error")); };
-    xhr.onabort = () => { xhrRef.current = null; reject(new Error("Aborted")); };
+    xhr.onerror = () => { xhrRef.current = null; reject(new Error(t("errors.NETWORK_ERROR"))); };
+    xhr.onabort = () => { xhrRef.current = null; reject(new Error(t("media.aborted"))); };
 
     xhr.send(form);
   });
@@ -184,14 +186,14 @@ export default function MediaUpload({ onUploaded, onCancel }) {
         >
           <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
             <button type="button" onClick={() => photoInputRef.current?.click()} className="btn btn-primary btn-sm" style={{ gap: 6 }}>
-              <ImageIcon size={14} /> Fotoğraf ve video
+              <ImageIcon size={14} /> {t("media.photoVideo")}
             </button>
             <button type="button" onClick={() => docInputRef.current?.click()} className="btn btn-ghost btn-sm" style={{ gap: 6, border: "1px solid var(--border)" }}>
-              <FileText size={14} /> Belge / dosya
+              <FileText size={14} /> {t("media.document")}
             </button>
           </div>
           <div style={{ fontSize: 11, color: "var(--text-tertiary)", marginTop: 8 }}>
-            Sürükleyip bırakabilir ya da yapıştırabilirsiniz · Görsel 15 MB · Video 100 MB · Belge 25 MB
+            {t("media.hint")}
           </div>
         </div>
       ) : (
@@ -219,7 +221,7 @@ export default function MediaUpload({ onUploaded, onCancel }) {
                   <div style={{ fontSize: 10, color: "var(--text-tertiary)" }}>
                     {fmtSize(entry.file.size)} · {entry.kind.toUpperCase()}
                     {uploading && currentIdx === i && ` · ${progress}%`}
-                    {uploading && currentIdx > i && " · ✓ sent"}
+                    {uploading && currentIdx > i && ` · ✓ ${t("media.sent")}`}
                   </div>
                 </div>
                 {!uploading && (
@@ -236,7 +238,7 @@ export default function MediaUpload({ onUploaded, onCancel }) {
                 <div style={{ height: "100%", width: `${progress}%`, background: "var(--accent)", transition: "width 120ms linear" }} />
               </div>
               <div style={{ marginTop: 3, fontSize: 10, color: "var(--text-tertiary)", display: "flex", justifyContent: "space-between" }}>
-                <span>Uploading {currentIdx + 1} of {files.length}…</span>
+                <span>{t("media.uploading", { current: currentIdx + 1, total: files.length })}</span>
                 <span>{progress}%</span>
               </div>
             </div>
@@ -245,23 +247,23 @@ export default function MediaUpload({ onUploaded, onCancel }) {
           {/* Action buttons */}
           {!uploading && (
             <div style={{ display: "flex", gap: 6, marginTop: 10, alignItems: "center" }}>
-              <button onClick={() => photoInputRef.current?.click()} className="btn btn-ghost btn-sm" style={{ gap: 4 }} title="Fotoğraf veya video ekle">
+              <button onClick={() => photoInputRef.current?.click()} className="btn btn-ghost btn-sm" style={{ gap: 4 }} title={t("media.addPhotoVideo")}>
                 + <ImageIcon size={13} />
               </button>
-              <button onClick={() => docInputRef.current?.click()} className="btn btn-ghost btn-sm" style={{ gap: 4 }} title="Belge veya dosya ekle">
+              <button onClick={() => docInputRef.current?.click()} className="btn btn-ghost btn-sm" style={{ gap: 4 }} title={t("media.addDocument")}>
                 + <FileText size={13} />
               </button>
               <div style={{ flex: 1 }} />
-              <button onClick={() => { clearAll(); onCancel?.(); }} className="btn btn-ghost btn-sm">Cancel</button>
+              <button onClick={() => { clearAll(); onCancel?.(); }} className="btn btn-ghost btn-sm">{t("common.cancel")}</button>
               <button onClick={handleUpload} className="btn btn-primary btn-sm" style={{ gap: 6 }}>
-                <Upload size={13} /> Send {files.length > 1 ? `(${files.length})` : ""}
+                <Upload size={13} /> {t("common.send")} {files.length > 1 ? `(${files.length})` : ""}
               </button>
             </div>
           )}
           {uploading && (
             <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}>
               <button onClick={handleCancelUpload} className="btn btn-ghost btn-sm" style={{ color: "var(--red)" }}>
-                Cancel upload
+                {t("media.cancelUpload")}
               </button>
             </div>
           )}

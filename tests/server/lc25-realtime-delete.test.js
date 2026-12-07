@@ -289,7 +289,7 @@ describe("LC25 client wiring (source-level)", () => {
 
   test("registers a message:deleted listener that marks the message deleted", () => {
     expect(handler).toContain('socket.on("message:deleted"');
-    expect(handler).toMatch(/content: "This message was deleted", deletedAt/);
+    expect(handler).toMatch(/content: t\("bubble\.deletedText"\), deletedAt/);
   });
 
   test("the echo and the optimistic update both skip an already-deleted message", () => {

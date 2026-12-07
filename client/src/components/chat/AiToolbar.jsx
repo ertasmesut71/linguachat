@@ -3,17 +3,20 @@ import { useAuthStore } from "../../store/authStore";
 import api from "../../api/client";
 import PlusPromo, { useIsPlus } from "../PlusPromo";
 import { Sparkles, CheckCircle, MessageCircle, Briefcase, Zap, AlignLeft, Heart, Lock } from "lucide-react";
+import { useT } from "../../i18n";
 
+// Labels: ai.tone.<key> in the TR/EN dictionaries.
 const TONES = [
-  { key: "formal", label: "Formal", icon: Briefcase },
-  { key: "casual", label: "Casual", icon: MessageCircle },
-  { key: "professional", label: "Professional", icon: CheckCircle },
-  { key: "enthusiastic", label: "Enthusiastic", icon: Zap },
-  { key: "concise", label: "Concise", icon: AlignLeft },
-  { key: "polite", label: "Polite", icon: Heart },
+  { key: "formal", icon: Briefcase },
+  { key: "casual", icon: MessageCircle },
+  { key: "professional", icon: CheckCircle },
+  { key: "enthusiastic", icon: Zap },
+  { key: "concise", icon: AlignLeft },
+  { key: "polite", icon: Heart },
 ];
 
 export default function AiToolbar({ text, onTextChange, disabled }) {
+  const t = useT();
   const me = useAuthStore((s) => s.user);
   const [loading, setLoading] = useState(null); // 'grammar' | tone key | null
   // Tone rewrite is Plus only (grammar stays free): free users get the promo, no request.
@@ -41,7 +44,7 @@ export default function AiToolbar({ text, onTextChange, disabled }) {
       onTextChange(data.data.rewritten);
     } catch (err) {
       if (err?.code === "PREMIUM_REQUIRED") {
-        window.__linguachat_toast?.("Bu özellik yalnızca Plus üyeler için geçerlidir. Profil sayfasından Plus'a geçebilirsiniz.", "error");
+        window.__linguachat_toast?.(t("ai.plusOnly"), "error");
         setLoading(null);
         return;
       }
@@ -72,11 +75,11 @@ export default function AiToolbar({ text, onTextChange, disabled }) {
         onMouseLeave={(e) => { if (!loading) { e.currentTarget.style.borderColor = "var(--border)"; e.currentTarget.style.color = "var(--text-tertiary)"; } }}
       >
         {loading === "grammar" ? <div className="spinner spinner-sm" style={{ width: 10, height: 10, borderWidth: 1.5 }} /> : <CheckCircle size={11} />}
-        Grammar
+        {t("ai.grammar")}
       </button>
 
       {/* Tone rewrite buttons */}
-      {TONES.map(({ key, label, icon: Icon }) => (
+      {TONES.map(({ key, icon: Icon }) => (
         <button key={key} onClick={() => handleTone(key)} disabled={!!loading} style={{
           padding: "3px 10px", borderRadius: "var(--radius-full)",
           border: "1px solid var(--border)", background: loading === key ? "var(--accent-soft)" : "var(--surface)",
@@ -89,7 +92,7 @@ export default function AiToolbar({ text, onTextChange, disabled }) {
           onMouseLeave={(e) => { if (!loading) { e.currentTarget.style.borderColor = "var(--border)"; e.currentTarget.style.color = "var(--text-tertiary)"; } }}
         >
           {loading === key ? <div className="spinner spinner-sm" style={{ width: 10, height: 10, borderWidth: 1.5 }} /> : isPlus ? <Icon size={11} /> : <Lock size={11} />}
-          {label}
+          {t(`ai.tone.${key}`)}
         </button>
       ))}
       {showPlusPromo && <PlusPromo onClose={() => setShowPlusPromo(false)} />}
