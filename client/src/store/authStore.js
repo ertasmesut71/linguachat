@@ -2,6 +2,9 @@ import { create } from "zustand";
 import api, { setAccessToken, clearTokens, getAccessToken } from "../api/client";
 import { t } from "../i18n";
 
+// Waits between /auth/me retries after a temporary error (the last one repeats).
+const RETRY_DELAYS_MS = [2000, 5000, 10000, 15000];
+
 export const useAuthStore = create((set, get) => ({
   user: null,
   isLoading: true,
@@ -12,19 +15,29 @@ export const useAuthStore = create((set, get) => ({
    * Checks if an existing access token is valid by calling /auth/me.
    */
   initialize: async () => {
-    const token = getAccessToken();
-    if (!token) {
-      set({ isLoading: false, user: null });
-      return;
-    }
+    for (let attempt = 0; ; attempt++) {
+      const token = getAccessToken();
+      if (!token) {
+        set({ isLoading: false, user: null });
+        return;
+      }
 
-    try {
-      const data = await api.get("/auth/me");
-      set({ user: data.data.user, isLoading: false, error: null });
-    } catch (err) {
-      // Token invalid or expired (refresh will be attempted by api client)
-      clearTokens();
-      set({ user: null, isLoading: false, error: null });
+      try {
+        const data = await api.get("/auth/me");
+        set({ user: data.data.user, isLoading: false, error: null });
+        return;
+      } catch (err) {
+        // The server answers 401 only when the session is really over: missing,
+        // invalid or expired token, deleted account, revoked session (token_version).
+        if (err?.status === 401) {
+          clearTokens();
+          set({ user: null, isLoading: false, error: null });
+          return;
+        }
+        // 429, 5xx, network error: temporary. Keep the tokens and try again shortly.
+        const delay = RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)];
+        await new Promise((resolve) => setTimeout(resolve, delay));
+      }
     }
   },
 
