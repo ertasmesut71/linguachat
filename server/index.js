@@ -35,6 +35,8 @@ const app = express();
 // CRITICAL: behind nginx, req.ip must reflect the real client IP, not the nginx
 // container IP. Without this, rate limiters bucket all users together.
 app.set("trust proxy", 1);
+// Logs (without IPs) which forwarded address req.ip is, for the first requests; see utils/proxyCheck.js
+if (config.env === "production") app.use("/api", require("./utils/proxyCheck").proxyCheck);
 
 // ─── Security ───
 app.use(helmet({

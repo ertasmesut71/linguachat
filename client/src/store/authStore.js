@@ -4,42 +4,53 @@ import { t } from "../i18n";
 
 // Waits between /auth/me retries after a temporary error (the last one repeats).
 const RETRY_DELAYS_MS = [2000, 5000, 10000, 15000];
+// Waiting longer than this: the loading screen shows a note and a "Try again" button.
+const SLOW_NOTICE_MS = 30000;
+// Ends the current wait early ("Try again").
+let wakeUp = null;
 
 export const useAuthStore = create((set, get) => ({
   user: null,
   isLoading: true,
   error: null,
+  waitingForConnection: false,
 
   /**
    * Initialize auth state on app mount.
    * Checks if an existing access token is valid by calling /auth/me.
    */
   initialize: async () => {
+    const startedAt = Date.now();
     for (let attempt = 0; ; attempt++) {
       const token = getAccessToken();
       if (!token) {
-        set({ isLoading: false, user: null });
+        set({ isLoading: false, user: null, waitingForConnection: false });
         return;
       }
 
       try {
         const data = await api.get("/auth/me");
-        set({ user: data.data.user, isLoading: false, error: null });
+        set({ user: data.data.user, isLoading: false, error: null, waitingForConnection: false });
         return;
       } catch (err) {
         // The server answers 401 only when the session is really over: missing,
         // invalid or expired token, deleted account, revoked session (token_version).
         if (err?.status === 401) {
           clearTokens();
-          set({ user: null, isLoading: false, error: null });
+          set({ user: null, isLoading: false, error: null, waitingForConnection: false });
           return;
         }
         // 429, 5xx, network error: temporary. Keep the tokens and try again shortly.
+        if (Date.now() - startedAt >= SLOW_NOTICE_MS) set({ waitingForConnection: true });
         const delay = RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)];
-        await new Promise((resolve) => setTimeout(resolve, delay));
+        await new Promise((resolve) => { wakeUp = resolve; setTimeout(resolve, delay); });
+        wakeUp = null;
       }
     }
   },
+
+  /** "Try again" on the loading screen: skip the rest of the current wait. */
+  retryNow: () => { if (wakeUp) wakeUp(); },
 
   /**
    * Register a new account.

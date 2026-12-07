@@ -36,6 +36,7 @@ export default {
 
   // ─── Ortak ───
   "app.loading": "Interlisan yükleniyor...",
+  "app.waitingForConnection": "Bağlantı bekleniyor, tekrar deneniyor…",
   "common.error": "Bir şeyler ters gitti",
   "common.tryAgain": "Tekrar deneyin",
 

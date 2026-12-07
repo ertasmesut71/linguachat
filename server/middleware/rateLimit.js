@@ -26,11 +26,25 @@ const apiLimiter = createLimiter({
   message: "Too many API requests. Limit: 100/minute.",
 });
 
-// Auth endpoints: 10 attempts per 15 minutes per IP (brute force protection)
+// Session checks: GET /auth/me (every app start / reload) and POST /auth/refresh
+// (token renewal). Not sign-in attempts: they need a valid signed token, so they
+// cannot be used to guess passwords. Own, wide limit so frequent reloads and many
+// users behind one office network are not blocked.
+const SESSION_CHECK_PATHS = new Set(["/api/auth/me", "/api/auth/refresh"]);
+const isSessionCheck = (req) => SESSION_CHECK_PATHS.has((req.originalUrl || "").split("?")[0]);
+const sessionLimiter = createLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 600,
+  message: "Too many session checks. Please wait a moment.",
+});
+
+// Auth endpoints: 10 attempts per 15 minutes per IP (brute force protection).
+// Session checks are skipped here (sessionLimiter above).
 const authLimiter = createLimiter({
   windowMs: 15 * 60 * 1000,
   max: 10,
   message: "Too many authentication attempts. Try again in 15 minutes.",
+  skip: isSessionCheck,
 });
 
 // QR login (pairing): separate from authLimiter, so waiting for approval does not
@@ -94,6 +108,7 @@ const billingLimiter = createLimiter({
 module.exports = {
   apiLimiter,
   authLimiter,
+  sessionLimiter,
   pairingCreateLimiter,
   pairingPollLimiter,
   aiLimiter,

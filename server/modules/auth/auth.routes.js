@@ -2,7 +2,7 @@ const { Router } = require("express");
 const { z } = require("zod");
 const { validate } = require("../../middleware/validate");
 const { authenticate } = require("../../middleware/authenticate");
-const { otpLimiter } = require("../../middleware/rateLimit");
+const { otpLimiter, sessionLimiter } = require("../../middleware/rateLimit");
 const authController = require("./auth.controller");
 
 const router = Router();
@@ -77,7 +77,7 @@ const resetPasswordSchema = z.object({
 // Public routes
 router.post("/register", validate(registerSchema), authController.register);
 router.post("/login", validate(loginSchema), authController.login);
-router.post("/refresh", authController.refresh);
+router.post("/refresh", sessionLimiter, authController.refresh);
 
 // D3 — Password reset (public)
 router.post("/request-password-reset", validate(requestPasswordResetSchema), authController.requestPasswordReset);
@@ -122,6 +122,6 @@ router.post("/otp/verify", validate(otpVerifySchema), authController.verifyOtp);
 
 // Protected routes
 router.post("/logout", authenticate, authController.logout);
-router.get("/me", authenticate, authController.me);
+router.get("/me", sessionLimiter, authenticate, authController.me);
 
 module.exports = router;

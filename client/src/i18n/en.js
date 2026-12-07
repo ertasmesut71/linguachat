@@ -36,6 +36,7 @@ export default {
 
   // ─── Common ───
   "app.loading": "Loading Interlisan...",
+  "app.waitingForConnection": "Waiting for connection, retrying…",
   "common.error": "Something went wrong",
   "common.tryAgain": "Try again",
 

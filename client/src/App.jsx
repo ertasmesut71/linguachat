@@ -21,7 +21,7 @@ import api from "./api/client";
 
 function AppInner() {
   const t = useT();
-  const { user, isLoading, initialize } = useAuthStore();
+  const { user, isLoading, initialize, waitingForConnection, retryNow } = useAuthStore();
   const { initSocket, disconnectSocket, fetchChats } = useChatStore();
   const [toast, setToast] = useState(null);
 
@@ -60,6 +60,13 @@ function AppInner() {
       <div className="loading-page">
         <Spinner size="lg" />
         <span className="loading-text">{t("app.loading")}</span>
+        {/* Server busy or unreachable for over 30 s: say so and offer a retry. */}
+        {waitingForConnection && (
+          <div className="loading-retry" style={{ textAlign: "center" }}>
+            <p className="loading-text" style={{ marginBottom: 12 }}>{t("app.waitingForConnection")}</p>
+            <button type="button" className="btn btn-primary" onClick={retryNow}>{t("common.tryAgain")}</button>
+          </div>
+        )}
       </div>
     );
   }
