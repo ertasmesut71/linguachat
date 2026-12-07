@@ -89,57 +89,54 @@ describe("Server: session checks have their own limit", () => {
   });
 });
 
-describe("Server: proxy check logs structure, never an IP", () => {
-  function load() {
-    let mod;
-    jest.isolateModules(() => { mod = require("../../server/utils/proxyCheck"); });
-    return mod;
-  }
+describe("Server: rate limits see the real client IP (Cloudflare → Render)", () => {
+  const { trustProxyHops } = require("../../server/utils/trustProxy");
+  const RENDER = { RENDER: "true" };
+  // As on Render: [what the client sent..., client IP (added by Cloudflare), Cloudflare edge IP (added by Render)].
+  // The edge IP changes per request; the socket is Render's proxy.
+  const xff = (client, i, spoof) => [spoof, client, `104.16.${i % 250}.${(i * 7) % 250}`].filter(Boolean).join(", ");
+  const login = (app, header) => request(app).post("/api/auth/login").set("X-Forwarded-For", header)
+    .send({ identifier: "nobody@t.io", password: "wrong-password" });
 
-  test("tells which forwarded entry req.ip is and whether it is the real client (CF-Connecting-IP)", () => {
-    const { describeClientIp } = load();
-    // Cloudflare → Render: req.ip is the last entry (a proxy), the client is one before.
-    const d = describeClientIp({
-      ip: "104.16.0.1",
-      headers: { "x-forwarded-for": "198.51.100.23, 104.16.0.1", "cf-connecting-ip": "198.51.100.23" },
-      app: { get: () => 1 },
-    });
-    expect(d).toMatchObject({
-      trustProxy: 1, xffEntries: 2, reqIpXffPositionFromRight: 1,
-      cfConnectingIpPresent: true, reqIpEqualsCfConnectingIp: false, cfConnectingIpXffPositionFromRight: 2,
-      reqIpIsPrivate: false,
-    });
-    const ok = describeClientIp({
-      ip: "::ffff:198.51.100.23",
-      headers: { "x-forwarded-for": "198.51.100.23", "cf-connecting-ip": "198.51.100.23" },
-      app: { get: () => 1 },
-    });
-    expect(ok.reqIpEqualsCfConnectingIp).toBe(true);
-    expect(describeClientIp({ ip: "10.1.2.3", headers: {} }).reqIpIsPrivate).toBe(true);
-  });
-
-  test("logs only the first 5 forwarded requests and no address", () => {
-    const { proxyCheck } = load();
-    const spy = jest.spyOn(console, "log").mockImplementation(() => {});
-    const next = jest.fn();
-    try {
-      proxyCheck({ ip: "10.0.0.5", headers: {} }, {}, next); // no forwarding header: not logged
-      for (let i = 0; i < 8; i++) {
-        proxyCheck({ ip: "203.0.113.77", headers: { "x-forwarded-for": "198.51.100.23, 203.0.113.77", "cf-connecting-ip": "198.51.100.23" } }, {}, next);
-      }
-      expect(next).toHaveBeenCalledTimes(9);
-      expect(spy).toHaveBeenCalledTimes(5);
-      const text = spy.mock.calls.map((c) => c.join(" ")).join("\n");
-      expect(text).toMatch(/\[proxy-check\]/);
-      expect(text).not.toMatch(/\d+\.\d+\.\d+\.\d+/);
-    } finally {
-      spy.mockRestore();
-    }
-  });
-
-  test("mounted only in production, right after trust proxy", () => {
+  test("2 hops on Render, 1 elsewhere (Docker Compose nginx)", () => {
+    expect(trustProxyHops(RENDER)).toBe(2);
+    expect(trustProxyHops({})).toBe(1);
+    expect(trustProxyHops({ RENDER: "" })).toBe(1);
     const src = read("server/index.js");
-    expect(src).toMatch(/app\.set\("trust proxy", 1\);\n.*\n?if \(config\.env === "production"\) app\.use\("\/api", require\("\.\/utils\/proxyCheck"\)\.proxyCheck\);/);
+    expect(src).toMatch(/app\.set\("trust proxy", require\("\.\/utils\/trustProxy"\)\.trustProxyHops\(\)\);/);
+    expect(src).toMatch(/Cloudflare → Render → app/);
+    expect(src).not.toMatch(/proxyCheck/);
+    expect(fs.existsSync(path.join(root, "server/utils/proxyCheck.js"))).toBe(false);
+  });
+
+  test("one client is one counter, though the Cloudflare edge IP changes every request", async () => {
+    const { app } = buildApp({ env: RENDER });
+    const remaining = [];
+    for (let i = 0; i < 10; i++) {
+      const r = await login(app, xff("198.51.100.23", i));
+      expect(r.status).toBe(401);
+      remaining.push(r.headers["ratelimit-remaining"]);
+    }
+    expect(remaining).toEqual(["9", "8", "7", "6", "5", "4", "3", "2", "1", "0"]);
+    expect((await login(app, xff("198.51.100.23", 99))).status).toBe(429);
+  });
+
+  test("a faked X-Forwarded-For does not get past the limit", async () => {
+    const { app } = buildApp({ env: RENDER });
+    const statuses = [];
+    for (let i = 0; i < 12; i++) {
+      // A new fake address (or several) on every request.
+      const spoof = i % 2 ? `203.0.113.${i}` : `10.0.0.${i}, 192.0.2.${i}`;
+      statuses.push((await login(app, xff("198.51.100.23", i, spoof))).status);
+    }
+    expect(statuses.slice(0, 10).every((s) => s === 401)).toBe(true);
+    expect(statuses.slice(10)).toEqual([429, 429]);
+
+    // Faking the client's own address from another IP does not block that client either:
+    // Cloudflare adds the sender's real IP after it.
+    const other = await login(app, xff("198.51.100.99", 1, "198.51.100.23"));
+    expect(other.status).toBe(401);
+    expect(other.headers["ratelimit-remaining"]).toBe("9");
   });
 });
 

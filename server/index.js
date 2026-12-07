@@ -31,12 +31,11 @@ const { seed } = require("./db/seed");
 
 const app = express();
 
-// ─── Trust nginx reverse proxy ───
-// CRITICAL: behind nginx, req.ip must reflect the real client IP, not the nginx
-// container IP. Without this, rate limiters bucket all users together.
-app.set("trust proxy", 1);
-// Logs (without IPs) which forwarded address req.ip is, for the first requests; see utils/proxyCheck.js
-if (config.env === "production") app.use("/api", require("./utils/proxyCheck").proxyCheck);
+// ─── Trust the proxies in front of the app ───
+// CRITICAL: req.ip must be the real client IP, or rate limits do not hold per user.
+// Render: Cloudflare → Render → app, the client is the 2nd X-Forwarded-For entry
+// from the right (2 hops). Docker Compose: nginx → app (1 hop). See utils/trustProxy.js
+app.set("trust proxy", require("./utils/trustProxy").trustProxyHops());
 
 // ─── Security ───
 app.use(helmet({

@@ -928,7 +928,7 @@ function createMemoryStore() {
  * Build a fresh Express app that uses the in-memory store.
  * Returns { app, store }.
  */
-function buildApp() {
+function buildApp(opts = {}) {
   // Ensure each call gets a clean module cache so store.js is re-evaluated.
   jest.resetModules();
 
@@ -963,7 +963,7 @@ function buildApp() {
   const aiRoutes = require(path.resolve(__dirname, "../../server/modules/ai/ai.routes"));
 
   const app = express();
-  app.set("trust proxy", 1);
+  app.set("trust proxy", require(path.resolve(__dirname, "../../server/utils/trustProxy")).trustProxyHops(opts.env || {}));
   app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
   app.use(cors({ origin: config.client.url, credentials: true }));
   app.use(express.json({ limit: "30mb" }));
