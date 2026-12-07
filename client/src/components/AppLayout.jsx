@@ -13,9 +13,11 @@ import CreateGroupModal from "./chat/CreateGroupModal";
 import ContactImportModal from "./ContactImportModal";
 import CallOverlay from "./call/CallOverlay";
 import { useCallStore } from "../store/callStore";
+import { useT } from "../i18n";
 import { Settings, LogOut, Search, MessageSquarePlus, Users, Wifi, WifiOff, Plus, Phone, Upload, Bookmark, CheckCheck, Archive, ArrowLeft, List, Pencil, Trash2, PlusCircle, X } from "lucide-react";
 
 export default function AppLayout() {
+  const t = useT();
   const { user, logout } = useAuthStore();
   const { userList, isLoadingUsers, fetchUsers, searchUsers } = useUserStore();
   const { chats, archivedChats, activeChatId, isConnected, isLoadingChats, openDirectChat, onlineUsers, markAllChatsRead, openSavedMessages, fetchArchivedChats, customLists, fetchCustomLists, createCustomList, renameCustomList, deleteCustomList, addChatToList, removeChatFromList } = useChatStore();
@@ -93,24 +95,24 @@ export default function AppLayout() {
               <div className="sidebar-brand-name">Interlisan</div>
               <div className="sidebar-brand-tag" style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 {isConnected ? <Wifi size={10} style={{ color: "var(--green)" }} /> : <WifiOff size={10} style={{ color: "var(--red)" }} />}
-                {isConnected ? "Connected" : "Reconnecting..."}
+                {isConnected ? t("sidebar.connected") : t("sidebar.reconnecting")}
               </div>
             </div>
             <div className="sidebar-actions">
-              <button className="icon-btn" onClick={() => setShowCreateGroup(true)} title="New Group">
+              <button className="icon-btn" onClick={() => setShowCreateGroup(true)} title={t("sidebar.newGroup")}>
                 <Plus size={18} />
               </button>
-              <button className="icon-btn" onClick={() => navigate("/profile")} title="Profile">
+              <button className="icon-btn" onClick={() => navigate("/profile")} title={t("sidebar.profile")}>
                 <Settings size={18} />
               </button>
-              <button className="icon-btn" onClick={async () => { await logout(); navigate("/login"); }} title="Sign Out">
+              <button className="icon-btn" onClick={async () => { await logout(); navigate("/login"); }} title={t("sidebar.signOut")}>
                 <LogOut size={18} />
               </button>
             </div>
           </div>
           <div style={{ position: "relative" }}>
             <Search size={14} style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--text-tertiary)", pointerEvents: "none" }} />
-            <input className="form-input" placeholder={view === "chats" ? "Search conversations..." : "Search contacts..."} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} style={{ paddingLeft: 36, borderRadius: "var(--radius-full)", fontSize: 13 }} />
+            <input className="form-input" placeholder={view === "chats" ? t("sidebar.searchChats") : t("sidebar.searchContacts")} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} style={{ paddingLeft: 36, borderRadius: "var(--radius-full)", fontSize: 13 }} />
           </div>
         </div>
 
@@ -125,7 +127,7 @@ export default function AppLayout() {
             }}>
               {tab === "contacts" && <Users size={12} style={{ verticalAlign: -1, marginRight: 4 }} />}
               {tab === "lists" && <List size={12} style={{ verticalAlign: -1, marginRight: 4 }} />}
-              {tab === "chats" ? "Chats" : tab === "contacts" ? "Contacts" : "Lists"}
+              {tab === "chats" ? t("sidebar.tabChats") : tab === "contacts" ? t("sidebar.tabContacts") : t("sidebar.tabLists")}
               {tab === "chats" && chats.filter((c) => c.unreadCount > 0).length > 0 && (
                 <span style={{ marginLeft: 6, background: "var(--accent)", color: "white", fontSize: 10, fontWeight: 700, padding: "1px 6px", borderRadius: "var(--radius-full)" }}>
                   {chats.filter((c) => c.unreadCount > 0).length}
@@ -140,13 +142,13 @@ export default function AppLayout() {
             <div>
               {/* Back button */}
               <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 4px 4px" }}>
-                <button className="icon-btn" onClick={() => setView("chats")} title="Back to chats"><ArrowLeft size={16} /></button>
-                <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text-secondary)" }}>Archived Chats</span>
+                <button className="icon-btn" onClick={() => setView("chats")} title={t("sidebar.backToChats")}><ArrowLeft size={16} /></button>
+                <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text-secondary)" }}>{t("sidebar.archivedTitle")}</span>
               </div>
               {isLoadingArchived ? (
                 <div style={{ display: "flex", justifyContent: "center", padding: 32 }}><Spinner /></div>
               ) : archivedChats.length === 0 ? (
-                <div style={{ padding: 32, textAlign: "center", color: "var(--text-tertiary)", fontSize: 13 }}>No archived chats</div>
+                <div style={{ padding: 32, textAlign: "center", color: "var(--text-tertiary)", fontSize: 13 }}>{t("sidebar.noArchived")}</div>
               ) : (
                 <ChatList searchQuery={searchQuery} onSelect={() => { setMobilePanel("chat"); }} chatList={archivedChats} />
               )}
@@ -161,7 +163,7 @@ export default function AppLayout() {
                   <div style={{ display: "flex", gap: 6, padding: "8px 4px 4px" }}>
                     <input
                       className="form-input"
-                      placeholder="New list name…"
+                      placeholder={t("lists.newPlaceholder")}
                       value={newListName}
                       onChange={(e) => setNewListName(e.target.value)}
                       onKeyDown={async (e) => {
@@ -172,13 +174,13 @@ export default function AppLayout() {
                       }}
                       style={{ flex: 1, fontSize: 12, padding: "6px 10px" }}
                     />
-                    <button className="icon-btn" title="Create list" onClick={async () => {
+                    <button className="icon-btn" title={t("lists.create")} onClick={async () => {
                       if (newListName.trim()) { await createCustomList(newListName.trim()); setNewListName(""); }
                     }}><PlusCircle size={16} /></button>
                   </div>
                   {/* List entries */}
                   {customLists.length === 0 ? (
-                    <div style={{ padding: 32, textAlign: "center", color: "var(--text-tertiary)", fontSize: 13 }}>No lists yet. Create one above.</div>
+                    <div style={{ padding: 32, textAlign: "center", color: "var(--text-tertiary)", fontSize: 13 }}>{t("lists.empty")}</div>
                   ) : customLists.map((lst) => (
                     <div key={lst.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 8px", borderRadius: "var(--radius-md)" }}>
                       {editingListId === lst.id ? (
@@ -197,8 +199,8 @@ export default function AppLayout() {
                         <>
                           <span onClick={() => setActiveListId(lst.id)} style={{ flex: 1, fontSize: 13, fontWeight: 600, cursor: "pointer", color: "var(--text-primary)" }}>{lst.name}</span>
                           <span style={{ fontSize: 11, color: "var(--text-tertiary)" }}>{lst.chatIds?.length ?? 0}</span>
-                          <button className="icon-btn" title="Rename" onClick={() => { setEditingListId(lst.id); setEditingListName(lst.name); }}><Pencil size={13} /></button>
-                          <button className="icon-btn" title="Delete" onClick={async () => { if (confirm(`Delete list "${lst.name}"?`)) await deleteCustomList(lst.id); }}><Trash2 size={13} /></button>
+                          <button className="icon-btn" title={t("lists.rename")} onClick={() => { setEditingListId(lst.id); setEditingListName(lst.name); }}><Pencil size={13} /></button>
+                          <button className="icon-btn" title={t("lists.delete")} onClick={async () => { if (confirm(t("lists.confirmDelete", { name: lst.name }))) await deleteCustomList(lst.id); }}><Trash2 size={13} /></button>
                         </>
                       )}
                     </div>
@@ -208,9 +210,9 @@ export default function AppLayout() {
                 // Filtered chat list for selected custom list
                 <div>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 4px 4px" }}>
-                    <button className="icon-btn" onClick={() => setActiveListId(null)} title="Back"><ArrowLeft size={16} /></button>
+                    <button className="icon-btn" onClick={() => setActiveListId(null)} title={t("lists.back")}><ArrowLeft size={16} /></button>
                     <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text-secondary)" }}>
-                      {customLists.find((l) => l.id === activeListId)?.name || "List"}
+                      {customLists.find((l) => l.id === activeListId)?.name || t("lists.fallbackName")}
                     </span>
                   </div>
                   {/* Show chats in this list */}
@@ -218,8 +220,8 @@ export default function AppLayout() {
                     const lst = customLists.find((l) => l.id === activeListId);
                     const memberChatIds = new Set(lst?.chatIds || []);
                     const listChats = chats.filter((c) => memberChatIds.has(c.id));
-                    if (!lst) return <div style={{ padding: 32, textAlign: "center", color: "var(--text-tertiary)", fontSize: 13 }}>List not found</div>;
-                    if (listChats.length === 0) return <div style={{ padding: 32, textAlign: "center", color: "var(--text-tertiary)", fontSize: 13 }}>No chats in this list yet. Add chats from Chat Settings.</div>;
+                    if (!lst) return <div style={{ padding: 32, textAlign: "center", color: "var(--text-tertiary)", fontSize: 13 }}>{t("lists.notFound")}</div>;
+                    if (listChats.length === 0) return <div style={{ padding: 32, textAlign: "center", color: "var(--text-tertiary)", fontSize: 13 }}>{t("lists.noChats")}</div>;
                     return <ChatList searchQuery={searchQuery} onSelect={() => setMobilePanel("chat")} chatList={listChats} />;
                   })()}
                   {/* Add chat to list via "current chat" shortcut */}
@@ -230,7 +232,7 @@ export default function AppLayout() {
                         background: "transparent", color: "var(--text-secondary)", fontSize: 12, cursor: "pointer", fontFamily: "var(--font-sans)",
                         display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
                       }}>
-                        <PlusCircle size={13} /> Add current chat to this list
+                        <PlusCircle size={13} /> {t("lists.addCurrent")}
                       </button>
                     </div>
                   )}
@@ -242,7 +244,7 @@ export default function AppLayout() {
                         background: "transparent", color: "var(--text-secondary)", fontSize: 12, cursor: "pointer", fontFamily: "var(--font-sans)",
                         display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
                       }}>
-                        <X size={13} /> Remove current chat from list
+                        <X size={13} /> {t("lists.removeCurrent")}
                       </button>
                     </div>
                   )}
@@ -254,7 +256,7 @@ export default function AppLayout() {
               : <ChatList searchQuery={searchQuery} onSelect={() => setMobilePanel("chat")} />
           ) : (
             isLoadingUsers ? <div style={{ display: "flex", justifyContent: "center", padding: 32 }}><Spinner /></div>
-              : contacts.length === 0 ? <div style={{ padding: 32, textAlign: "center", color: "var(--text-tertiary)", fontSize: 13 }}>{searchQuery ? "No contacts found" : "No users yet"}</div>
+              : contacts.length === 0 ? <div style={{ padding: 32, textAlign: "center", color: "var(--text-tertiary)", fontSize: 13 }}>{searchQuery ? t("contacts.noneFound") : t("contacts.noUsers")}</div>
               : contacts.map((c) => {
                 const lang = getLanguage(c.primaryLang);
                 const status = onlineUsers[c.id] || c.status;
@@ -293,7 +295,7 @@ export default function AppLayout() {
               onMouseEnter={(e) => { e.currentTarget.style.borderColor = "var(--accent)"; e.currentTarget.style.color = "var(--accent)"; e.currentTarget.style.background = "var(--accent-soft)"; }}
               onMouseLeave={(e) => { e.currentTarget.style.borderColor = "var(--border)"; e.currentTarget.style.color = "var(--text-secondary)"; e.currentTarget.style.background = "transparent"; }}
             >
-              <Bookmark size={14} /> Saved Messages
+              <Bookmark size={14} /> {t("chats.savedMessages")}
             </button>
             {/* Fix C: Archived entry point */}
             <button onClick={async () => {
@@ -311,7 +313,7 @@ export default function AppLayout() {
               onMouseEnter={(e) => { e.currentTarget.style.borderColor = "var(--accent)"; e.currentTarget.style.color = "var(--accent)"; e.currentTarget.style.background = "var(--accent-soft)"; }}
               onMouseLeave={(e) => { e.currentTarget.style.borderColor = "var(--border)"; e.currentTarget.style.color = "var(--text-secondary)"; e.currentTarget.style.background = "transparent"; }}
             >
-              <Archive size={14} /> Archived
+              <Archive size={14} /> {t("sidebar.archived")}
             </button>
             {/* Pack G: Mark All Read */}
             {chats.some((c) => c.unreadCount > 0) && (
@@ -325,7 +327,7 @@ export default function AppLayout() {
                 onMouseEnter={(e) => { e.currentTarget.style.borderColor = "var(--accent)"; e.currentTarget.style.color = "var(--accent)"; e.currentTarget.style.background = "var(--accent-soft)"; }}
                 onMouseLeave={(e) => { e.currentTarget.style.borderColor = "var(--border)"; e.currentTarget.style.color = "var(--text-secondary)"; e.currentTarget.style.background = "transparent"; }}
               >
-                <CheckCheck size={14} /> Mark All as Read
+                <CheckCheck size={14} /> {t("sidebar.markAllRead")}
               </button>
             )}
             {/* New Group */}
@@ -339,7 +341,7 @@ export default function AppLayout() {
               onMouseEnter={(e) => { e.currentTarget.style.borderColor = "var(--accent)"; e.currentTarget.style.color = "var(--accent)"; e.currentTarget.style.background = "var(--accent-soft)"; }}
               onMouseLeave={(e) => { e.currentTarget.style.borderColor = "var(--border)"; e.currentTarget.style.color = "var(--text-secondary)"; e.currentTarget.style.background = "transparent"; }}
             >
-              <Users size={14} /> New Group Chat
+              <Users size={14} /> {t("sidebar.newGroupChat")}
             </button>
           </div>
         )}
@@ -357,7 +359,7 @@ export default function AppLayout() {
               onMouseEnter={(e) => { e.currentTarget.style.borderColor = "var(--accent)"; e.currentTarget.style.color = "var(--accent)"; e.currentTarget.style.background = "var(--accent-soft)"; }}
               onMouseLeave={(e) => { e.currentTarget.style.borderColor = "var(--border)"; e.currentTarget.style.color = "var(--text-secondary)"; e.currentTarget.style.background = "transparent"; }}
             >
-              <Upload size={14} /> Import Contacts
+              <Upload size={14} /> {t("sidebar.importContacts")}
             </button>
           </div>
         )}
@@ -367,7 +369,7 @@ export default function AppLayout() {
           <Avatar user={user} size={34} showStatus />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 13, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{user?.displayName}</div>
-            <div style={{ fontSize: 11, color: "var(--text-tertiary)" }}>{userLang.flag} {userLang.name}</div>
+            <div style={{ fontSize: 11, color: "var(--text-tertiary)" }}>{userLang.flag} {t.langName(userLang.code)}</div>
           </div>
         </div>
       </div>

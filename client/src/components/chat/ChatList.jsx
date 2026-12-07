@@ -4,13 +4,14 @@ import { useAuthStore } from "../../store/authStore";
 import { getLanguage } from "../../lib/constants";
 import Avatar from "../ui/Avatar";
 import { callLogText } from "../../lib/callText";
+import { useT } from "../../i18n";
 
 // Pack D: check localStorage for draft
 function getDraft(chatId) {
   try { return localStorage.getItem(`draft:${chatId}`) || ""; } catch { return ""; }
 }
 
-function formatTime(ts) {
+function formatTime(ts, t) {
   if (!ts) return "";
   const d = new Date(ts);
   const now = new Date();
@@ -18,16 +19,17 @@ function formatTime(ts) {
   const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
 
   if (diffDays === 0) {
-    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return d.toLocaleTimeString(t.locale, { hour: "2-digit", minute: "2-digit" });
   }
-  if (diffDays === 1) return "Yesterday";
+  if (diffDays === 1) return t("chats.yesterday");
   if (diffDays < 7) {
-    return d.toLocaleDateString([], { weekday: "short" });
+    return d.toLocaleDateString(t.locale, { weekday: "short" });
   }
-  return d.toLocaleDateString([], { month: "short", day: "numeric" });
+  return d.toLocaleDateString(t.locale, { month: "short", day: "numeric" });
 }
 
 export default function ChatList({ searchQuery, onSelect, filter = "all", chatList }) {
+  const t = useT();
   const { chats, activeChatId, setActiveChat, typingUsers, onlineUsers, mySettings } =
     useChatStore();
   const currentUser = useAuthStore((s) => s.user);
@@ -65,8 +67,8 @@ export default function ChatList({ searchQuery, onSelect, filter = "all", chatLi
         }}
       >
         {searchQuery
-          ? "No chats found"
-          : "No conversations yet. Open the Contacts tab to start chatting."}
+          ? t("chats.noneFound")
+          : t("chats.empty")}
       </div>
     );
   }
@@ -84,10 +86,10 @@ export default function ChatList({ searchQuery, onSelect, filter = "all", chatLi
         // Fix A: self-chat has no otherUser (1 member = self); detect and label correctly
         const isSelfChat = !isGroup && chat.members?.length === 1;
         const displayName = isSelfChat
-          ? "Saved Messages"
+          ? t("chats.savedMessages")
           : isGroup
           ? chat.name
-          : otherUser?.displayName || "Unknown";
+          : otherUser?.displayName || t("chats.unknown");
         const lang = otherUser ? getLanguage(otherUser.primaryLang) : null;
         const status = otherUser
           ? onlineUsers[otherUser.id] || otherUser.status
@@ -109,7 +111,7 @@ export default function ChatList({ searchQuery, onSelect, filter = "all", chatLi
         let preview = "";
         let isDraft = false;
         if (isTyping) {
-          preview = "typing...";
+          preview = t("chats.typing");
         } else if (draft) {
           preview = draft.slice(0, 50);
           isDraft = true;
@@ -119,20 +121,20 @@ export default function ChatList({ searchQuery, onSelect, filter = "all", chatLi
             isGroup && !isMine
               ? `${lastMsg.sender?.displayName?.split(" ")[0] || ""}: `
               : isMine
-              ? "You: "
+              ? `${t("chats.you")}: `
               : "";
           if (lastMsg.type === "system" && lastMsg.metadata?.call) {
             preview = callLogText(lastMsg, currentUser?.id); // no "You:" prefix on call log lines
           } else if (lastMsg.type === "voice") {
-            preview = prefix + "🎤 Voice message";
+            preview = prefix + t("msgType.voice");
           } else if (lastMsg.type === "image") {
-            preview = prefix + "📷 Fotoğraf"; // content is only the camera's file name
+            preview = prefix + t("msgType.image"); // content is only the camera's file name
           } else if (lastMsg.type === "video") {
-            preview = prefix + "🎥 Video";
+            preview = prefix + t("msgType.video");
           } else if (lastMsg.type === "file") {
             const name = (lastMsg.metadata?.originalName || lastMsg.content || "").trim();
             const short = name.length > 24 ? `${name.slice(0, 23)}…` : name;
-            preview = prefix + (short ? `📎 Dosya: ${short}` : "📎 Dosya");
+            preview = prefix + (short ? t("msgType.fileNamed", { name: short }) : t("msgType.file"));
           } else {
             preview = prefix + (lastMsg.content || "").slice(0, 50);
           }
@@ -185,7 +187,7 @@ export default function ChatList({ searchQuery, onSelect, filter = "all", chatLi
                 </span>
                 {/* Pack B: favorite star indicator */}
                 {isFavorited && (
-                  <span title="Favorite" style={{ fontSize: 11, flexShrink: 0 }}>⭐</span>
+                  <span title={t("chats.favorite")} style={{ fontSize: 11, flexShrink: 0 }}>⭐</span>
                 )}
                 {lang && !isGroup && (
                   <span
@@ -219,10 +221,10 @@ export default function ChatList({ searchQuery, onSelect, filter = "all", chatLi
               >
                 {/* Pack D: "Draft:" label */}
                 {isDraft && (
-                  <span style={{ color: "#e55", fontWeight: 600, flexShrink: 0 }}>Draft:</span>
+                  <span style={{ color: "#e55", fontWeight: 600, flexShrink: 0 }}>{t("chats.draft")}</span>
                 )}
                 <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {preview || "Start a conversation"}
+                  {preview || t("chats.start")}
                 </span>
               </div>
             </div>
@@ -234,7 +236,7 @@ export default function ChatList({ searchQuery, onSelect, filter = "all", chatLi
                   fontWeight: 500,
                 }}
               >
-                {formatTime(time)}
+                {formatTime(time, t)}
               </div>
               {(chat.unreadCount || 0) > 0 && (
                 <div

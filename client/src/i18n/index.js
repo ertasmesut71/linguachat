@@ -119,6 +119,15 @@ export function translate(lang, key, vars) {
 /** For code outside React (api client, stores). */
 export function t(key, vars) { return translate(current, key, vars); }
 
+/** A language's name in the interface language ("de" → "Almanca" / "German"). */
+export function langName(code, lang = current) {
+  const k = `lang.${code}`;
+  return lookup(DICTIONARIES[lang] || en, k) ?? lookup(en, k) ?? String(code || "");
+}
+
+/** Date/time locale for the interface language. */
+export function uiLocale(lang = current) { return lang === "tr" ? "tr-TR" : "en-GB"; }
+
 /** Text for an API error: the translated `errors.<code>` when we have one, else the server's message. */
 export function errorText(code, fallback) {
   return code && hasKey(`errors.${code}`) ? t(`errors.${code}`) : fallback;
@@ -135,6 +144,8 @@ export function useT() {
   return useMemo(() => {
     const fn = (key, vars) => translate(lang, key, vars);
     fn.lang = lang;
+    fn.langName = (code) => langName(code, lang);
+    fn.locale = uiLocale(lang);
     return fn;
   }, [lang]);
 }

@@ -1,0 +1,89 @@
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const { findHardcodedText } = require("../helpers/uiTextScan");
+
+/**
+ * 6b — every screen's texts come from the TR/EN dictionaries (t()).
+ * Each finished area adds its files here; the scanner fails on any JSX text,
+ * UI attribute or user-facing string that is still hard-coded.
+ */
+const root = path.resolve(__dirname, "../..");
+const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
+
+function loadDict(lang) {
+  const src = read(`client/src/i18n/${lang}.js`);
+  const body = src.slice(src.indexOf("export default") + "export default".length).trim().replace(/;\s*$/, "");
+  return vm.runInNewContext(`(${body})`);
+}
+const tr = loadDict("tr");
+const en = loadDict("en");
+
+const AREAS = {
+  "auth pages": [
+    "client/src/App.jsx",
+    "client/src/pages/LoginPage.jsx",
+    "client/src/pages/RegisterPage.jsx",
+    "client/src/pages/ForgotPasswordPage.jsx",
+    "client/src/pages/ResetPasswordPage.jsx",
+    "client/src/pages/QRLoginPage.jsx",
+    "client/src/components/ui/AuthLangSwitch.jsx",
+  ],
+  "(a) sidebar and chat list": [
+    "client/src/components/AppLayout.jsx",
+    "client/src/components/chat/ChatList.jsx",
+    "client/src/components/ui/LanguageSelect.jsx",
+    "client/src/lib/callText.js",
+  ],
+};
+
+describe("6b: no hard-coded interface text", () => {
+  for (const [area, files] of Object.entries(AREAS)) {
+    test.each(files)(`${area}: %s`, (file) => {
+      expect(findHardcodedText(read(file))).toEqual([]);
+    });
+  }
+
+  test("the scanner itself catches the usual shapes", () => {
+    const hits = findHardcodedText([
+      '<span>Saved Messages</span>',
+      '<input placeholder="Search…" />',
+      'const x = ok ? "Connected" : "Reconnecting...";',
+      'setError("Something went wrong");',
+      '<div className="btn btn-primary">{t("a.b")}</div>',
+      '<img alt="Interlisan" /> <b>📞</b>',
+    ].join("\n"));
+    expect(hits.map((h) => h.line)).toEqual([1, 2, 3, 3, 4]);
+  });
+});
+
+describe("Language names in the interface language", () => {
+  const codes = [...read("client/src/lib/constants.js").matchAll(/code: "([a-z]{2})"/g)].map((m) => m[1]);
+
+  test("every supported language has a name in both dictionaries", () => {
+    expect(codes.length).toBeGreaterThanOrEqual(28);
+    for (const c of codes) {
+      expect([c, typeof tr[`lang.${c}`], typeof en[`lang.${c}`]]).toEqual([c, "string", "string"]);
+    }
+    expect([tr["lang.de"], tr["lang.en"], tr["lang.tr"]]).toEqual(["Almanca", "İngilizce", "Türkçe"]);
+    expect([en["lang.de"], en["lang.en"], en["lang.tr"]]).toEqual(["German", "English", "Turkish"]);
+  });
+
+  test("the language picker and the sidebar use langName", () => {
+    expect(read("client/src/components/ui/LanguageSelect.jsx")).toContain("t.langName(lang.code)");
+    expect(read("client/src/components/AppLayout.jsx")).toContain("t.langName(userLang.code)");
+  });
+});
+
+describe("Call log lines follow the interface language", () => {
+  test("callLogText reads the callLog.* texts", () => {
+    const src = read("client/src/lib/callText.js");
+    for (const k of ["outgoing", "incoming", "declinedByOther", "declined", "noAnswer", "missed"]) {
+      expect(src).toContain(`callLog.${k}`);
+      expect(tr[`callLog.${k}`]).toMatch(/^📞 /);
+      expect(en[`callLog.${k}`]).toMatch(/^📞 /);
+    }
+    expect(tr["callLog.missed"]).toBe("📞 Cevapsız arama");
+    expect(en["callLog.missed"]).toBe("📞 Missed call");
+  });
+});

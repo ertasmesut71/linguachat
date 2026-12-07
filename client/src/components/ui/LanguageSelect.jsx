@@ -1,4 +1,5 @@
 import { LANGUAGES } from "../../lib/constants";
+import { useT } from "../../i18n";
 
 /**
  * Reusable language dropdown.
@@ -19,6 +20,7 @@ export default function LanguageSelect({
   showNative = true,
   compact = false,
 }) {
+  const t = useT();
   const handleChange = (e) => {
     if (typeof onChange === "function") {
       // Support both form-style and direct-value handlers
@@ -38,16 +40,20 @@ export default function LanguageSelect({
       className={`form-input ${className}`}
       style={compact ? { padding: "6px 10px", fontSize: 12 } : undefined}
     >
-      {LANGUAGES.map((lang) => (
-        <option key={lang.code} value={lang.code}>
-          {lang.flag}{" "}
-          {compact
-            ? lang.code.toUpperCase()
-            : showNative
-            ? `${lang.name} (${lang.nativeName})`
-            : lang.name}
-        </option>
-      ))}
+      {LANGUAGES.map((lang) => {
+        // Name in the interface language; the native name too when it differs.
+        const name = t.langName(lang.code);
+        return (
+          <option key={lang.code} value={lang.code}>
+            {lang.flag}{" "}
+            {compact
+              ? lang.code.toUpperCase()
+              : showNative && lang.nativeName !== name
+              ? `${name} (${lang.nativeName})`
+              : name}
+          </option>
+        );
+      })}
     </select>
   );
 }
