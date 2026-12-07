@@ -49,6 +49,12 @@ const AREAS = {
     "client/src/store/chatStore.js",
     "client/src/hooks/useVoiceRecorder.js",
   ],
+  "(c) right panels": [
+    "client/src/components/chat/ChatSettings.jsx",
+    "client/src/components/chat/SearchPanel.jsx",
+    "client/src/components/chat/SummaryPanel.jsx",
+    "client/src/components/chat/DocChatPanel.jsx",
+  ],
 };
 
 describe("6b: no hard-coded interface text", () => {

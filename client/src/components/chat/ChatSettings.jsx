@@ -7,25 +7,28 @@ import SidePanel from "../ui/SidePanel";
 import { X, Globe, Languages, Users, Check, Shield, UserMinus, VolumeX, Volume2, ChevronUp, Ban, Flag, BellOff, Bell, Trash2, Eraser, Archive, Star, Timer, Palette } from "lucide-react";
 import api, { mediaUrl } from "../../api/client";
 import ImageViewer from "../ui/ImageViewer";
+import { useT } from "../../i18n";
 
+// Labels: theme.<id> and timer.<key> in the TR/EN dictionaries.
 const THEMES = [
-  { id: "default", label: "Default", color: "var(--accent)" },
-  { id: "ocean", label: "Ocean", color: "#0ea5e9" },
-  { id: "forest", label: "Forest", color: "#22c55e" },
-  { id: "sunset", label: "Sunset", color: "#f97316" },
-  { id: "rose", label: "Rose", color: "#f43f5e" },
+  { id: "default", color: "var(--accent)" },
+  { id: "ocean", color: "#0ea5e9" },
+  { id: "forest", color: "#22c55e" },
+  { id: "sunset", color: "#f97316" },
+  { id: "rose", color: "#f43f5e" },
 ];
 
 const TIMER_OPTIONS = [
-  { value: null, label: "Off" },
-  { value: 30, label: "30 seconds" },
-  { value: 300, label: "5 minutes" },
-  { value: 3600, label: "1 hour" },
-  { value: 86400, label: "24 hours" },
-  { value: 604800, label: "7 days" },
+  { value: null, key: "off" },
+  { value: 30, key: "s30" },
+  { value: 300, key: "m5" },
+  { value: 3600, key: "h1" },
+  { value: 86400, key: "h24" },
+  { value: 604800, key: "d7" },
 ];
 
 export default function ChatSettings({ chat, onClose }) {
+  const t = useT();
   const me = useAuthStore((s) => s.user);
   const { mySettings, updateMySettings, onlineUsers, fetchChats, markChatBlocked, markChatUnblocked, clearChat, deleteLocalChat, archiveChat, favoriteChat, getChatTheme, setChatTheme, getBilingualMode, setBilingualMode } = useChatStore();
   const [adminAction, setAdminAction] = useState(null);
@@ -57,25 +60,25 @@ export default function ChatSettings({ chat, onClose }) {
   const [chatActionLoading, setChatActionLoading] = useState(null);
 
   const handleClearChat = async () => {
-    if (!confirm("Clear chat history for you only? This cannot be undone. The other participant's history is unaffected.")) return;
+    if (!confirm(t("settings.confirmClear"))) return;
     setChatActionLoading("clear");
     try {
       await clearChat(chat.id);
       onClose();
     } catch (err) {
-      alert(err?.message || "Failed to clear chat");
+      alert(err?.message || t("settings.clearFailed"));
     }
     setChatActionLoading(null);
   };
 
   const handleDeleteChat = async () => {
-    if (!confirm("Remove this chat from your list? The other participant's history is unaffected. A new message from them will restore it.")) return;
+    if (!confirm(t("settings.confirmRemove"))) return;
     setChatActionLoading("delete");
     try {
       await deleteLocalChat(chat.id);
       onClose();
     } catch (err) {
-      alert(err?.message || "Failed to delete chat");
+      alert(err?.message || t("settings.removeFailed"));
     }
     setChatActionLoading(null);
   };
@@ -150,7 +153,7 @@ export default function ChatSettings({ chat, onClose }) {
       await api.patch(`/chats/${chat.id}/my-settings`, { muted: newVal });
       setIsMuted(newVal);
     } catch (err) {
-      alert(err?.message || "Failed to update mute setting");
+      alert(err?.message || t("settings.saveFailed"));
     }
   };
 
@@ -162,7 +165,7 @@ export default function ChatSettings({ chat, onClose }) {
       setIsArchived(newVal);
       if (newVal) onClose(); // archived chats disappear from main list
     } catch (err) {
-      alert(err?.message || "Failed to update archive setting");
+      alert(err?.message || t("settings.saveFailed"));
     }
   };
 
@@ -173,7 +176,7 @@ export default function ChatSettings({ chat, onClose }) {
       await favoriteChat(chat.id, newVal);
       setIsFavorited(newVal);
     } catch (err) {
-      alert(err?.message || "Failed to update favorite setting");
+      alert(err?.message || t("settings.saveFailed"));
     }
   };
 
@@ -184,7 +187,7 @@ export default function ChatSettings({ chat, onClose }) {
       await api.patch(`/chats/${chat.id}`, { disappearingTimer: value });
       setDisappearingTimer(value);
     } catch (err) {
-      alert(err?.message || "Failed to update disappearing timer");
+      alert(err?.message || t("settings.saveFailed"));
     }
     setTimerLoading(false);
   };
@@ -204,13 +207,13 @@ export default function ChatSettings({ chat, onClose }) {
       }
       fetchChats();
     } catch (err) {
-      alert(err?.message || "Action failed");
+      alert(err?.message || t("chat.actionFailed"));
     }
     setAdminAction(null);
   };
 
   const handleLeaveGroup = async () => {
-    if (!confirm("Leave this group? You won't receive messages from it anymore.")) return;
+    if (!confirm(t("settings.confirmLeave"))) return;
     setAdminAction("leaving");
     try {
       await api.delete(`/chats/${chat.id}/members/${me.id}`);
@@ -226,16 +229,16 @@ export default function ChatSettings({ chat, onClose }) {
         <ImageViewer src={mediaUrl(viewAvatar.avatarUrl)} alt={viewAvatar.displayName} onClose={() => setViewAvatar(null)} />
       )}
       <div style={{ padding: "16px 20px", borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
-        <h3 style={{ fontSize: 15, fontWeight: 600, display: "flex", alignItems: "center", gap: 8 }}><Languages size={16} /> Settings</h3>
-        <button className="icon-btn" onClick={onClose}><X size={18} /></button>
+        <h3 style={{ fontSize: 15, fontWeight: 600, display: "flex", alignItems: "center", gap: 8 }}><Languages size={16} /> {t("settings.title")}</h3>
+        <button className="icon-btn" onClick={onClose} aria-label={t("common.close")}><X size={18} /></button>
       </div>
 
       <div style={{ flex: 1, overflowY: "auto", padding: "0 20px 20px" }}>
         {isSelfChat && (
           <div style={{ textAlign: "center", padding: "20px 0" }}>
             <div style={{ width: 60, height: 60, borderRadius: 18, background: "linear-gradient(135deg, var(--accent), #7c3aed)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 28, margin: "0 auto" }}>📌</div>
-            <div style={{ fontSize: 17, fontWeight: 700, marginTop: 10 }}>Saved Messages</div>
-            <div style={{ fontSize: 12, color: "var(--text-tertiary)", marginTop: 4 }}>Your personal message storage</div>
+            <div style={{ fontSize: 17, fontWeight: 700, marginTop: 10 }}>{t("chats.savedMessages")}</div>
+            <div style={{ fontSize: 12, color: "var(--text-tertiary)", marginTop: 4 }}>{t("chat.savedSubtitle")}</div>
           </div>
         )}
         {!isGroup && !isSelfChat && otherUser && (
@@ -243,10 +246,10 @@ export default function ChatSettings({ chat, onClose }) {
             <div
               style={{ display: "inline-block", cursor: displayUser.avatarUrl ? "zoom-in" : "default" }}
               onClick={() => displayUser.avatarUrl && setViewAvatar(displayUser)}
-              title={displayUser.avatarUrl ? "Fotoğrafı görüntüle" : undefined}
+              title={displayUser.avatarUrl ? t("settings.viewPhoto") : undefined}
             ><Avatar user={{ ...displayUser, status: onlineUsers[displayUser.id] || displayUser.status }} size={60} showStatus /></div>
             <div style={{ fontSize: 17, fontWeight: 700, marginTop: 10 }}>{displayUser.displayName}</div>
-            <div style={{ fontSize: 12, color: "var(--text-tertiary)", marginTop: 4, display: "flex", alignItems: "center", justifyContent: "center", gap: 4 }}><Globe size={12} /> Speaks {getLanguage(displayUser.primaryLang).flag} {getLanguage(displayUser.primaryLang).name}</div>
+            <div style={{ fontSize: 12, color: "var(--text-tertiary)", marginTop: 4, display: "flex", alignItems: "center", justifyContent: "center", gap: 4 }}><Globe size={12} /> {t("settings.speaks", { lang: `${getLanguage(displayUser.primaryLang).flag} ${t.langName(getLanguage(displayUser.primaryLang).code)}` })}</div>
             {/* Bio */}
             {displayUser.bio && (
               <div style={{ marginTop: 10, padding: "8px 14px", background: "var(--bg-tertiary)", borderRadius: "var(--radius-md)", fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.5, fontStyle: "italic", textAlign: "left" }}>
@@ -268,7 +271,7 @@ export default function ChatSettings({ chat, onClose }) {
                     setIsBlocked(false);
                     markChatUnblocked(chat.id);
                   } else {
-                    if (!confirm(`Block ${otherUser.displayName}?\nYou will not be able to exchange direct messages until unblocked.`)) { setModLoading(false); return; }
+                    if (!confirm(t("settings.confirmBlock", { name: otherUser.displayName }))) { setModLoading(false); return; }
                     await api.post(`/users/${otherUser.id}/block`);
                     setIsBlocked(true);
                     markChatBlocked(chat.id);
@@ -286,7 +289,7 @@ export default function ChatSettings({ chat, onClose }) {
                 fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "var(--font-sans)",
               }}
             >
-              <Ban size={13} /> {isBlocked ? "Unblock" : "Block"}
+              <Ban size={13} /> {isBlocked ? t("settings.unblock") : t("settings.block")}
             </button>
             <button
               onClick={() => setReportOpen(!reportOpen)}
@@ -300,7 +303,7 @@ export default function ChatSettings({ chat, onClose }) {
                 fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "var(--font-sans)",
               }}
             >
-              <Flag size={13} /> Report
+              <Flag size={13} /> {t("settings.report")}
             </button>
           </div>
         )}
@@ -311,11 +314,11 @@ export default function ChatSettings({ chat, onClose }) {
             margin: "0 0 12px", padding: 12, background: "var(--surface-raised)",
             border: "1px solid var(--border)", borderRadius: "var(--radius-md)",
           }}>
-            <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Report {otherUser.displayName}</div>
+            <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>{t("settings.reportTitle", { name: otherUser.displayName })}</div>
             <textarea
               value={reportReason}
               onChange={(e) => setReportReason(e.target.value)}
-              placeholder="Describe the issue..."
+              placeholder={t("settings.reportPlaceholder")}
               rows={3}
               style={{
                 width: "100%", padding: 8, background: "var(--bg-tertiary)",
@@ -328,7 +331,7 @@ export default function ChatSettings({ chat, onClose }) {
               <button onClick={() => { setReportOpen(false); setReportReason(""); }} style={{
                 padding: "5px 12px", borderRadius: "var(--radius-sm)", border: "1px solid var(--border)",
                 background: "transparent", color: "var(--text-secondary)", fontSize: 11, cursor: "pointer", fontFamily: "var(--font-sans)",
-              }}>Cancel</button>
+              }}>{t("common.cancel")}</button>
               <button
                 disabled={!reportReason.trim() || modLoading}
                 onClick={async () => {
@@ -337,7 +340,7 @@ export default function ChatSettings({ chat, onClose }) {
                     await api.post(`/users/${otherUser.id}/report`, { reason: reportReason.trim() });
                     setReportOpen(false);
                     setReportReason("");
-                    alert("Report submitted. Thank you.");
+                    alert(t("settings.reportSent"));
                   } catch {}
                   setModLoading(false);
                 }}
@@ -347,7 +350,7 @@ export default function ChatSettings({ chat, onClose }) {
                   color: reportReason.trim() ? "white" : "var(--text-tertiary)",
                   fontSize: 11, fontWeight: 600, cursor: reportReason.trim() ? "pointer" : "default", fontFamily: "var(--font-sans)",
                 }}
-              >Submit Report</button>
+              >{t("settings.submitReport")}</button>
             </div>
           </div>
         )}
@@ -361,15 +364,15 @@ export default function ChatSettings({ chat, onClose }) {
             fontSize: 13, fontWeight: 500, cursor: "pointer", fontFamily: "var(--font-sans)", textAlign: "left",
           }}>
             {isMuted ? <BellOff size={15} /> : <Bell size={15} />}
-            <span style={{ flex: 1 }}>{isMuted ? "Notifications muted" : "Mute notifications"}</span>
+            <span style={{ flex: 1 }}>{isMuted ? t("settings.muted") : t("settings.mute")}</span>
             {isMuted && <Check size={14} style={{ color: "var(--accent)" }} />}
           </button>
         </div>
 
         {/* Persistent language selection */}
         <div style={{ margin: "16px 0", padding: 16, background: "var(--surface-raised)", border: "1px solid var(--border)", borderRadius: "var(--radius-lg)" }}>
-          <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>I want to receive messages in:</div>
-          <div style={{ fontSize: 11, color: "var(--text-tertiary)", marginBottom: 12, lineHeight: 1.5 }}>Persists for this conversation — applies to text and voice.</div>
+          <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>{t("settings.receiveIn")}</div>
+          <div style={{ fontSize: 11, color: "var(--text-tertiary)", marginBottom: 12, lineHeight: 1.5 }}>{t("settings.receiveHint")}</div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
             {LANGUAGES.slice(0, 12).map((lang) => {
               const sel = lang.code === currentReceiveLang;
@@ -381,19 +384,19 @@ export default function ChatSettings({ chat, onClose }) {
                   color: sel ? "var(--accent)" : "var(--text-secondary)",
                   fontSize: 12, fontWeight: sel ? 600 : 400, cursor: "pointer", fontFamily: "var(--font-sans)", textAlign: "left",
                 }}>
-                  <span style={{ fontSize: 16 }}>{lang.flag}</span><span style={{ flex: 1 }}>{lang.name}</span>{sel && <Check size={14} />}
+                  <span style={{ fontSize: 16 }}>{lang.flag}</span><span style={{ flex: 1 }}>{t.langName(lang.code)}</span>{sel && <Check size={14} />}
                 </button>
               );
             })}
           </div>
           <select value={currentReceiveLang} onChange={(e) => handleReceiveLangChange(e.target.value)} style={{ width: "100%", marginTop: 8, padding: "8px 10px", background: "var(--bg-tertiary)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", color: "var(--text-primary)", fontSize: 12, fontFamily: "var(--font-sans)", outline: "none", cursor: "pointer" }}>
-            {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.flag} {l.name} ({l.nativeName})</option>)}
+            {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.flag} {t.langName(l.code)}{t.langName(l.code) !== l.nativeName ? ` (${l.nativeName})` : ""}</option>)}
           </select>
         </div>
 
         {/* Auto-translate */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 0", borderBottom: "1px solid var(--border-subtle)" }}>
-          <div><div style={{ fontSize: 13, fontWeight: 500 }}>Auto-translate</div><div style={{ fontSize: 11, color: "var(--text-tertiary)", marginTop: 2 }}>{autoTranslate ? "Active" : "Paused"}</div></div>
+          <div><div style={{ fontSize: 13, fontWeight: 500 }}>{t("settings.autoTranslate")}</div><div style={{ fontSize: 11, color: "var(--text-tertiary)", marginTop: 2 }}>{autoTranslate ? t("settings.active") : t("settings.paused")}</div></div>
           <button onClick={handleAutoTranslateToggle} style={{ width: 44, height: 24, borderRadius: "var(--radius-full)", background: autoTranslate ? "var(--accent)" : "var(--bg-tertiary)", border: `1px solid ${autoTranslate ? "var(--accent)" : "var(--border)"}`, cursor: "pointer", position: "relative" }}>
             <div style={{ width: 18, height: 18, borderRadius: "50%", background: "white", position: "absolute", top: 2, left: autoTranslate ? 22 : 2, transition: "left 0.2s ease" }} />
           </button>
@@ -401,7 +404,7 @@ export default function ChatSettings({ chat, onClose }) {
 
         {/* Bilingual view */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 0", borderBottom: "1px solid var(--border-subtle)" }}>
-          <div><div style={{ fontSize: 13, fontWeight: 500 }}>İkidilli Görünüm</div><div style={{ fontSize: 11, color: "var(--text-tertiary)", marginTop: 2 }}>Her mesajda orijinal ve çeviri birlikte</div></div>
+          <div><div style={{ fontSize: 13, fontWeight: 500 }}>{t("settings.bilingual")}</div><div style={{ fontSize: 11, color: "var(--text-tertiary)", marginTop: 2 }}>{t("settings.bilingualHint")}</div></div>
           <button onClick={handleBilingualToggle} style={{ width: 44, height: 24, borderRadius: "var(--radius-full)", background: bilingual ? "var(--accent)" : "var(--bg-tertiary)", border: `1px solid ${bilingual ? "var(--accent)" : "var(--border)"}`, cursor: "pointer", position: "relative" }}>
             <div style={{ width: 18, height: 18, borderRadius: "50%", background: "white", position: "absolute", top: 2, left: bilingual ? 22 : 2, transition: "left 0.2s ease" }} />
           </button>
@@ -410,7 +413,7 @@ export default function ChatSettings({ chat, onClose }) {
         {/* Group members + admin */}
         {isGroup && chat.members && (
           <div style={{ marginTop: 20 }}>
-            <div style={{ fontSize: 11, fontWeight: 600, color: "var(--text-tertiary)", textTransform: "uppercase", letterSpacing: "1px", marginBottom: 10, display: "flex", alignItems: "center", gap: 6 }}><Users size={12} /> Members ({chat.members.length})</div>
+            <div style={{ fontSize: 11, fontWeight: 600, color: "var(--text-tertiary)", textTransform: "uppercase", letterSpacing: "1px", marginBottom: 10, display: "flex", alignItems: "center", gap: 6 }}><Users size={12} /> {t("settings.membersCount", { count: chat.members.length })}</div>
             {chat.members.map((member) => {
               const u = member.user; if (!u) return null;
               const lang = getLanguage(u.primaryLang);
@@ -423,21 +426,21 @@ export default function ChatSettings({ chat, onClose }) {
                     <div
                       style={{ cursor: u.avatarUrl ? "zoom-in" : "default" }}
                       onClick={() => u.avatarUrl && setViewAvatar(u)}
-                      title={u.avatarUrl ? "Fotoğrafı görüntüle" : undefined}
+                      title={u.avatarUrl ? t("settings.viewPhoto") : undefined}
                     ><Avatar user={{ ...u, status }} size={32} showStatus /></div>
                     <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: 13, fontWeight: 500, display: "flex", alignItems: "center", gap: 4 }}>{u.displayName}{isMe && <span style={{ fontSize: 10, color: "var(--text-tertiary)" }}>(you)</span>}</div>
-                      <div style={{ fontSize: 11, color: "var(--text-tertiary)" }}>{lang.flag} speaks · {rl.flag} receives</div>
+                      <div style={{ fontSize: 13, fontWeight: 500, display: "flex", alignItems: "center", gap: 4 }}>{u.displayName}{isMe && <span style={{ fontSize: 10, color: "var(--text-tertiary)" }}>{t("settings.you")}</span>}</div>
+                      <div style={{ fontSize: 11, color: "var(--text-tertiary)" }}>{t("settings.speaksReceives", { speaks: lang.flag, receives: rl.flag })}</div>
                     </div>
-                    {member.role === "owner" && <span style={{ fontSize: 10, padding: "2px 8px", borderRadius: "var(--radius-full)", background: "var(--accent-soft)", color: "var(--accent)", fontWeight: 600 }}>Owner</span>}
-                    {member.role === "admin" && <span style={{ fontSize: 10, padding: "2px 8px", borderRadius: "var(--radius-full)", background: "var(--green-soft)", color: "var(--green)", fontWeight: 600 }}>Admin</span>}
+                    {member.role === "owner" && <span style={{ fontSize: 10, padding: "2px 8px", borderRadius: "var(--radius-full)", background: "var(--accent-soft)", color: "var(--accent)", fontWeight: 600 }}>{t("settings.owner")}</span>}
+                    {member.role === "admin" && <span style={{ fontSize: 10, padding: "2px 8px", borderRadius: "var(--radius-full)", background: "var(--green-soft)", color: "var(--green)", fontWeight: 600 }}>{t("settings.admin")}</span>}
                   </div>
                   {isAdmin && !isMe && member.role !== "owner" && (
                     <div style={{ display: "flex", gap: 4, marginTop: 6, paddingLeft: 42, flexWrap: "wrap" }}>
-                      {member.role !== "admin" && <button onClick={() => doAdminAction("promote", u.id)} disabled={!!adminAction} style={{ fontSize: 10, padding: "3px 8px", borderRadius: "var(--radius-full)", border: "1px solid var(--border)", background: "transparent", color: "var(--text-tertiary)", cursor: "pointer", fontFamily: "var(--font-sans)", display: "flex", alignItems: "center", gap: 3 }}><Shield size={9} /> Promote</button>}
-                      {member.role === "admin" && <button onClick={() => doAdminAction("demote", u.id)} disabled={!!adminAction} style={{ fontSize: 10, padding: "3px 8px", borderRadius: "var(--radius-full)", border: "1px solid var(--border)", background: "transparent", color: "var(--text-tertiary)", cursor: "pointer", fontFamily: "var(--font-sans)", display: "flex", alignItems: "center", gap: 3 }}><ChevronUp size={9} style={{ transform: "rotate(180deg)" }} /> Demote</button>}
-                      <button onClick={() => doAdminAction(member.adminMuted ? "unmute" : "mute", u.id)} disabled={!!adminAction} style={{ fontSize: 10, padding: "3px 8px", borderRadius: "var(--radius-full)", border: "1px solid var(--border)", background: "transparent", color: "var(--text-tertiary)", cursor: "pointer", fontFamily: "var(--font-sans)", display: "flex", alignItems: "center", gap: 3 }}>{member.adminMuted ? <><Volume2 size={9} /> Unmute</> : <><VolumeX size={9} /> Mute</>}</button>
-                      <button onClick={() => doAdminAction("kick", u.id)} disabled={!!adminAction} style={{ fontSize: 10, padding: "3px 8px", borderRadius: "var(--radius-full)", border: "1px solid var(--red)", background: "transparent", color: "var(--red)", cursor: "pointer", fontFamily: "var(--font-sans)", display: "flex", alignItems: "center", gap: 3 }}><UserMinus size={9} /> Remove</button>
+                      {member.role !== "admin" && <button onClick={() => doAdminAction("promote", u.id)} disabled={!!adminAction} style={{ fontSize: 10, padding: "3px 8px", borderRadius: "var(--radius-full)", border: "1px solid var(--border)", background: "transparent", color: "var(--text-tertiary)", cursor: "pointer", fontFamily: "var(--font-sans)", display: "flex", alignItems: "center", gap: 3 }}><Shield size={9} /> {t("settings.promote")}</button>}
+                      {member.role === "admin" && <button onClick={() => doAdminAction("demote", u.id)} disabled={!!adminAction} style={{ fontSize: 10, padding: "3px 8px", borderRadius: "var(--radius-full)", border: "1px solid var(--border)", background: "transparent", color: "var(--text-tertiary)", cursor: "pointer", fontFamily: "var(--font-sans)", display: "flex", alignItems: "center", gap: 3 }}><ChevronUp size={9} style={{ transform: "rotate(180deg)" }} /> {t("settings.demote")}</button>}
+                      <button onClick={() => doAdminAction(member.adminMuted ? "unmute" : "mute", u.id)} disabled={!!adminAction} style={{ fontSize: 10, padding: "3px 8px", borderRadius: "var(--radius-full)", border: "1px solid var(--border)", background: "transparent", color: "var(--text-tertiary)", cursor: "pointer", fontFamily: "var(--font-sans)", display: "flex", alignItems: "center", gap: 3 }}>{member.adminMuted ? <><Volume2 size={9} /> {t("settings.unmuteMember")}</> : <><VolumeX size={9} /> {t("settings.muteMember")}</>}</button>
+                      <button onClick={() => doAdminAction("kick", u.id)} disabled={!!adminAction} style={{ fontSize: 10, padding: "3px 8px", borderRadius: "var(--radius-full)", border: "1px solid var(--red)", background: "transparent", color: "var(--red)", cursor: "pointer", fontFamily: "var(--font-sans)", display: "flex", alignItems: "center", gap: 3 }}><UserMinus size={9} /> {t("settings.removeMember")}</button>
                     </div>
                   )}
                 </div>
@@ -451,7 +454,7 @@ export default function ChatSettings({ chat, onClose }) {
               fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "var(--font-sans)",
               display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
             }}>
-              <UserMinus size={14} /> Leave Group
+              <UserMinus size={14} /> {t("settings.leaveGroup")}
             </button>
           </div>
         )}
@@ -470,7 +473,7 @@ export default function ChatSettings({ chat, onClose }) {
             }}
           >
             <Star size={13} fill={isFavorited ? "#f59e0b" : "none"} />
-            {isFavorited ? "Favorited" : "Favorite"}
+            {isFavorited ? t("settings.favorited") : t("settings.favorite")}
           </button>
           <button
             onClick={handleArchiveToggle}
@@ -484,29 +487,29 @@ export default function ChatSettings({ chat, onClose }) {
             }}
           >
             <Archive size={13} />
-            {isArchived ? "Unarchive" : "Archive"}
+            {isArchived ? t("settings.unarchive") : t("settings.archive")}
           </button>
         </div>
 
         {/* Pack E: Disappearing Messages */}
         <div style={{ marginTop: 16, padding: "12px 16px", background: "var(--surface-raised)", border: "1px solid var(--border)", borderRadius: "var(--radius-lg)" }}>
           <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 8, display: "flex", alignItems: "center", gap: 6, color: "var(--text-secondary)" }}>
-            <Timer size={13} /> Disappearing Messages
+            <Timer size={13} /> {t("settings.disappearing")}
           </div>
           <select
             value={disappearingTimer ?? ""}
             onChange={(e) => handleTimerChange(e.target.value ? Number(e.target.value) : null)}
             disabled={timerLoading || (isGroup && !isAdmin)}
-            title={isGroup && !isAdmin ? "Only the group owner or an admin can change this" : undefined}
+            title={isGroup && !isAdmin ? t("settings.timerLocked") : undefined}
             style={{ width: "100%", padding: "7px 10px", background: "var(--bg-tertiary)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", color: "var(--text-primary)", fontSize: 12, fontFamily: "var(--font-sans)", outline: "none", cursor: isGroup && !isAdmin ? "not-allowed" : "pointer" }}
           >
             {TIMER_OPTIONS.map((opt) => (
-              <option key={opt.value ?? "off"} value={opt.value ?? ""}>{opt.label}</option>
+              <option key={opt.value ?? "off"} value={opt.value ?? ""}>{t(`timer.${opt.key}`)}</option>
             ))}
           </select>
           {disappearingTimer && (
             <div style={{ fontSize: 11, color: "var(--text-tertiary)", marginTop: 6 }}>
-              New messages will disappear after {TIMER_OPTIONS.find(o => o.value === disappearingTimer)?.label || `${disappearingTimer}s`}.
+              {t("settings.disappearAfter", { time: TIMER_OPTIONS.some(o => o.value === disappearingTimer) ? t(`timer.${TIMER_OPTIONS.find(o => o.value === disappearingTimer).key}`) : `${disappearingTimer}s` })}
             </div>
           )}
         </div>
@@ -514,14 +517,15 @@ export default function ChatSettings({ chat, onClose }) {
         {/* Pack F: Chat Theme */}
         <div style={{ marginTop: 16, padding: "12px 16px", background: "var(--surface-raised)", border: "1px solid var(--border)", borderRadius: "var(--radius-lg)" }}>
           <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 8, display: "flex", alignItems: "center", gap: 6, color: "var(--text-secondary)" }}>
-            <Palette size={13} /> Chat Theme
+            <Palette size={13} /> {t("settings.chatTheme")}
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {THEMES.map((theme) => (
               <button
                 key={theme.id}
                 onClick={() => handleThemeChange(theme.id)}
-                title={theme.label}
+                title={t(`theme.${theme.id}`)}
+                aria-label={t(`theme.${theme.id}`)}
                 style={{
                   width: 32, height: 32, borderRadius: "50%",
                   background: theme.color,
@@ -548,7 +552,7 @@ export default function ChatSettings({ chat, onClose }) {
               opacity: chatActionLoading === "clear" ? 0.6 : 1,
             }}
           >
-            <Eraser size={14} /> {chatActionLoading === "clear" ? "Clearing…" : "Clear Chat (for me only)"}
+            <Eraser size={14} /> {chatActionLoading === "clear" ? t("settings.clearing") : t("settings.clearChat")}
           </button>
           <button
             onClick={handleDeleteChat}
@@ -562,7 +566,7 @@ export default function ChatSettings({ chat, onClose }) {
               opacity: chatActionLoading === "delete" ? 0.6 : 1,
             }}
           >
-            <Trash2 size={14} /> {chatActionLoading === "delete" ? "Removing…" : "Delete Chat (remove from my list)"}
+            <Trash2 size={14} /> {chatActionLoading === "delete" ? t("settings.removing") : t("settings.deleteChat")}
           </button>
         </div>
       </div>

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { X, Sparkles, Send, FileText, Image as ImageIcon, RefreshCw, MessageSquare, Eye, ListChecks } from "lucide-react";
 import api from "../../api/client";
 import SidePanel from "../ui/SidePanel";
+import { useT } from "../../i18n";
 
 /**
  * Side panel that lets the user:
@@ -17,6 +18,7 @@ import SidePanel from "../ui/SidePanel";
  *  - onClose      () => void
  */
 export default function DocChatPanel({ fileId, originalName, kindHint, chatId, onClose }) {
+  const t = useT();
   const initialTab = kindHint === "image" ? "ocr" : "summary";
   const [tab, setTab] = useState(initialTab);
 
@@ -52,11 +54,11 @@ export default function DocChatPanel({ fileId, originalName, kindHint, chatId, o
       setSummary(resp.data);
     } catch (err) {
       if (err?.code === "PREMIUM_REQUIRED") {
-        setSummaryError("Bu özellik yalnızca Plus üyeler için geçerlidir.");
+        setSummaryError(t("ai.plusOnlyShort"));
         setSummaryLoading(false);
         return;
       }
-      setSummaryError(err?.message || "Summary failed");
+      setSummaryError(err?.message || t("summary.failed"));
     }
     setSummaryLoading(false);
   };
@@ -68,11 +70,11 @@ export default function DocChatPanel({ fileId, originalName, kindHint, chatId, o
       setOcr(resp.data);
     } catch (err) {
       if (err?.code === "PREMIUM_REQUIRED") {
-        setOcrError("Bu özellik yalnızca Plus üyeler için geçerlidir.");
+        setOcrError(t("ai.plusOnlyShort"));
         setOcrLoading(false);
         return;
       }
-      setOcrError(err?.message || "OCR failed");
+      setOcrError(err?.message || t("doc.ocrFailed"));
     }
     setOcrLoading(false);
   };
@@ -96,7 +98,7 @@ export default function DocChatPanel({ fileId, originalName, kindHint, chatId, o
       if (err?.code === "PREMIUM_REQUIRED") {
         setQaHistory((h) => {
           const copy = [...h];
-          copy[copy.length - 1] = { q, a: "Bu özellik yalnızca Plus üyeler için geçerlidir.", lang: null, pending: false, error: true };
+          copy[copy.length - 1] = { q, a: t("ai.plusOnlyShort"), lang: null, pending: false, error: true };
           return copy;
         });
         setAsking(false);
@@ -104,7 +106,7 @@ export default function DocChatPanel({ fileId, originalName, kindHint, chatId, o
       }
       setQaHistory((h) => {
         const copy = [...h];
-        copy[copy.length - 1] = { q, a: `[Error: ${err?.message || "request failed"}]`, lang: null, pending: false, error: true };
+        copy[copy.length - 1] = { q, a: `[${t("doc.askError", { error: err?.message || t("doc.requestFailed") })}]`, lang: null, pending: false, error: true };
         return copy;
       });
     }
@@ -137,19 +139,19 @@ export default function DocChatPanel({ fileId, originalName, kindHint, chatId, o
       <div style={{ padding: "14px 18px", borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", gap: 10 }}>
         <Sparkles size={16} style={{ color: "var(--accent)" }} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 14, fontWeight: 600 }}>Document AI</div>
+          <div style={{ fontSize: 14, fontWeight: 600 }}>{t("doc.title")}</div>
           <div style={{ fontSize: 11, color: "var(--text-tertiary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {originalName || fileId?.slice(0, 12) + "…"}
           </div>
         </div>
-        <button className="icon-btn" onClick={onClose}><X size={16} /></button>
+        <button className="icon-btn" onClick={onClose} aria-label={t("common.close")}><X size={16} /></button>
       </div>
 
       {/* Tabs */}
       <div style={{ display: "flex", borderBottom: "1px solid var(--border)", flexShrink: 0 }}>
-        <TabButton id="summary" icon={FileText} label="Summary" disabled={kindHint === "image"} />
+        <TabButton id="summary" icon={FileText} label={t("doc.summaryTab")} disabled={kindHint === "image"} />
         <TabButton id="ocr" icon={ImageIcon} label="OCR" disabled={kindHint !== "image"} />
-        <TabButton id="ask" icon={MessageSquare} label="Ask" />
+        <TabButton id="ask" icon={MessageSquare} label={t("bubble.ask")} />
       </div>
 
       {/* Body */}
@@ -158,8 +160,8 @@ export default function DocChatPanel({ fileId, originalName, kindHint, chatId, o
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
               <ListChecks size={14} style={{ color: "var(--text-tertiary)" }} />
-              <div style={{ fontSize: 12, fontWeight: 600, flex: 1 }}>AI Summary</div>
-              <button className="icon-btn" onClick={runSummary} disabled={summaryLoading} title="Regenerate">
+              <div style={{ fontSize: 12, fontWeight: 600, flex: 1 }}>{t("chat.aiSummary")}</div>
+              <button className="icon-btn" onClick={runSummary} disabled={summaryLoading} title={t("summary.regenerate")}>
                 <RefreshCw size={14} style={{ animation: summaryLoading ? "spin 1s linear infinite" : "none" }} />
               </button>
             </div>
@@ -184,11 +186,11 @@ export default function DocChatPanel({ fileId, originalName, kindHint, chatId, o
                   {summary.summary}
                 </div>
                 <div style={{ marginTop: 10, fontSize: 11, color: "var(--text-tertiary)", display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  {summary.kind && <span>kind: {summary.kind}</span>}
-                  {summary.pages ? <span>· {summary.pages} pages</span> : null}
-                  {summary.sheets ? <span>· sheets: {summary.sheets.join(", ")}</span> : null}
-                  {summary.lang && <span>· lang: {summary.lang}</span>}
-                  {summary.truncated && <span style={{ color: "var(--amber, var(--text-tertiary))" }}>· truncated for model</span>}
+                  {summary.kind && <span>{t("doc.kind", { kind: summary.kind })}</span>}
+                  {summary.pages ? <span>· {t("doc.pages", { count: summary.pages })}</span> : null}
+                  {summary.sheets ? <span>· {t("doc.sheets", { sheets: summary.sheets.join(", ") })}</span> : null}
+                  {summary.lang && <span>· {t("doc.lang", { lang: summary.lang })}</span>}
+                  {summary.truncated && <span style={{ color: "var(--amber, var(--text-tertiary))" }}>· {t("doc.truncated")}</span>}
                 </div>
               </>
             )}
@@ -199,8 +201,8 @@ export default function DocChatPanel({ fileId, originalName, kindHint, chatId, o
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
               <Eye size={14} style={{ color: "var(--text-tertiary)" }} />
-              <div style={{ fontSize: 12, fontWeight: 600, flex: 1 }}>OCR + Translation</div>
-              <button className="icon-btn" onClick={runOcr} disabled={ocrLoading} title="Re-run">
+              <div style={{ fontSize: 12, fontWeight: 600, flex: 1 }}>{t("doc.ocrTitle")}</div>
+              <button className="icon-btn" onClick={runOcr} disabled={ocrLoading} title={t("doc.rerun")}>
                 <RefreshCw size={14} style={{ animation: ocrLoading ? "spin 1s linear infinite" : "none" }} />
               </button>
             </div>
@@ -218,20 +220,20 @@ export default function DocChatPanel({ fileId, originalName, kindHint, chatId, o
             {!ocrLoading && !ocrError && ocr && (
               <>
                 <div style={{ fontSize: 11, fontWeight: 600, color: "var(--text-tertiary)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>
-                  Extracted
+                  {t("doc.extracted")}
                 </div>
                 <div style={{
                   background: "var(--bg-tertiary)", border: "1px solid var(--border)",
                   borderRadius: "var(--radius-md)", padding: 12, fontSize: 13, lineHeight: 1.6,
                   whiteSpace: "pre-wrap", marginBottom: 12,
                 }}>
-                  {ocr.extracted || "(no text found)"}
+                  {ocr.extracted || t("doc.noText")}
                 </div>
 
                 {ocr.translated && (
                   <>
                     <div style={{ fontSize: 11, fontWeight: 600, color: "var(--text-tertiary)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>
-                      Translation ({ocr.lang})
+                      {t("bubble.translation")} ({ocr.lang})
                     </div>
                     <div style={{
                       background: "var(--accent-soft)", border: "1px solid var(--accent)",
@@ -250,13 +252,13 @@ export default function DocChatPanel({ fileId, originalName, kindHint, chatId, o
         {tab === "ask" && (
           <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 400 }}>
             <div style={{ fontSize: 11, color: "var(--text-tertiary)", marginBottom: 10 }}>
-              Ask questions about this document. Answers come back in your receive language.
+              {t("doc.askIntro")}
             </div>
 
             <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 10, paddingRight: 4 }}>
               {qaHistory.length === 0 && (
                 <div style={{ color: "var(--text-tertiary)", fontSize: 12, fontStyle: "italic", padding: "8px 0" }}>
-                  No questions yet. Try: "What are the main points?" or "List any dates mentioned."
+                  {t("doc.noQuestions")}
                 </div>
               )}
 
@@ -281,7 +283,7 @@ export default function DocChatPanel({ fileId, originalName, kindHint, chatId, o
                     whiteSpace: "pre-wrap",
                     opacity: entry.pending ? 0.7 : 1,
                   }}>
-                    {entry.pending ? <span style={{ fontStyle: "italic", color: "var(--text-tertiary)" }}>Thinking…</span> : entry.a}
+                    {entry.pending ? <span style={{ fontStyle: "italic", color: "var(--text-tertiary)" }}>{t("doc.thinking")}</span> : entry.a}
                   </div>
                 </div>
               ))}
@@ -293,7 +295,7 @@ export default function DocChatPanel({ fileId, originalName, kindHint, chatId, o
                 type="text"
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
-                placeholder="Ask about this document…"
+                placeholder={t("doc.askPlaceholder")}
                 disabled={asking}
                 className="form-input"
                 style={{ flex: 1, fontSize: 13, padding: "8px 12px" }}
