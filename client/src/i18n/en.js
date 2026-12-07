@@ -441,6 +441,8 @@ export default {
   "settings.clearChat": "Clear chat (for me only)",
   "settings.removing": "Removing…",
   "settings.deleteChat": "Delete chat (remove from my list)",
+  "settings.removeFromList": "Remove from list",
+  "settings.confirmRemoveSaved": "Remove Saved Messages from your list? Your messages are not deleted; you can open them again with the \"Saved Messages\" button below the list.",
 
   "timer.off": "Off",
   "timer.s30": "30 seconds",

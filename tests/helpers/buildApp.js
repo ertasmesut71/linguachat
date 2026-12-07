@@ -319,7 +319,7 @@ function createMemoryStore() {
       // Pack E: compute expiresAt from chat's disappearingTimer
       let expiresAt = null;
       const chat = chats.get(data.chatId);
-      if (chat?.disappearingTimer) {
+      if (chat?.disappearingTimer && !require(path.resolve(__dirname, "../../server/utils/savedMessages")).isSavedMessagesChat(chat)) {
         expiresAt = new Date(Date.now() + chat.disappearingTimer * 1000).toISOString();
       }
       const msg = {

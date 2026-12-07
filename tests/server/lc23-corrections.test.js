@@ -104,8 +104,9 @@ describe("Fix A — Self-chat / Saved Messages", () => {
     expect(c1.id).toBe(c2.id);
   });
 
-  test("A6: Self-chat appears in chat list with 1 member", async () => {
-    await selfChat(app, alice.token);
+  test("A6: Self-chat appears in chat list with 1 member (once it has a message)", async () => {
+    const self = await selfChat(app, alice.token);
+    await request(app).post(`/api/chats/${self.id}/messages`).set("Authorization", `Bearer ${alice.token}`).send({ content: "note" });
     const chats = await listChats(app, alice.token);
     const sc = chats.find((c) => c.members?.length === 1);
     expect(sc).toBeDefined();

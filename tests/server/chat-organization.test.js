@@ -639,13 +639,14 @@ describe("Pack H — Saved Messages / Self-chat", () => {
     expect(contents).toContain("Saved note 2");
   });
 
-  test("107 — self-chat appears in chat list", async () => {
+  test("107 — self-chat appears in chat list once it has a message (empty: only the button opens it)", async () => {
     const u1 = await register(app, "107a");
-    await request(app).post("/api/chats/self").set("Authorization", `Bearer ${u1.token}`);
+    const self = await request(app).post("/api/chats/self").set("Authorization", `Bearer ${u1.token}`);
+    const list = async () => (await request(app).get("/api/chats").set("Authorization", `Bearer ${u1.token}`).expect(200)).body.data.chats.map((c) => c.name);
+    expect(await list()).not.toContain("Saved Messages");
 
-    const r = await request(app).get("/api/chats").set("Authorization", `Bearer ${u1.token}`).expect(200);
-    const names = r.body.data.chats.map((c) => c.name);
-    expect(names).toContain("Saved Messages");
+    await request(app).post(`/api/chats/${self.body.data.chat.id}/messages`).set("Authorization", `Bearer ${u1.token}`).send({ content: "note" }).expect(201);
+    expect(await list()).toContain("Saved Messages");
   });
 });
 

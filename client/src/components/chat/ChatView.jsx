@@ -15,7 +15,7 @@ import SearchPanel from "./SearchPanel";
 import SummaryPanel from "./SummaryPanel";
 import DocChatPanel from "./DocChatPanel";
 import PlusPromo, { useIsPlus } from "../PlusPromo";
-import { ArrowLeft, Globe, Phone, Search, Paperclip, Sparkles, Pin, Star, Trash2, X, ChevronDown, Lock } from "lucide-react";
+import { ArrowLeft, Globe, Phone, Search, Paperclip, Sparkles, Pin, Star, Trash2, X, ChevronDown, Lock, Settings } from "lucide-react";
 import { useT } from "../../i18n";
 
 function fmtStatus(u, s, t) {
@@ -234,16 +234,17 @@ export default function ChatView({ onBack }) {
             )}
           </button>
           <button onClick={() => setShowMedia(!showMedia)} className="icon-btn chat-touch-target" title={t("chat.attach")}><Paperclip size={15} /></button>
-          <button
-            onClick={() => (!isGroup && !isSelfChat ? startCall(chat.id) : setLiveVoiceActive(true))}
+          {/* Saved Messages: no call and no translation settings; a plain settings button instead */}
+          {!isSelfChat && <button
+            onClick={() => (!isGroup ? startCall(chat.id) : setLiveVoiceActive(true))}
             disabled={!!currentCall}
             className="icon-btn chat-touch-target"
-            title={!isGroup && !isSelfChat ? t("chat.voiceCallTranslated") : t("chat.liveVoice")}
-            aria-label={!isGroup && !isSelfChat ? t("chat.voiceCall") : t("chat.liveVoice")}
-            style={{ background: "var(--green-soft)", color: "var(--green)" }}><Phone size={15} /></button>
-          <div onClick={() => togglePanel("settings")} style={{ display: "flex", alignItems: "center", gap: 5, padding: "4px 10px", borderRadius: "var(--radius-full)", cursor: "pointer", fontSize: 11, fontWeight: 600, background: autoTr ? "var(--accent-soft)" : "var(--bg-tertiary)", border: `1px solid ${autoTr ? "var(--accent)" : "var(--border)"}`, color: autoTr ? "var(--accent)" : "var(--text-tertiary)" }}>
+            title={!isGroup ? t("chat.voiceCallTranslated") : t("chat.liveVoice")}
+            aria-label={!isGroup ? t("chat.voiceCall") : t("chat.liveVoice")}
+            style={{ background: "var(--green-soft)", color: "var(--green)" }}><Phone size={15} /></button>}
+          {isSelfChat ? <button onClick={() => togglePanel("settings")} className={`icon-btn chat-touch-target${rightPanel === "settings" ? " active" : ""}`} title={t("settings.title")} aria-label={t("settings.title")}><Settings size={15} /></button> : <div onClick={() => togglePanel("settings")} style={{ display: "flex", alignItems: "center", gap: 5, padding: "4px 10px", borderRadius: "var(--radius-full)", cursor: "pointer", fontSize: 11, fontWeight: 600, background: autoTr ? "var(--accent-soft)" : "var(--bg-tertiary)", border: `1px solid ${autoTr ? "var(--accent)" : "var(--border)"}`, color: autoTr ? "var(--accent)" : "var(--text-tertiary)" }}>
             <Globe size={12} /> {rl?.flag} {rl && t.langName(rl.code)}
-          </div>
+          </div>}
         </div>
 
         {/* I — Pinned messages banner */}

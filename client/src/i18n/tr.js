@@ -441,6 +441,8 @@ export default {
   "settings.clearChat": "Sohbeti temizle (yalnızca benim için)",
   "settings.removing": "Kaldırılıyor…",
   "settings.deleteChat": "Sohbeti sil (listemden kaldır)",
+  "settings.removeFromList": "Listeden kaldır",
+  "settings.confirmRemoveSaved": "Kayıtlı mesajlar listeden kaldırılsın mı? Mesajlar silinmez; alttaki \"Kayıtlı mesajlar\" düğmesiyle yine açabilirsiniz.",
 
   "timer.off": "Kapalı",
   "timer.s30": "30 saniye",

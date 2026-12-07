@@ -72,7 +72,7 @@ export default function ChatSettings({ chat, onClose }) {
   };
 
   const handleDeleteChat = async () => {
-    if (!confirm(t("settings.confirmRemove"))) return;
+    if (!confirm(t(isSelfChat ? "settings.confirmRemoveSaved" : "settings.confirmRemove"))) return;
     setChatActionLoading("delete");
     try {
       await deleteLocalChat(chat.id);
@@ -369,6 +369,8 @@ export default function ChatSettings({ chat, onClose }) {
           </button>
         </div>
 
+        {/* Saved Messages: nothing to translate, and messages never disappear */}
+        {!isSelfChat && <>
         {/* Persistent language selection */}
         <div style={{ margin: "16px 0", padding: 16, background: "var(--surface-raised)", border: "1px solid var(--border)", borderRadius: "var(--radius-lg)" }}>
           <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>{t("settings.receiveIn")}</div>
@@ -409,6 +411,7 @@ export default function ChatSettings({ chat, onClose }) {
             <div style={{ width: 18, height: 18, borderRadius: "50%", background: "white", position: "absolute", top: 2, left: bilingual ? 22 : 2, transition: "left 0.2s ease" }} />
           </button>
         </div>
+        </>}
 
         {/* Group members + admin */}
         {isGroup && chat.members && (
@@ -491,8 +494,8 @@ export default function ChatSettings({ chat, onClose }) {
           </button>
         </div>
 
-        {/* Pack E: Disappearing Messages */}
-        <div style={{ marginTop: 16, padding: "12px 16px", background: "var(--surface-raised)", border: "1px solid var(--border)", borderRadius: "var(--radius-lg)" }}>
+        {/* Pack E: Disappearing Messages (never in Saved Messages) */}
+        {!isSelfChat && <div style={{ marginTop: 16, padding: "12px 16px", background: "var(--surface-raised)", border: "1px solid var(--border)", borderRadius: "var(--radius-lg)" }}>
           <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 8, display: "flex", alignItems: "center", gap: 6, color: "var(--text-secondary)" }}>
             <Timer size={13} /> {t("settings.disappearing")}
           </div>
@@ -512,7 +515,7 @@ export default function ChatSettings({ chat, onClose }) {
               {t("settings.disappearAfter", { time: TIMER_OPTIONS.some(o => o.value === disappearingTimer) ? t(`timer.${TIMER_OPTIONS.find(o => o.value === disappearingTimer).key}`) : `${disappearingTimer}s` })}
             </div>
           )}
-        </div>
+        </div>}
 
         {/* Pack F: Chat Theme */}
         <div style={{ marginTop: 16, padding: "12px 16px", background: "var(--surface-raised)", border: "1px solid var(--border)", borderRadius: "var(--radius-lg)" }}>
@@ -566,7 +569,7 @@ export default function ChatSettings({ chat, onClose }) {
               opacity: chatActionLoading === "delete" ? 0.6 : 1,
             }}
           >
-            <Trash2 size={14} /> {chatActionLoading === "delete" ? t("settings.removing") : t("settings.deleteChat")}
+            <Trash2 size={14} /> {chatActionLoading === "delete" ? t("settings.removing") : t(isSelfChat ? "settings.removeFromList" : "settings.deleteChat")}
           </button>
         </div>
       </div>

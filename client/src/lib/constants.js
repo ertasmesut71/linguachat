@@ -69,6 +69,8 @@ export function getAvatarGradient(str) {
 export function getInitials(name) {
   if (!name) return "?";
   const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0][0].toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  // Whole characters, not UTF-16 halves: an emoji's half shows as "�".
+  const first = (s) => Array.from(s)[0] || "";
+  if (parts.length === 1) return first(parts[0]).toUpperCase();
+  return (first(parts[0]) + first(parts[parts.length - 1])).toUpperCase();
 }

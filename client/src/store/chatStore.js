@@ -10,6 +10,7 @@ let expiryTimer = null;
 export const useChatStore = create((set, get) => ({
   chats: [],
   archivedChats: [],
+  savedChat: null, // Saved Messages opened with the button (may be missing from the list)
   activeChatId: null,
   messages: {},
   typingUsers: {},
@@ -97,6 +98,9 @@ export const useChatStore = create((set, get) => ({
         const p = { ...s.pendingMessages }; delete p[tempId];
         return { messages: msgs, chats, pendingMessages: p, voiceSending: false };
       });
+      // First message in Saved Messages opened with the button: the server now lists it
+      // (unless it was removed from the list).
+      if (get().savedChat?.id === message.chatId && !get().chats.some((c) => c.id === message.chatId)) get().fetchChats();
     });
 
     socket.on("message:status", ({ messageId, chatId, status, bulk }) => {
@@ -474,7 +478,8 @@ export const useChatStore = create((set, get) => ({
   getActiveChat: () => {
     const s = get();
     // Fix C: also check archivedChats in store for chats opened from archived view
-    return s.chats.find((c) => c.id === s.activeChatId) || s.archivedChats?.find((c) => c.id === s.activeChatId) || null;
+    return s.chats.find((c) => c.id === s.activeChatId) || s.archivedChats?.find((c) => c.id === s.activeChatId)
+      || (s.savedChat?.id === s.activeChatId ? s.savedChat : null);
   },
   getChatMessages: () => get().messages[get().activeChatId] || [],
   getUserStatus: (uid) => get().onlineUsers[uid] || "offline",
@@ -672,13 +677,12 @@ export const useChatStore = create((set, get) => ({
 
   // ═══ PACK H: SAVED MESSAGES (SELF-CHAT) ═══
 
+  // Opens Saved Messages without adding it to the chat list: the server lists it
+  // only when it has messages and was not removed from the list.
   openSavedMessages: async () => {
     const d = await api.post("/chats/self");
     const chat = d.data.chat;
-    set((s) => ({
-      chats: s.chats.some((c) => c.id === chat.id) ? s.chats : [chat, ...s.chats],
-      activeChatId: chat.id,
-    }));
+    set({ savedChat: chat, activeChatId: chat.id });
     get().fetchMessages(chat.id);
     get().fetchMySettings(chat.id);
     socket.openChat(chat.id);

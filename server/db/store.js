@@ -1,6 +1,7 @@
 const { PrismaClient } = require("@prisma/client");
 const { normalizePhone } = require("../utils/phone");
 const { publicUser: stripPrivate } = require("../utils/publicUser");
+const { isSavedMessagesChat } = require("../utils/savedMessages");
 
 const prisma = new PrismaClient({
   log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
@@ -492,8 +493,9 @@ const store = {
     let expiresAt = data.expiresAt || null;
     if (!expiresAt && data.chatId) {
       try {
-        const chat = await prisma.chat.findUnique({ where: { id: data.chatId }, select: { disappearingTimer: true } });
-        if (chat?.disappearingTimer) {
+        const chat = await prisma.chat.findUnique({ where: { id: data.chatId }, select: { disappearingTimer: true, type: true, name: true, createdBy: true } });
+        // Saved messages never disappear, even if a timer was set on the chat earlier.
+        if (chat?.disappearingTimer && !isSavedMessagesChat(chat)) {
           expiresAt = new Date(Date.now() + chat.disappearingTimer * 1000);
         }
       } catch { /* ignore — non-critical */ }

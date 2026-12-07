@@ -94,9 +94,7 @@ export default function ChatList({ searchQuery, onSelect, filter = "all", chatLi
         const status = otherUser
           ? onlineUsers[otherUser.id] || otherUser.status
           : null;
-        const userForAvatar = isSelfChat
-          ? { id: "saved", displayName: "📌", status: "online" }
-          : isGroup
+        const userForAvatar = isGroup
           ? { id: chat.id, displayName: chat.name || "G", status: "online" }
           : otherUser
           ? { ...otherUser, status }
@@ -171,7 +169,11 @@ export default function ChatList({ searchQuery, onSelect, filter = "all", chatLi
                 e.currentTarget.style.background = "transparent";
             }}
           >
-            <Avatar user={userForAvatar} size={46} showStatus={!isGroup} />
+            {isSelfChat ? (
+              <div aria-hidden="true" style={{ width: 46, height: 46, borderRadius: "50%", flexShrink: 0, background: "linear-gradient(135deg, var(--accent), #7c3aed)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 }}>📌</div>
+            ) : (
+              <Avatar user={userForAvatar} size={46} showStatus={!isGroup} />
+            )}
             <div style={{ flex: 1, minWidth: 0 }}>
               <div
                 style={{ display: "flex", alignItems: "center", gap: 6 }}

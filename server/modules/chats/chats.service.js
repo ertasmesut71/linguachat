@@ -1,5 +1,6 @@
 const store = require("../../db/store");
 const ApiError = require("../../utils/ApiError");
+const { SAVED_MESSAGES_NAME, isSavedMessagesChat } = require("../../utils/savedMessages");
 
 class ChatsService {
   async findOrCreateDirectChat(userId, otherUserId) {
@@ -157,7 +158,11 @@ class ChatsService {
     return store.getChatMembers(chatId);
   }
 
-  async listUserChats(userId, { includeArchived = false } = {}) { return store.listUserChats(userId, { includeArchived }); }
+  async listUserChats(userId, { includeArchived = false } = {}) {
+    const chats = await store.listUserChats(userId, { includeArchived });
+    // Empty Saved Messages stays out of the list; the button under the list opens it.
+    return chats.filter((c) => !(isSavedMessagesChat(c) && !c.lastMessage));
+  }
 
   async getChatById(chatId, userId) {
     const chat = await store.findChatById(chatId);
@@ -181,6 +186,10 @@ class ChatsService {
       const isManager = membership.role === "owner" || membership.role === "admin";
       if (current?.type === "group" && !isManager) {
         throw ApiError.forbidden("Only the group owner or an admin can change disappearing messages");
+      }
+      // Saved messages never disappear.
+      if (data.disappearingTimer && isSavedMessagesChat(current)) {
+        throw ApiError.badRequest("Saved messages do not disappear");
       }
       allowed.disappearingTimer = data.disappearingTimer;
     }
@@ -257,7 +266,7 @@ class ChatsService {
     }
     const chat = await store.createChat({
       type: "direct",
-      name: "Saved Messages",
+      name: SAVED_MESSAGES_NAME,
       createdBy: userId,
     });
     const me = await store.findUserById(userId);
