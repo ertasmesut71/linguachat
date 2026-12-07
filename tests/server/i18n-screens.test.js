@@ -68,6 +68,13 @@ const AREAS = {
     "client/src/store/authStore.js",
     "client/src/hooks/useForm.js",
   ],
+  "(e) call screens and notices": [
+    "client/src/components/call/CallOverlay.jsx",
+    "client/src/components/chat/LiveVoice.jsx",
+    "client/src/store/callStore.js",
+    "client/src/api/client.js",
+    "client/src/components/ErrorBoundary.jsx",
+  ],
 };
 
 describe("6b: no hard-coded interface text", () => {

@@ -55,6 +55,7 @@ function findHardcodedText(source) {
     if (/^[a-z0-9_.:/-]+$/.test(s) || /^[A-Z0-9_]+$/.test(s)) continue; // code values: "image/png", "GET"
     if (/var\(|\dpx|rgba?\(|cubic-bezier|solid |\bauto\b|^(flex|none|block|center|inline|pointer|hidden|nowrap)/.test(s)) continue;
     if (/\d(\.\d+)?(s|ms|deg)\b|\b(ease|ease-in|ease-out|linear|infinite)\b|[a-z-]+\(\d/.test(s)) continue; // CSS animation / filter
+    if (/,\s*(sans-serif|serif|monospace)$/.test(s)) continue; // CSS font-family list
     if (!/^[^a-z]*[A-ZÇĞİÖŞÜ]|\s/.test(s)) continue; // a single lowercase word is a code value
     hits.push({ line: lineOf(src, m.index), text: `${m[1]} ${m[2]}${s}${m[2]}` });
   }

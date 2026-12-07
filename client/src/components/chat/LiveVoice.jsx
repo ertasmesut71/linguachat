@@ -4,6 +4,7 @@ import { useAuthStore } from "../../store/authStore";
 import { getLanguage } from "../../lib/constants";
 import socket from "../../api/socket";
 import { Mic, MicOff, X, Volume2, VolumeX, Globe } from "lucide-react";
+import { useT } from "../../i18n";
 
 const SpeechRecognition = typeof window !== "undefined"
   ? window.SpeechRecognition || window.webkitSpeechRecognition
@@ -17,6 +18,7 @@ const isSafari = typeof navigator !== "undefined" &&
   /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
 const isIOS = typeof navigator !== "undefined" &&
   /iPad|iPhone|iPod/.test(navigator.userAgent);
+const iosWithoutHttps = isIOS && typeof window !== "undefined" && window.location.protocol !== "https:";
 
 /**
  * Map language codes to BCP-47 for SpeechRecognition.
@@ -29,6 +31,7 @@ const SPEECH_LANG_MAP = {
 
 // autoStart: start listening right away (used when a call is accepted).
 export default function LiveVoice({ chatId, onClose, autoStart = false }) {
+  const t = useT();
   const me = useAuthStore((s) => s.user);
   const { getActiveChat, onlineUsers } = useChatStore();
   const chat = getActiveChat();
@@ -100,13 +103,13 @@ export default function LiveVoice({ chatId, onClose, autoStart = false }) {
 
   const startListening = useCallback(() => {
     if (!SpeechRecognition) {
-      setError("Speech recognition is not supported in this browser. Try Chrome or Edge.");
+      setError(t("live.unsupported"));
       return;
     }
 
     // E13 — iOS requires HTTPS for mic access
     if (isIOS && window.location.protocol !== "https:") {
-      setError("iOS requires HTTPS for microphone access. Please use a secure connection.");
+      setError(t("live.iosHttps"));
       return;
     }
 
@@ -128,11 +131,11 @@ export default function LiveVoice({ chatId, onClose, autoStart = false }) {
       let finalTranscript = "";
 
       for (let i = event.resultIndex; i < event.results.length; i++) {
-        const t = event.results[i][0].transcript;
+        const text = event.results[i][0].transcript;
         if (event.results[i].isFinal) {
-          finalTranscript += t;
+          finalTranscript += text;
         } else {
-          interimTranscript += t;
+          interimTranscript += text;
         }
       }
 
@@ -149,9 +152,9 @@ export default function LiveVoice({ chatId, onClose, autoStart = false }) {
 
     recognition.onerror = (event) => {
       if (event.error === "not-allowed") {
-        setError("Microphone permission denied. Check your browser settings.");
+        setError(t("live.micDenied"));
       } else if (event.error !== "no-speech" && event.error !== "aborted") {
-        setError(`Speech error: ${event.error}`);
+        setError(t("live.speechError", { error: event.error }));
       }
     };
 
@@ -164,7 +167,7 @@ export default function LiveVoice({ chatId, onClose, autoStart = false }) {
         restartCountRef.current += 1;
         try { recognition.start(); } catch {}
       } else if (isActive && restartCountRef.current >= MAX_AUTO_RESTARTS) {
-        setError("Speech session ended — restart limit reached. Tap the mic to start again.");
+        setError(t("live.restartLimit"));
         setIsListening(false);
         setIsActive(false);
       }
@@ -229,17 +232,17 @@ export default function LiveVoice({ chatId, onClose, autoStart = false }) {
         width: 40, height: 40, borderRadius: "50%", border: "none",
         background: "rgba(255,255,255,0.1)", color: "white",
         cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
-      }}><X size={20} /></button>
+      }} aria-label={t("common.close")}><X size={20} /></button>
 
       {/* Header */}
       <div style={{ textAlign: "center", marginBottom: 32 }}>
         <div style={{ fontSize: 22, fontWeight: 700, color: "white", marginBottom: 4 }}>
-          Live Voice Translation
+          {t("live.title")}
         </div>
         <div style={{ fontSize: 13, color: "rgba(255,255,255,0.5)" }}>
-          {otherUser ? `With ${otherUser.displayName}` : chat?.name || "Conversation"}
+          {otherUser ? t("live.with", { name: otherUser.displayName }) : chat?.name || t("live.conversation")}
           <span style={{ margin: "0 8px" }}>·</span>
-          <Globe size={12} style={{ verticalAlign: -1 }} /> {getLanguage(myLang)?.flag} {getLanguage(myLang)?.name}
+          <Globe size={12} style={{ verticalAlign: -1 }} /> {getLanguage(myLang)?.flag} {t.langName(getLanguage(myLang)?.code)}
         </div>
       </div>
 
@@ -288,10 +291,8 @@ export default function LiveVoice({ chatId, onClose, autoStart = false }) {
           borderRadius: 10, padding: "8px 14px", maxWidth: "85%",
           textAlign: "center", marginBottom: 12, fontSize: 12, color: "var(--yellow)", lineHeight: 1.5,
         }}>
-          ⚠ Safari has limited speech recognition — it may pause between sentences and interim results
-          may not appear.{isIOS && window.location.protocol !== "https:" && " iOS also requires HTTPS for mic access."}
-          {" "}For the best experience, use Chrome or Edge.
-          Receiving translated subtitles from others works normally.
+          {t("live.safariWarning")}{iosWithoutHttps && <> {t("live.iosHttpsShort")}</>}
+          {" "}{t("live.safariAdvice")}
         </div>
       )}
 
@@ -310,7 +311,7 @@ export default function LiveVoice({ chatId, onClose, autoStart = false }) {
           background: ttsEnabled ? "rgba(255,255,255,0.15)" : "rgba(255,255,255,0.05)",
           color: ttsEnabled ? "white" : "rgba(255,255,255,0.3)",
           cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
-        }} title={ttsEnabled ? "Mute TTS" : "Enable TTS"}>
+        }} title={ttsEnabled ? t("live.ttsOff") : t("live.ttsOn")}>
           {ttsEnabled ? <Volume2 size={20} /> : <VolumeX size={20} />}
         </button>
 
@@ -332,13 +333,13 @@ export default function LiveVoice({ chatId, onClose, autoStart = false }) {
           width: 48, height: 48, borderRadius: "50%", border: "none",
           background: "var(--red)", color: "white",
           cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
-        }} title="End voice session">
+        }} title={t("live.end")}>
           <X size={20} />
         </button>
       </div>
 
       <div style={{ marginTop: 16, fontSize: 12, color: "rgba(255,255,255,0.3)", textAlign: "center" }}>
-        {isListening ? "Listening... speak naturally" : "Tap the microphone to start speaking"}
+        {isListening ? t("live.listening") : t("live.tapMic")}
       </div>
 
       <style>{`

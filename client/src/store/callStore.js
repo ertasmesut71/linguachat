@@ -3,6 +3,7 @@ import socket from "../api/socket";
 import { useChatStore } from "./chatStore";
 import { useAuthStore } from "./authStore";
 import { startRingtone, startRingback, stopTones } from "../lib/callTones";
+import { t, errorText } from "../i18n";
 
 /**
  * One-to-one call state (translated voice call, step 1). Server events:
@@ -79,8 +80,9 @@ export const useCallStore = create((set, get) => {
         const { call } = get();
         const mine = call && ((p.clientRef && p.clientRef === call.clientRef) || (p.callId && p.callId === call.callId));
         if (!mine) return;
-        if (call.status === "active") { toast(p.error); return; }
-        finishLocal({ reason: "error", message: p.error });
+        const message = errorText(p.code, t("call.failed"));
+        if (call.status === "active") { toast(message); return; }
+        finishLocal({ reason: "error", message });
       });
       socket.on("call:incoming", (p) => {
         if (get().call) return;
@@ -111,7 +113,7 @@ export const useCallStore = create((set, get) => {
 
     startCall(chatId) {
       if (get().call) return;
-      if (!socket.isConnected) { toast("Bağlantı yok — arama başlatılamadı."); return; }
+      if (!socket.isConnected) { toast(t("call.noConnection")); return; }
       const clientRef = newRef();
       clearTimeout(endedTimer);
       set({ ended: null, call: { callId: null, chatId, role: "caller", status: "outgoing", peer: peerOf(chatId), clientRef } });

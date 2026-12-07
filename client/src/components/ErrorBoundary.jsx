@@ -1,4 +1,5 @@
 import React from "react";
+import { t } from "../i18n";
 
 export default class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -51,7 +52,7 @@ export default class ErrorBoundary extends React.Component {
                 marginBottom: 8,
               }}
             >
-              Something went wrong
+              {t("common.error")}
             </h2>
             <p
               style={{
@@ -61,8 +62,7 @@ export default class ErrorBoundary extends React.Component {
                 marginBottom: 24,
               }}
             >
-              Interlisan encountered an unexpected error. Your messages are safe
-              — try refreshing the page.
+              {t("crash.text")}
             </p>
 
             {this.state.error && (
@@ -106,7 +106,7 @@ export default class ErrorBoundary extends React.Component {
                   fontFamily: "inherit",
                 }}
               >
-                Try Again
+                {t("common.tryAgain")}
               </button>
               <button
                 onClick={this.handleReload}
@@ -122,7 +122,7 @@ export default class ErrorBoundary extends React.Component {
                   fontFamily: "inherit",
                 }}
               >
-                Reload Page
+                {t("crash.reload")}
               </button>
             </div>
           </div>

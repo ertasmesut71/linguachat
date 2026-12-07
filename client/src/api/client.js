@@ -159,7 +159,7 @@ async function handleTokenRefresh(originalEndpoint, originalOptions) {
     if (!refreshResponse.ok) {
       clearTokens();
       window.location.href = "/login";
-      throw { status: 401, message: "Session expired. Please log in again." };
+      throw { status: 401, code: "SESSION_EXPIRED", message: errorText("SESSION_EXPIRED") };
     }
 
     const refreshData = await refreshResponse.json();
