@@ -3,6 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import api, { setAccessToken } from "../api/client";
 import { useAuthStore } from "../store/authStore";
+import { useT, splitSlot } from "../i18n";
+import AuthLangSwitch from "../components/ui/AuthLangSwitch";
 
 const POLL_INTERVAL_MS = 2000;
 
@@ -24,6 +26,7 @@ const POLL_INTERVAL_MS = 2000;
  * Cleanup: clears the poll interval on unmount.
  */
 export default function QRLoginPage() {
+  const t = useT();
   const navigate = useNavigate();
   const [pairing, setPairing] = useState(null);     // { code, nonce, expiresAt }
   const [error, setError] = useState(null);
@@ -51,7 +54,7 @@ export default function QRLoginPage() {
         setStatus("waiting");
       } catch (err) {
         if (!mounted) return;
-        setError(err?.message || "Could not start QR login session");
+        setError(err?.message || t("qr.startFailed"));
         setStatus("error");
       }
     };
@@ -95,8 +98,9 @@ export default function QRLoginPage() {
         if (cancelledRef.current) return;
         // Stop polling on terminal errors (expired, consumed, etc).
         if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
-        const msg = err?.message || "QR session error";
-        if (/expired|completed|consumed/i.test(msg)) {
+        // Match the server's own (English) message; err.message may be translated.
+        const msg = err?.message || t("qr.sessionError");
+        if (/expired|completed|consumed/i.test(err?.serverMessage || msg)) {
           setStatus("expired");
         } else {
           setError(msg);
@@ -119,15 +123,18 @@ export default function QRLoginPage() {
     window.location.reload();
   }, []);
 
+  const [step3Before, step3After] = splitSlot(t("qr.step3"), "action");
+
   return (
     <div className="auth-page">
+      <AuthLangSwitch />
       <div className="auth-card" style={{ maxWidth: 420 }}>
         <div className="auth-header" style={{ textAlign: "center" }}>
           <h1 style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-0.5px" }}>
             🌐 Interlisan
           </h1>
           <p style={{ color: "var(--text-tertiary)", fontSize: 13, marginTop: 4 }}>
-            Sign in with QR code
+            {t("qr.subtitle")}
           </p>
         </div>
 
@@ -135,7 +142,7 @@ export default function QRLoginPage() {
           <div style={{ textAlign: "center", padding: "32px 0" }}>
             <div className="spinner spinner-md" style={{ margin: "0 auto" }} />
             <p style={{ marginTop: 12, fontSize: 13, color: "var(--text-secondary)" }}>
-              Generating secure QR code…
+              {t("qr.generating")}
             </p>
           </div>
         )}
@@ -154,7 +161,7 @@ export default function QRLoginPage() {
 
             <div style={{ textAlign: "center", marginTop: 8 }}>
               <div style={{ fontSize: 12, color: "var(--text-tertiary)", marginBottom: 4 }}>
-                Or enter this code manually on your phone
+                {t("qr.manual")}
               </div>
               <div style={{
                 fontFamily: "var(--font-mono)",
@@ -176,9 +183,9 @@ export default function QRLoginPage() {
               fontSize: 12, color: "var(--text-secondary)",
               marginTop: 18, paddingLeft: 22, lineHeight: 1.7,
             }}>
-              <li>Open Interlisan on your phone (already signed in).</li>
-              <li>Tap <strong>Sign in via QR code</strong> on the login screen, or scan this QR with your camera.</li>
-              <li>On your phone, confirm the code matches and tap <strong>Approve</strong>.</li>
+              <li>{t("qr.step1")}</li>
+              <li>{t("qr.step2")}</li>
+              <li>{step3Before}<strong>{t("qr.approve")}</strong>{step3After}</li>
             </ol>
 
             {status === "approved" && (
@@ -187,7 +194,7 @@ export default function QRLoginPage() {
                 background: "var(--green-soft)", color: "var(--green)",
                 borderRadius: "var(--radius-md)", fontSize: 13, fontWeight: 600,
               }}>
-                ✓ Approved — signing you in…
+                {t("qr.approved")}
               </div>
             )}
           </>
@@ -197,14 +204,14 @@ export default function QRLoginPage() {
           <div style={{ textAlign: "center", padding: "24px 0" }}>
             <div style={{ fontSize: 36, marginBottom: 8 }}>⌛</div>
             <p style={{ fontSize: 14, color: "var(--text-secondary)" }}>
-              This QR code has expired or was already used.
+              {t("qr.expired")}
             </p>
             <button
               onClick={handleRefresh}
               className="btn btn-primary"
               style={{ marginTop: 12 }}
             >
-              Generate new QR code
+              {t("qr.newCode")}
             </button>
           </div>
         )}
@@ -216,16 +223,16 @@ export default function QRLoginPage() {
               background: "var(--red-soft)", border: "1px solid var(--red)",
               borderRadius: "var(--radius-md)", color: "var(--red)", fontSize: 13,
             }}>
-              {error || "Something went wrong"}
+              {error || t("common.error")}
             </div>
             <button onClick={handleRefresh} className="btn btn-primary">
-              Try again
+              {t("common.tryAgain")}
             </button>
           </div>
         )}
 
         <div style={{ textAlign: "center", marginTop: 18, fontSize: 13 }}>
-          <Link to="/login" style={{ color: "var(--accent)" }}>← Back to login</Link>
+          <Link to="/login" style={{ color: "var(--accent)" }}>← {t("forgot.backToLogin")}</Link>
         </div>
       </div>
     </div>

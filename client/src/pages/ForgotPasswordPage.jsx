@@ -3,8 +3,11 @@ import { useEffect, useState } from "react";
 const RESEND_SECONDS = 60;
 import { Link, useNavigate } from "react-router-dom";
 import api from "../api/client";
+import { useT, splitSlot } from "../i18n";
+import AuthLangSwitch from "../components/ui/AuthLangSwitch";
 
 export default function ForgotPasswordPage() {
+  const t = useT();
   const navigate = useNavigate();
   const [method, setMethod] = useState("email"); // "email" | "phone"
 
@@ -26,8 +29,8 @@ export default function ForgotPasswordPage() {
 
   useEffect(() => {
     if (resendIn <= 0) return undefined;
-    const t = setTimeout(() => setResendIn((s) => s - 1), 1000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setResendIn((s) => s - 1), 1000);
+    return () => clearTimeout(timer);
   }, [resendIn]);
 
   const switchMethod = (m) => { setMethod(m); setError(null); };
@@ -42,7 +45,7 @@ export default function ForgotPasswordPage() {
       // Dev convenience: the server returns the token in non-production env
       if (res.dev?.token) setDevToken(res.dev.token);
     } catch (err) {
-      setError(err?.message || "Something went wrong");
+      setError(err?.message || t("common.error"));
     }
     setLoading(false);
   };
@@ -50,7 +53,7 @@ export default function ForgotPasswordPage() {
   const handleSmsRequest = async (e) => {
     e.preventDefault();
     setError(null);
-    if (phone.replace(/[^\d]/g, "").length < 7) { setError("Enter a valid phone number with country code"); return; }
+    if (phone.replace(/[^\d]/g, "").length < 7) { setError(t("auth.invalidPhone")); return; }
     setLoading(true);
     try {
       // Same answer for every number (no enumeration); no dev code is returned.
@@ -58,7 +61,7 @@ export default function ForgotPasswordPage() {
       setSmsStep("code");
       setResendIn(RESEND_SECONDS);
     } catch (err) {
-      setError(err?.message || "Could not send the code");
+      setError(err?.message || t("forgot.sendFailed"));
     }
     setLoading(false);
   };
@@ -73,7 +76,7 @@ export default function ForgotPasswordPage() {
       setCode("");
       setResendIn(RESEND_SECONDS);
     } catch (err) {
-      setError(err?.message || "Could not send the code");
+      setError(err?.message || t("forgot.sendFailed"));
     }
     setLoading(false);
   };
@@ -83,16 +86,16 @@ export default function ForgotPasswordPage() {
   const handleSmsConfirm = async (e) => {
     e.preventDefault();
     setError(null);
-    if (code.length !== 6) { setError("Enter the 6-digit code"); return; }
-    if (newPassword.length < 8) { setError("Password must be at least 8 characters."); return; }
-    if (newPassword !== confirmPassword) { setError("Passwords do not match."); return; }
+    if (code.length !== 6) { setError(t("login.enterCode")); return; }
+    if (newPassword.length < 8) { setError(t("auth.passwordMin")); return; }
+    if (newPassword !== confirmPassword) { setError(t("auth.passwordMismatch")); return; }
     setLoading(true);
     try {
       await api.post("/auth/password-reset/sms/confirm", { phone: phone.trim(), code, newPassword });
       setSmsStep("done");
       setTimeout(() => navigate("/login"), 3000);
     } catch (err) {
-      setError(err?.message || "Reset failed. The code may have expired.");
+      setError(err?.message || t("forgot.resetFailed"));
     }
     setLoading(false);
   };
@@ -104,36 +107,38 @@ export default function ForgotPasswordPage() {
     fontFamily: "var(--font-sans)",
   });
 
+  const [sentBefore, sentAfter] = splitSlot(t("forgot.emailSent"), "email");
+
   return (
     <div className="auth-page">
+      <AuthLangSwitch />
       <div className="auth-card">
         <div className="auth-header">
           <h1 style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-0.5px" }}>
             🌐 Interlisan
           </h1>
           <p style={{ color: "var(--text-tertiary)", fontSize: 13, marginTop: 4 }}>
-            Reset your password
+            {t("forgot.subtitle")}
           </p>
         </div>
 
         {!submitted && smsStep === "phone" && (
           <div style={{ display: "flex", marginBottom: 16, borderBottom: "1px solid var(--border)" }}>
-            <button type="button" style={tabStyle(method === "email")} onClick={() => switchMethod("email")}>Email</button>
-            <button type="button" style={tabStyle(method === "phone")} onClick={() => switchMethod("phone")}>Phone (SMS)</button>
+            <button type="button" style={tabStyle(method === "email")} onClick={() => switchMethod("email")}>{t("register.email")}</button>
+            <button type="button" style={tabStyle(method === "phone")} onClick={() => switchMethod("phone")}>{t("forgot.tabPhone")}</button>
           </div>
         )}
 
         {method === "email" && (!submitted ? (
           <form onSubmit={handleSubmit}>
             <p style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.6, marginBottom: 16 }}>
-              Enter the email address you registered with. If an account exists,
-              you'll receive a password reset link.
+              {t("forgot.emailIntro")}
             </p>
-            <label className="form-label">Email</label>
+            <label className="form-label">{t("register.email")}</label>
             <input
               className="form-input"
               type="email"
-              placeholder="you@example.com"
+              placeholder={t("register.emailPlaceholder")}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -141,18 +146,17 @@ export default function ForgotPasswordPage() {
             />
             {error && <div className="form-error">{error}</div>}
             <button className="btn btn-primary" type="submit" disabled={loading} style={{ width: "100%", marginTop: 14 }}>
-              {loading ? "Sending…" : "Send Reset Link"}
+              {loading ? t("forgot.sending") : t("forgot.sendLink")}
             </button>
             <div style={{ textAlign: "center", marginTop: 16, fontSize: 13 }}>
-              <Link to="/login" style={{ color: "var(--accent)" }}>Back to login</Link>
+              <Link to="/login" style={{ color: "var(--accent)" }}>{t("forgot.backToLogin")}</Link>
             </div>
           </form>
         ) : (
           <div>
             <div style={{ textAlign: "center", marginBottom: 16, fontSize: 36 }}>✉️</div>
             <p style={{ fontSize: 14, color: "var(--text-secondary)", lineHeight: 1.6, textAlign: "center" }}>
-              If <strong>{email}</strong> is registered, a reset link has been
-              sent. Check your inbox and follow the instructions.
+              {sentBefore}<strong>{email}</strong>{sentAfter}
             </p>
 
             {devToken && (
@@ -162,16 +166,16 @@ export default function ForgotPasswordPage() {
                 fontSize: 12, wordBreak: "break-all",
               }}>
                 <div style={{ fontWeight: 600, marginBottom: 4, color: "var(--accent)" }}>
-                  Dev mode — reset link:
+                  {t("forgot.devLink")}
                 </div>
                 <Link to={`/reset-password?token=${encodeURIComponent(devToken)}`} style={{ color: "var(--accent)" }}>
-                  Click here to reset your password
+                  {t("forgot.devLinkClick")}
                 </Link>
               </div>
             )}
 
             <div style={{ textAlign: "center", marginTop: 20, fontSize: 13 }}>
-              <Link to="/login" style={{ color: "var(--accent)" }}>Back to login</Link>
+              <Link to="/login" style={{ color: "var(--accent)" }}>{t("forgot.backToLogin")}</Link>
             </div>
           </div>
         ))}
@@ -179,10 +183,9 @@ export default function ForgotPasswordPage() {
         {method === "phone" && smsStep === "phone" && (
           <form onSubmit={handleSmsRequest}>
             <p style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.6, marginBottom: 16 }}>
-              Enter the phone number on your account. If it is registered, we'll
-              send you a 6-digit code by SMS.
+              {t("forgot.phoneIntro")}
             </p>
-            <label className="form-label">Phone number</label>
+            <label className="form-label">{t("login.phone")}</label>
             <input
               className="form-input"
               type="tel"
@@ -194,10 +197,10 @@ export default function ForgotPasswordPage() {
             />
             {error && <div className="form-error">{error}</div>}
             <button className="btn btn-primary" type="submit" disabled={loading} style={{ width: "100%", marginTop: 14 }}>
-              {loading ? "Sending…" : "Send Code"}
+              {loading ? t("forgot.sending") : t("forgot.sendCode")}
             </button>
             <div style={{ textAlign: "center", marginTop: 16, fontSize: 13 }}>
-              <Link to="/login" style={{ color: "var(--accent)" }}>Back to login</Link>
+              <Link to="/login" style={{ color: "var(--accent)" }}>{t("forgot.backToLogin")}</Link>
             </div>
           </form>
         )}
@@ -214,13 +217,13 @@ export default function ForgotPasswordPage() {
               </strong>
               <button type="button" onClick={changeNumber}
                 style={{ background: "none", border: "none", color: "var(--accent)", cursor: "pointer", fontSize: 13, fontWeight: 600, whiteSpace: "nowrap", padding: 0 }}>
-                Numarayı değiştir
+                {t("forgot.changeNumber")}
               </button>
             </div>
             <p style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.6, marginBottom: 16 }}>
-              Numara kayıtlıysa kod birkaç saniye içinde gelir; gelmezse numarayı kontrol edin.
+              {t("forgot.codeHint")}
             </p>
-            <label className="form-label">6-digit code</label>
+            <label className="form-label">{t("forgot.code")}</label>
             <input
               className="form-input"
               type="text"
@@ -231,13 +234,13 @@ export default function ForgotPasswordPage() {
               onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
               autoFocus
             />
-            <label className="form-label" style={{ marginTop: 12 }}>New password</label>
+            <label className="form-label" style={{ marginTop: 12 }}>{t("auth.newPassword")}</label>
             <input className="form-input" type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
-            <label className="form-label" style={{ marginTop: 12 }}>Confirm new password</label>
+            <label className="form-label" style={{ marginTop: 12 }}>{t("auth.confirmNewPassword")}</label>
             <input className="form-input" type="password" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
             {error && <div className="form-error">{error}</div>}
             <button className="btn btn-primary" type="submit" disabled={loading} style={{ width: "100%", marginTop: 14 }}>
-              {loading ? "Saving…" : "Set New Password"}
+              {loading ? t("forgot.saving") : t("forgot.setPassword")}
             </button>
             <div style={{ textAlign: "center", marginTop: 16, fontSize: 13 }}>
               <button type="button" onClick={handleSmsResend} disabled={resendIn > 0 || loading}
@@ -246,7 +249,7 @@ export default function ForgotPasswordPage() {
                   color: resendIn > 0 ? "var(--text-tertiary)" : "var(--accent)",
                   cursor: resendIn > 0 || loading ? "default" : "pointer",
                 }}>
-                {resendIn > 0 ? `Tekrar gönder (${resendIn} sn)` : "Tekrar gönder"}
+                {resendIn > 0 ? t("forgot.resendIn", { seconds: resendIn }) : t("forgot.resend")}
               </button>
             </div>
           </form>
@@ -256,11 +259,10 @@ export default function ForgotPasswordPage() {
           <div style={{ textAlign: "center" }}>
             <div style={{ fontSize: 36, marginBottom: 12 }}>✅</div>
             <p style={{ fontSize: 14, color: "var(--text-secondary)", lineHeight: 1.6 }}>
-              Your password has been reset and all sessions were signed out.
-              Redirecting to login…
+              {t("forgot.done")}
             </p>
             <div style={{ marginTop: 16, fontSize: 13 }}>
-              <Link to="/login" style={{ color: "var(--accent)" }}>Go to login</Link>
+              <Link to="/login" style={{ color: "var(--accent)" }}>{t("auth.goToLogin")}</Link>
             </div>
           </div>
         )}

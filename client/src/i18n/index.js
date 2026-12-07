@@ -60,10 +60,39 @@ export function setUiLang(choice) {
   apply(valid || deviceLang());
 }
 
-/** Apply the signed-in user's saved choice (undefined = server did not send it: keep). */
+// A choice made on the sign-in / sign-up pages (TR | EN), waiting to be saved
+// to the profile once the user is signed in.
+const PENDING_KEY = "linguachat_ui_lang_pending";
+
+/** TR | EN switch on the signed-out pages: applies now, kept on this device. */
+export function chooseUiLangSignedOut(lang) {
+  if (!UI_LANGS.includes(lang)) return;
+  setUiLang(lang);
+  try { localStorage.setItem(PENDING_KEY, lang); } catch { /* in-memory only */ }
+}
+
+/**
+ * Apply the signed-in user's language (undefined = server did not send it: keep).
+ * A language saved in the profile wins. Without one, a choice made on the
+ * sign-in pages is applied and returned so the caller saves it to the profile.
+ */
 export function applyUserUiLang(uiLang) {
-  if (uiLang === undefined) return;
-  setUiLang(uiLang);
+  if (uiLang === undefined) return null;
+  let pending = null;
+  try {
+    pending = localStorage.getItem(PENDING_KEY);
+    localStorage.removeItem(PENDING_KEY);
+  } catch { /* nothing pending */ }
+  if (UI_LANGS.includes(uiLang)) { setUiLang(uiLang); return null; }
+  if (UI_LANGS.includes(pending)) { setUiLang(pending); return pending; }
+  setUiLang(null);
+  return null;
+}
+
+/** "{link}'ni okudum" → ["", "'ni okudum"]: put an element where {name} is. */
+export function splitSlot(text, name) {
+  const i = text.indexOf(`{${name}}`);
+  return i < 0 ? [text, ""] : [text.slice(0, i), text.slice(i + name.length + 2)];
 }
 
 export function hasKey(key) {

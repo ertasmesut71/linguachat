@@ -1,8 +1,11 @@
 import { useState } from "react";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import api from "../api/client";
+import { useT } from "../i18n";
+import AuthLangSwitch from "../components/ui/AuthLangSwitch";
 
 export default function ResetPasswordPage() {
+  const t = useT();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const tokenFromUrl = searchParams.get("token") || "";
@@ -16,9 +19,9 @@ export default function ResetPasswordPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
-    if (password.length < 8) { setError("Password must be at least 8 characters."); return; }
-    if (password !== confirm) { setError("Passwords do not match."); return; }
-    if (!tokenFromUrl) { setError("Missing reset token. Please use the link from your email."); return; }
+    if (password.length < 8) { setError(t("auth.passwordMin")); return; }
+    if (password !== confirm) { setError(t("auth.passwordMismatch")); return; }
+    if (!tokenFromUrl) { setError(t("reset.missingToken")); return; }
 
     setLoading(true);
     try {
@@ -26,41 +29,42 @@ export default function ResetPasswordPage() {
       setSuccess(true);
       setTimeout(() => navigate("/login"), 3000);
     } catch (err) {
-      setError(err?.message || "Reset failed. The link may have expired.");
+      setError(err?.message || t("reset.failed"));
     }
     setLoading(false);
   };
 
   return (
     <div className="auth-page">
+      <AuthLangSwitch />
       <div className="auth-card">
         <div className="auth-header">
           <h1 style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-0.5px" }}>
             🌐 Interlisan
           </h1>
           <p style={{ color: "var(--text-tertiary)", fontSize: 13, marginTop: 4 }}>
-            Choose a new password
+            {t("reset.subtitle")}
           </p>
         </div>
 
         {!success ? (
           <form onSubmit={handleSubmit}>
-            <label className="form-label">New password</label>
+            <label className="form-label">{t("auth.newPassword")}</label>
             <input
               className="form-input"
               type="password"
-              placeholder="At least 8 characters"
+              placeholder={t("auth.passwordPlaceholder")}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
               minLength={8}
               autoFocus
             />
-            <label className="form-label" style={{ marginTop: 10 }}>Confirm password</label>
+            <label className="form-label" style={{ marginTop: 10 }}>{t("auth.confirmPassword")}</label>
             <input
               className="form-input"
               type="password"
-              placeholder="Repeat your new password"
+              placeholder={t("reset.confirmPlaceholder")}
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
               required
@@ -68,21 +72,20 @@ export default function ResetPasswordPage() {
             />
             {error && <div className="form-error">{error}</div>}
             <button className="btn btn-primary" type="submit" disabled={loading} style={{ width: "100%", marginTop: 14 }}>
-              {loading ? "Resetting…" : "Reset Password"}
+              {loading ? t("reset.resetting") : t("reset.submit")}
             </button>
             <div style={{ textAlign: "center", marginTop: 16, fontSize: 13 }}>
-              <Link to="/login" style={{ color: "var(--accent)" }}>Back to login</Link>
+              <Link to="/login" style={{ color: "var(--accent)" }}>{t("forgot.backToLogin")}</Link>
             </div>
           </form>
         ) : (
           <div style={{ textAlign: "center" }}>
             <div style={{ fontSize: 36, marginBottom: 12 }}>✅</div>
             <p style={{ fontSize: 14, color: "var(--text-secondary)", lineHeight: 1.6 }}>
-              Your password has been reset successfully.
-              You'll be redirected to login in a few seconds…
+              {t("reset.done")}
             </p>
             <Link to="/login" className="btn btn-primary" style={{ marginTop: 16, display: "inline-block" }}>
-              Go to Login
+              {t("auth.goToLogin")}
             </Link>
           </div>
         )}

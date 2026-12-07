@@ -35,7 +35,10 @@ describe("Visible app name: Interlisan", () => {
       expect(fs.existsSync(path.join(ROOT, "client/public/icons", f))).toBe(true);
     }
     expect(read("client/index.html")).toContain('href="/icons/favicon-32.png"');
-    expect(read("client/src/pages/RegisterPage.jsx")).toContain("Join Interlisan");
+    // Sign-up title comes from the TR/EN dictionaries (i18n).
+    expect(read("client/src/pages/RegisterPage.jsx")).toContain('t("register.title")');
+    expect(read("client/src/i18n/en.js")).toContain('"register.title": "Join Interlisan"');
+    expect(read("client/src/i18n/tr.js")).toContain(`"register.title": "Interlisan'a katılın"`);
     expect(read("client/src/pages/KvkkPage.jsx")).toContain("Interlisan uygulaması kapsamında");
   });
 

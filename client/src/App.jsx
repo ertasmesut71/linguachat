@@ -16,9 +16,11 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import ErrorBoundary from "./components/ErrorBoundary";
 import Spinner from "./components/ui/Spinner";
 import KvkkPage from "./pages/KvkkPage";
-import { applyUserUiLang } from "./i18n";
+import { applyUserUiLang, useT } from "./i18n";
+import api from "./api/client";
 
 function AppInner() {
+  const t = useT();
   const { user, isLoading, initialize } = useAuthStore();
   const { initSocket, disconnectSocket, fetchChats } = useChatStore();
   const [toast, setToast] = useState(null);
@@ -26,7 +28,16 @@ function AppInner() {
   useEffect(() => { initialize(); }, [initialize]);
 
   // Interface language: the signed-in user's profile choice (null = device language).
-  useEffect(() => { if (user) applyUserUiLang(user.uiLang); }, [user?.id, user?.uiLang]);
+  // With none saved, a TR | EN choice made on the sign-in pages is saved to the profile.
+  useEffect(() => {
+    if (!user) return;
+    const toSave = applyUserUiLang(user.uiLang);
+    if (toSave) {
+      api.patch("/users/me/profile", { uiLang: toSave })
+        .then(() => useAuthStore.getState().setUser({ uiLang: toSave }))
+        .catch(() => { /* stays on this device; can be set again in the profile */ });
+    }
+  }, [user?.id, user?.uiLang]);
 
   useEffect(() => {
     if (user) { initSocket(); fetchChats(); }
@@ -48,7 +59,7 @@ function AppInner() {
     return (
       <div className="loading-page">
         <Spinner size="lg" />
-        <span className="loading-text">Loading Interlisan...</span>
+        <span className="loading-text">{t("app.loading")}</span>
       </div>
     );
   }

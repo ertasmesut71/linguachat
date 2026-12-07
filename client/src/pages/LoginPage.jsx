@@ -5,6 +5,7 @@ import { useForm } from "../hooks/useForm";
 import Spinner from "../components/ui/Spinner";
 import api, { setAccessToken } from "../api/client";
 import { useT } from "../i18n";
+import AuthLangSwitch from "../components/ui/AuthLangSwitch";
 
 export default function LoginPage() {
   const t = useT();
@@ -84,6 +85,7 @@ export default function LoginPage() {
     <div className="auth-page">
       <div className="auth-orb auth-orb-1" />
       <div className="auth-orb auth-orb-2" />
+      <AuthLangSwitch />
 
       <div className="auth-card">
         <img className="auth-logo-img" src="/icons/brand-logo-light.png" alt="Interlisan" width="224" height="56" />

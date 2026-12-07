@@ -5,8 +5,11 @@ import { useForm } from "../hooks/useForm";
 import LanguageSelect from "../components/ui/LanguageSelect";
 import Spinner from "../components/ui/Spinner";
 import api, { setAccessToken } from "../api/client";
+import { useT, splitSlot } from "../i18n";
+import AuthLangSwitch from "../components/ui/AuthLangSwitch";
 
 export default function RegisterPage() {
+  const t = useT();
   const navigate = useNavigate();
   const { register, error: authError, clearError } = useAuthStore();
   const [mode, setMode] = useState("sms"); // "email" | "phone" | "sms"
@@ -33,19 +36,19 @@ export default function RegisterPage() {
     },
     validate: (vals) => {
       const errs = {};
-      if (!vals.displayName.trim()) errs.displayName = "Display name is required";
-      else if (vals.displayName.trim().length > 100) errs.displayName = "Display name is too long";
+      if (!vals.displayName.trim()) errs.displayName = t("register.displayNameRequired");
+      else if (vals.displayName.trim().length > 100) errs.displayName = t("register.displayNameTooLong");
       if (mode === "email") {
-        if (!vals.email.trim()) errs.email = "Email is required";
-        else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(vals.email)) errs.email = "Invalid email address";
+        if (!vals.email.trim()) errs.email = t("register.emailRequired");
+        else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(vals.email)) errs.email = t("register.emailInvalid");
       } else {
-        if (!vals.phoneNumber.trim()) errs.phoneNumber = "Phone number is required";
-        else if (vals.phoneNumber.replace(/[^\d]/g, "").length < 7) errs.phoneNumber = "Phone number too short";
-        else if (vals.phoneNumber.replace(/[^\d]/g, "").length > 15) errs.phoneNumber = "Phone number too long";
+        if (!vals.phoneNumber.trim()) errs.phoneNumber = t("login.phoneRequired");
+        else if (vals.phoneNumber.replace(/[^\d]/g, "").length < 7) errs.phoneNumber = t("register.phoneTooShort");
+        else if (vals.phoneNumber.replace(/[^\d]/g, "").length > 15) errs.phoneNumber = t("register.phoneTooLong");
       }
-      if (!vals.password) errs.password = "Password is required";
-      else if (vals.password.length < 8) errs.password = "Password must be at least 8 characters";
-      if (vals.password && vals.confirmPassword !== vals.password) errs.confirmPassword = "Passwords do not match";
+      if (!vals.password) errs.password = t("login.passwordRequired");
+      else if (vals.password.length < 8) errs.password = t("auth.passwordMin");
+      if (vals.password && vals.confirmPassword !== vals.password) errs.confirmPassword = t("auth.passwordMismatch");
       return errs;
     },
     onSubmit: async (vals) => {
@@ -65,22 +68,22 @@ export default function RegisterPage() {
   // ─── SMS: request OTP ───
   const handleSmsRequest = async () => {
     const digits = smsPhone.replace(/[^\d]/g, "");
-    if (digits.length < 7) { setSmsError("Enter a valid phone number with country code"); return; }
+    if (digits.length < 7) { setSmsError(t("auth.invalidPhone")); return; }
     setSmsLoading(true); setSmsError(null); setSmsDevCode(null);
     try {
       const res = await api.post("/auth/otp/request", { phone: smsPhone.trim(), purpose: "signup" });
       if (res.data?.dev?.code) setSmsDevCode(res.data.dev.code);
       setSmsStep("code");
     } catch (err) {
-      setSmsError(err?.message || "Failed to send verification code");
+      setSmsError(err?.message || t("login.sendFailed"));
     }
     setSmsLoading(false);
   };
 
   // ─── SMS: verify OTP + create account ───
   const handleSmsVerify = async () => {
-    if (smsCode.length !== 6) { setSmsError("Enter the 6-digit code"); return; }
-    if (!smsName.trim()) { setSmsError("Display name is required"); return; }
+    if (smsCode.length !== 6) { setSmsError(t("login.enterCode")); return; }
+    if (!smsName.trim()) { setSmsError(t("register.displayNameRequired")); return; }
     setSmsLoading(true); setSmsError(null);
     try {
       const res = await api.post("/auth/otp/verify", {
@@ -92,10 +95,10 @@ export default function RegisterPage() {
         useAuthStore.setState({ user: res.data.user, error: null });
         navigate("/", { replace: true });
       } else {
-        setSmsError("Account created but no login token received");
+        setSmsError(t("register.noToken"));
       }
     } catch (err) {
-      setSmsError(err?.message || "Verification failed");
+      setSmsError(err?.message || t("login.verifyFailed"));
     }
     setSmsLoading(false);
   };
@@ -114,14 +117,24 @@ export default function RegisterPage() {
     </button>
   );
 
+  const [kvkkBefore, kvkkAfter] = splitSlot(t("register.kvkkAccept"), "link");
+  const kvkkLabel = (
+    <>
+      {kvkkBefore}
+      <a href="/kvkk" target="_blank" rel="noreferrer" style={{ color: "var(--accent)" }}>{t("register.kvkkLink")}</a>
+      {kvkkAfter}
+    </>
+  );
+
   return (
     <div className="auth-page">
       <div className="auth-orb auth-orb-1" />
       <div className="auth-orb auth-orb-2" />
+      <AuthLangSwitch />
       <div className="auth-card">
         <img className="auth-logo-img" src="/icons/brand-logo-light.png" alt="Interlisan" width="224" height="56" />
-        <h1 className="auth-title">Join Interlisan</h1>
-        <p className="auth-desc">Break language barriers, one chat at a time</p>
+        <h1 className="auth-title">{t("register.title")}</h1>
+        <p className="auth-desc">{t("register.subtitle")}</p>
 
         {displayError && (
           <div style={{
@@ -133,27 +146,27 @@ export default function RegisterPage() {
 
         {/* Mode toggle */}
         <div style={{ display: "flex", gap: 4, marginBottom: 14 }}>
-          {modeBtn("sms", "SMS Signup")}
-          {modeBtn("email", "Email")}
-          {modeBtn("phone", "Phone + Password")}
+          {modeBtn("sms", t("register.modeSms"))}
+          {modeBtn("email", t("register.modeEmail"))}
+          {modeBtn("phone", t("register.modePhone"))}
         </div>
 
         {/* ═══ SMS PASSWORDLESS ═══ */}
         {mode === "sms" && smsStep === "phone" && (
           <div>
             <div className="form-group">
-              <label className="form-label" htmlFor="smsPhone">Phone Number</label>
+              <label className="form-label" htmlFor="smsPhone">{t("login.phone")}</label>
               <input id="smsPhone" type="tel" className="form-input"
                 placeholder="+90 555 123 4567" value={smsPhone}
                 onChange={(e) => setSmsPhone(e.target.value)}
                 autoComplete="tel" autoFocus />
               <div style={{ fontSize: 11, color: "var(--text-tertiary)", marginTop: 4 }}>
-                Include country code. We'll send a 6-digit verification code.
+                {t("register.smsHint")}
               </div>
             </div>
             <button onClick={handleSmsRequest} disabled={smsLoading}
               className="btn btn-primary btn-block btn-lg" style={{ marginTop: 8 }}>
-              {smsLoading ? <><Spinner size="sm" /> Sending code...</> : "Send Verification Code"}
+              {smsLoading ? <><Spinner size="sm" /> {t("login.sendingCode")}</> : t("login.sendCode")}
             </button>
           </div>
         )}
@@ -161,7 +174,7 @@ export default function RegisterPage() {
         {mode === "sms" && smsStep === "code" && (
           <div>
             <div style={{ fontSize: 13, color: "var(--text-secondary)", marginBottom: 12, lineHeight: 1.5 }}>
-              Enter the 6-digit code sent to <strong>{smsPhone}</strong>
+              {t("login.codeSentTo")} <strong>{smsPhone}</strong>
             </div>
 
             {smsDevCode && (
@@ -170,7 +183,7 @@ export default function RegisterPage() {
                 border: "1px solid var(--accent)", borderRadius: "var(--radius-md)",
                 fontSize: 12, color: "var(--accent)", marginBottom: 12, textAlign: "center",
               }}>
-                Test mode — your code is: <strong style={{ fontSize: 16, letterSpacing: 2 }}>{smsDevCode}</strong>
+                {t("login.testCode")} <strong style={{ fontSize: 16, letterSpacing: 2 }}>{smsDevCode}</strong>
               </div>
             )}
 
@@ -182,39 +195,39 @@ export default function RegisterPage() {
             </div>
 
             <div className="form-group">
-              <label className="form-label" htmlFor="smsName">Display Name</label>
-              <input id="smsName" type="text" className="form-input" placeholder="Your name"
+              <label className="form-label" htmlFor="smsName">{t("register.displayName")}</label>
+              <input id="smsName" type="text" className="form-input" placeholder={t("register.displayNamePlaceholder")}
                 value={smsName} onChange={(e) => setSmsName(e.target.value)} autoComplete="name" />
             </div>
 
             <div className="form-group">
-              <label className="form-label" htmlFor="smsLang">Primary Language</label>
+              <label className="form-label" htmlFor="smsLang">{t("register.primaryLang")}</label>
               <LanguageSelect value={smsLang} onChange={(e) => setSmsLang(e.target.value)} name="smsLang" />
               <div style={{ fontSize: 11, color: "var(--text-tertiary)", marginTop: 4 }}>
-                Messages will be translated into this language
+                {t("register.primaryLangHintSms")}
               </div>
             </div>
 
             <div style={{ display: "flex", alignItems: "flex-start", gap: 8, marginBottom: 12 }}>
               <input type="checkbox" id="kvkk-sms" checked={kvkkAccepted} onChange={e => setKvkkAccepted(e.target.checked)} style={{ marginTop: 3, cursor: "pointer" }} />
               <label htmlFor="kvkk-sms" style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.5, cursor: "pointer" }}>
-                <a href="/kvkk" target="_blank" rel="noreferrer" style={{ color: "var(--accent)" }}>KVKK Aydınlatma Metni</a>'ni okudum ve kabul ediyorum.
+                {kvkkLabel}
               </label>
             </div>
             <button onClick={handleSmsVerify}
               disabled={smsLoading || smsCode.length !== 6 || !smsName.trim() || !kvkkAccepted}
               className="btn btn-primary btn-block btn-lg" style={{ marginTop: 8 }}>
-              {smsLoading ? <><Spinner size="sm" /> Creating account...</> : "Verify & Create Account"}
+              {smsLoading ? <><Spinner size="sm" /> {t("register.creatingAccount")}</> : t("register.verifyCreate")}
             </button>
 
             <div style={{ display: "flex", justifyContent: "space-between", marginTop: 12 }}>
               <button onClick={() => { setSmsStep("phone"); setSmsCode(""); setSmsDevCode(null); setSmsError(null); }}
                 style={{ background: "none", border: "none", color: "var(--text-tertiary)", cursor: "pointer", fontFamily: "var(--font-sans)", fontSize: 12 }}>
-                ← Change number
+                {t("login.changeNumber")}
               </button>
               <button onClick={() => { setSmsCode(""); setSmsDevCode(null); handleSmsRequest(); }} disabled={smsLoading}
                 style={{ background: "none", border: "none", color: "var(--accent)", cursor: "pointer", fontFamily: "var(--font-sans)", fontSize: 12 }}>
-                Resend code
+                {t("login.resendCode")}
               </button>
             </div>
           </div>
@@ -224,24 +237,24 @@ export default function RegisterPage() {
         {(mode === "email" || mode === "phone") && (
           <form onSubmit={handleSubmit}>
             <div className="form-group">
-              <label className="form-label" htmlFor="displayName">Display Name</label>
+              <label className="form-label" htmlFor="displayName">{t("register.displayName")}</label>
               <input id="displayName" name="displayName" type="text" className="form-input"
-                placeholder="Your name" value={values.displayName}
+                placeholder={t("register.displayNamePlaceholder")} value={values.displayName}
                 onChange={handleChange} onBlur={handleBlur} autoComplete="name" autoFocus />
               {errors.displayName && <div className="form-error">{errors.displayName}</div>}
             </div>
 
             {mode === "email" ? (
               <div className="form-group">
-                <label className="form-label" htmlFor="email">Email</label>
+                <label className="form-label" htmlFor="email">{t("register.email")}</label>
                 <input id="email" name="email" type="email" className="form-input"
-                  placeholder="you@example.com" value={values.email}
+                  placeholder={t("register.emailPlaceholder")} value={values.email}
                   onChange={handleChange} onBlur={handleBlur} autoComplete="email" />
                 {errors.email && <div className="form-error">{errors.email}</div>}
               </div>
             ) : (
               <div className="form-group">
-                <label className="form-label" htmlFor="phoneNumber">Phone Number</label>
+                <label className="form-label" htmlFor="phoneNumber">{t("login.phone")}</label>
                 <input id="phoneNumber" name="phoneNumber" type="tel" className="form-input"
                   placeholder="+90 555 123 4567" value={values.phoneNumber}
                   onChange={handleChange} onBlur={handleBlur} autoComplete="tel" />
@@ -250,43 +263,43 @@ export default function RegisterPage() {
             )}
 
             <div className="form-group">
-              <label className="form-label" htmlFor="password">Password</label>
+              <label className="form-label" htmlFor="password">{t("login.password")}</label>
               <input id="password" name="password" type="password" className="form-input"
-                placeholder="Min. 8 characters" value={values.password}
+                placeholder={t("auth.passwordPlaceholder")} value={values.password}
                 onChange={handleChange} onBlur={handleBlur} autoComplete="new-password" />
               {errors.password && <div className="form-error">{errors.password}</div>}
             </div>
 
             <div className="form-group">
-              <label className="form-label" htmlFor="confirmPassword">Confirm Password</label>
+              <label className="form-label" htmlFor="confirmPassword">{t("auth.confirmPassword")}</label>
               <input id="confirmPassword" name="confirmPassword" type="password" className="form-input"
-                placeholder="Repeat your password" value={values.confirmPassword}
+                placeholder={t("auth.confirmPlaceholder")} value={values.confirmPassword}
                 onChange={handleChange} onBlur={handleBlur} autoComplete="new-password" />
               {errors.confirmPassword && <div className="form-error">{errors.confirmPassword}</div>}
             </div>
 
             <div className="form-group">
-              <label className="form-label" htmlFor="primaryLang">Primary Language</label>
+              <label className="form-label" htmlFor="primaryLang">{t("register.primaryLang")}</label>
               <LanguageSelect value={values.primaryLang} onChange={(e) => setValue("primaryLang", e.target.value)} name="primaryLang" />
               <div style={{ fontSize: 11, color: "var(--text-tertiary)", marginTop: 4 }}>
-                Messages from other languages will be translated into this language
+                {t("register.primaryLangHint")}
               </div>
             </div>
 
             <div style={{ display: "flex", alignItems: "flex-start", gap: 8, marginBottom: 12 }}>
               <input type="checkbox" id="kvkk-pw" checked={kvkkAccepted} onChange={e => setKvkkAccepted(e.target.checked)} style={{ marginTop: 3, cursor: "pointer" }} />
               <label htmlFor="kvkk-pw" style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.5, cursor: "pointer" }}>
-                <a href="/kvkk" target="_blank" rel="noreferrer" style={{ color: "var(--accent)" }}>KVKK Aydınlatma Metni</a>'ni okudum ve kabul ediyorum.
+                {kvkkLabel}
               </label>
             </div>
             <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={isSubmitting || !kvkkAccepted} style={{ marginTop: 8 }}>
-              {isSubmitting ? <><Spinner size="sm" /> Creating account...</> : "Create Account"}
+              {isSubmitting ? <><Spinner size="sm" /> {t("register.creatingAccount")}</> : t("register.createAccount")}
             </button>
           </form>
         )}
 
         <div className="auth-footer">
-          Already have an account? <Link to="/login">Sign In</Link>
+          {t("register.haveAccount")} <Link to="/login">{t("register.signIn")}</Link>
         </div>
       </div>
     </div>
