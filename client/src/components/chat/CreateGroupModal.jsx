@@ -5,8 +5,10 @@ import { useChatStore } from "../../store/chatStore";
 import { getLanguage } from "../../lib/constants";
 import Avatar from "../ui/Avatar";
 import { X, Search, Check, Users, Plus } from "lucide-react";
+import { useT } from "../../i18n";
 
 export default function CreateGroupModal({ onClose, onCreated }) {
+  const t = useT();
   const me = useAuthStore((s) => s.user);
   const { userList } = useUserStore();
   const [name, setName] = useState("");
@@ -30,8 +32,8 @@ export default function CreateGroupModal({ onClose, onCreated }) {
   };
 
   const handleCreate = async () => {
-    if (!name.trim()) { setError("Group name is required"); return; }
-    if (selected.size === 0) { setError("Select at least one member"); return; }
+    if (!name.trim()) { setError(t("group.nameRequired")); return; }
+    if (selected.size === 0) { setError(t("group.selectMember")); return; }
     setCreating(true);
     setError(null);
     try {
@@ -47,7 +49,7 @@ export default function CreateGroupModal({ onClose, onCreated }) {
       onCreated?.(data.data.chat);
       onClose();
     } catch (err) {
-      setError(err?.message || "Failed to create group");
+      setError(err?.message || t("group.createFailed"));
       setCreating(false);
     }
   };
@@ -62,15 +64,15 @@ export default function CreateGroupModal({ onClose, onCreated }) {
         <div style={{ padding: "20px 24px", borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <Users size={18} style={{ color: "var(--accent)" }} />
-            <h3 style={{ fontSize: 16, fontWeight: 700 }}>New Group Chat</h3>
+            <h3 style={{ fontSize: 16, fontWeight: 700 }}>{t("sidebar.newGroupChat")}</h3>
           </div>
-          <button className="icon-btn" onClick={onClose}><X size={18} /></button>
+          <button className="icon-btn" onClick={onClose} aria-label={t("common.close")}><X size={18} /></button>
         </div>
 
         {/* Group info */}
         <div style={{ padding: "16px 24px", borderBottom: "1px solid var(--border-subtle)" }}>
-          <input className="form-input" placeholder="Group name *" value={name} onChange={(e) => setName(e.target.value)} style={{ marginBottom: 8 }} />
-          <input className="form-input" placeholder="Description (optional)" value={description} onChange={(e) => setDescription(e.target.value)} />
+          <input className="form-input" placeholder={t("group.namePlaceholder")} value={name} onChange={(e) => setName(e.target.value)} style={{ marginBottom: 8 }} />
+          <input className="form-input" placeholder={t("group.descPlaceholder")} value={description} onChange={(e) => setDescription(e.target.value)} />
         </div>
 
         {/* Selected chips */}
@@ -94,7 +96,7 @@ export default function CreateGroupModal({ onClose, onCreated }) {
         <div style={{ padding: "12px 24px 8px" }}>
           <div style={{ position: "relative" }}>
             <Search size={14} style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--text-tertiary)" }} />
-            <input className="form-input" placeholder="Search contacts..." value={search} onChange={(e) => setSearch(e.target.value)} style={{ paddingLeft: 36, borderRadius: "var(--radius-full)", fontSize: 13 }} />
+            <input className="form-input" placeholder={t("group.searchContacts")} value={search} onChange={(e) => setSearch(e.target.value)} style={{ paddingLeft: 36, borderRadius: "var(--radius-full)", fontSize: 13 }} />
           </div>
         </div>
 
@@ -116,7 +118,7 @@ export default function CreateGroupModal({ onClose, onCreated }) {
                 <Avatar user={u} size={36} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 13, fontWeight: 500 }}>{u.displayName}</div>
-                  <div style={{ fontSize: 11, color: "var(--text-tertiary)" }}>{lang.flag} {lang.name}</div>
+                  <div style={{ fontSize: 11, color: "var(--text-tertiary)" }}>{lang.flag} {t.langName(lang.code)}</div>
                 </div>
                 <div style={{
                   width: 22, height: 22, borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center",
@@ -135,7 +137,7 @@ export default function CreateGroupModal({ onClose, onCreated }) {
         <div style={{ padding: "12px 24px 20px", borderTop: "1px solid var(--border)" }}>
           {error && <div style={{ fontSize: 12, color: "var(--red)", marginBottom: 8 }}>{error}</div>}
           <button onClick={handleCreate} disabled={creating} className="btn btn-primary btn-block" style={{ gap: 8 }}>
-            {creating ? <><div className="spinner spinner-sm" /> Creating...</> : <><Plus size={15} /> Create Group ({selected.size + 1} members)</>}
+            {creating ? <><div className="spinner spinner-sm" /> {t("group.creating")}</> : <><Plus size={15} /> {t("group.create", { count: selected.size + 1 })}</>}
           </button>
         </div>
       </div>

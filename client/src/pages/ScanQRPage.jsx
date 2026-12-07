@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams, useNavigate, Link } from "react-router-dom";
 import api from "../api/client";
 import { useAuthStore } from "../store/authStore";
+import { useT, splitSlot } from "../i18n";
 
 /**
  * D8 — Mobile QR approval page.
@@ -15,6 +16,7 @@ import { useAuthStore } from "../store/authStore";
  *  - Shows clear errors for expired / invalid / already-approved codes.
  */
 export default function ScanQRPage() {
+  const t = useT();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
@@ -33,7 +35,7 @@ export default function ScanQRPage() {
     e?.preventDefault?.();
     const trimmed = (code || "").trim().toUpperCase();
     if (trimmed.length < 8) {
-      setError("Please enter the 8-character code shown on your computer.");
+      setError(t("scan.enterCode"));
       return;
     }
     setError(null);
@@ -42,7 +44,7 @@ export default function ScanQRPage() {
       await api.post("/auth/pairing/approve", { code: trimmed });
       setStatus("success");
     } catch (err) {
-      const msg = err?.message || "Approval failed";
+      const msg = err?.message || t("scan.failed");
       setError(msg);
       setStatus("error");
     }
@@ -56,7 +58,7 @@ export default function ScanQRPage() {
             🌐 Interlisan
           </h1>
           <p style={{ color: "var(--text-tertiary)", fontSize: 13, marginTop: 4 }}>
-            Approve desktop login
+            {t("scan.subtitle")}
           </p>
         </div>
 
@@ -64,24 +66,22 @@ export default function ScanQRPage() {
           <div style={{ textAlign: "center", padding: "24px 0" }}>
             <div style={{ fontSize: 48, marginBottom: 12 }}>✓</div>
             <p style={{ fontSize: 15, color: "var(--text-primary)", fontWeight: 600 }}>
-              Desktop login approved.
+              {t("scan.approved")}
             </p>
             <p style={{ fontSize: 13, color: "var(--text-secondary)", marginTop: 8, lineHeight: 1.6 }}>
-              You can return to your computer — it's signing in now.
+              {t("scan.returnHint")}
             </p>
             <Link to="/" className="btn btn-primary" style={{ marginTop: 18, display: "inline-block" }}>
-              Back to chats
+              {t("profile.backToChats")}
             </Link>
           </div>
         ) : (
           <form onSubmit={handleApprove}>
             <p style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.6, marginBottom: 14 }}>
-              You're about to sign in to Interlisan on another device.
-              Confirm the 8-character code shown on that device matches the code below,
-              then tap <strong>Approve</strong>.
+              {splitSlot(t("scan.intro"), "action")[0]}<strong>{t("qr.approve")}</strong>{splitSlot(t("scan.intro"), "action")[1]}
             </p>
 
-            <label className="form-label">Pairing code</label>
+            <label className="form-label">{t("scan.codeLabel")}</label>
             <input
               className="form-input"
               type="text"
@@ -111,19 +111,18 @@ export default function ScanQRPage() {
               style={{ width: "100%", marginTop: 14 }}
               disabled={status === "submitting"}
             >
-              {status === "submitting" ? "Approving…" : "Approve sign-in"}
+              {status === "submitting" ? t("scan.approving") : t("qr.approve")}
             </button>
 
             <p style={{
               fontSize: 11, color: "var(--text-tertiary)",
               marginTop: 14, textAlign: "center", lineHeight: 1.6,
             }}>
-              Only approve if you are actively trying to sign in on another
-              device right now. Never share or approve codes from someone else.
+              {t("scan.warning")}
             </p>
 
             <div style={{ textAlign: "center", marginTop: 16, fontSize: 13 }}>
-              <Link to="/" style={{ color: "var(--accent)" }}>Cancel</Link>
+              <Link to="/" style={{ color: "var(--accent)" }}>{t("common.cancel")}</Link>
             </div>
           </form>
         )}

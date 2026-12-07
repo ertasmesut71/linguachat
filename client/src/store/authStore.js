@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import api, { setAccessToken, clearTokens, getAccessToken } from "../api/client";
+import { t } from "../i18n";
 
 export const useAuthStore = create((set, get) => ({
   user: null,
@@ -47,7 +48,7 @@ export const useAuthStore = create((set, get) => ({
     } catch (err) {
       const message = err?.details
         ? err.details.map((d) => d.message).join(", ")
-        : err.message || "Registration failed";
+        : err.message || t("auth.registerFailed");
       set({ error: message });
       throw err;
     }
@@ -64,7 +65,7 @@ export const useAuthStore = create((set, get) => ({
       set({ user: data.data.user, error: null });
       return data.data.user;
     } catch (err) {
-      const message = err.message || "Login failed";
+      const message = err.message || t("auth.loginFailed");
       set({ error: message });
       throw err;
     }

@@ -55,6 +55,19 @@ const AREAS = {
     "client/src/components/chat/SummaryPanel.jsx",
     "client/src/components/chat/DocChatPanel.jsx",
   ],
+  "(d) profile, contacts, groups, payment": [
+    "client/src/pages/ProfilePage.jsx",
+    "client/src/components/ContactImportModal.jsx",
+    "client/src/components/chat/CreateGroupModal.jsx",
+    "client/src/components/PlusPromo.jsx",
+    "client/src/pages/PaymentSuccess.jsx",
+    "client/src/pages/PaymentCancel.jsx",
+    "client/src/pages/ScanQRPage.jsx",
+    "client/src/lib/push.js",
+    "client/src/lib/deviceContacts.js",
+    "client/src/store/authStore.js",
+    "client/src/hooks/useForm.js",
+  ],
 };
 
 describe("6b: no hard-coded interface text", () => {

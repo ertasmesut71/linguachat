@@ -12,6 +12,7 @@
  */
 
 import { Capacitor } from "@capacitor/core";
+import { t } from "../i18n";
 
 /**
  * Check if native device contacts access is available.
@@ -37,7 +38,7 @@ export async function readDeviceContacts() {
       available: false,
       granted: false,
       contacts: [],
-      reason: "Device contacts are only available in the native Android/iOS app.",
+      reason: t("contacts.nativeOnly"),
     };
   }
 
@@ -52,7 +53,7 @@ export async function readDeviceContacts() {
         available: true,
         granted: false,
         contacts: [],
-        reason: "Contacts permission was denied. You can enable it in your device settings.",
+        reason: t("contacts.permissionDenied"),
       };
     }
 
@@ -84,7 +85,7 @@ export async function readDeviceContacts() {
       available: true,
       granted: false,
       contacts: [],
-      reason: err?.message || "Failed to read device contacts.",
+      reason: err?.message || t("contacts.readFailed"),
     };
   }
 }

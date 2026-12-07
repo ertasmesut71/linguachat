@@ -1,4 +1,5 @@
 import { useState, useCallback } from "react";
+import { t } from "../i18n";
 
 /**
  * Generic form state hook.
@@ -98,7 +99,7 @@ export function useForm({ initialValues, validate, onSubmit }) {
             setSubmitError(err.message);
           }
         } else {
-          setSubmitError(err?.message || "Something went wrong");
+          setSubmitError(err?.message || t("common.error"));
         }
       } finally {
         setIsSubmitting(false);

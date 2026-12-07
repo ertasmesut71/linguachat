@@ -12,7 +12,7 @@ import { ArrowLeft, Check, Globe, Shield, Bell, Camera, Trash2 } from "lucide-re
 import { isPushSupported, getExistingSubscription, subscribeToPush, unsubscribeFromPush, fetchVapidPublicKey } from "../lib/push";
 import api, { mediaUrl, clearTokens, setAccessToken } from "../api/client";
 import socket from "../api/socket";
-import { useT, setUiLang } from "../i18n";
+import { useT, setUiLang, splitSlot } from "../i18n";
 
 export default function ProfilePage() {
   const t = useT();
@@ -52,10 +52,10 @@ export default function ProfilePage() {
     try {
       const res = await api.post("/billing/create-checkout-session");
       const url = res?.data?.url;
-      if (!url) throw new Error("Ödeme sayfası açılamadı.");
+      if (!url) throw new Error(t("profile.checkoutFailed"));
       window.location.href = url;
     } catch (err) {
-      setPremiumError(err?.message || "Ödeme sayfası açılamadı. Lütfen tekrar deneyin.");
+      setPremiumError(err?.message || t("profile.checkoutFailed"));
       setPremiumLoading(false);
     }
   };
@@ -65,12 +65,12 @@ export default function ProfilePage() {
     if (!file) return;
     setAvatarError(null);
     if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) {
-      setAvatarError("Please choose a JPEG, PNG, WebP or GIF image.");
+      setAvatarError(t("profile.avatarType"));
       if (avatarInputRef.current) avatarInputRef.current.value = "";
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      setAvatarError("Avatar must be under 5 MB.");
+      setAvatarError(t("profile.avatarSize"));
       if (avatarInputRef.current) avatarInputRef.current.value = "";
       return;
     }
@@ -80,14 +80,14 @@ export default function ProfilePage() {
       const base64 = await new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(reader.result.split(",")[1]);
-        reader.onerror = () => reject(new Error("Could not read the selected file"));
+        reader.onerror = () => reject(new Error(t("profile.fileReadFailed")));
         reader.readAsDataURL(file);
       });
       const res = await api.post("/users/me/avatar", { data: base64, mimeType: file.type });
       setUser({ avatarUrl: res.data.avatarUrl });
     } catch (err) {
       console.error("Avatar upload failed:", err);
-      setAvatarError(err?.message || "Avatar upload failed. Please try again.");
+      setAvatarError(err?.message || t("profile.avatarFailed"));
     }
     setAvatarUploading(false);
     // Reset input so re-selecting the same file triggers onChange
@@ -115,7 +115,7 @@ export default function ProfilePage() {
       if (res.data?.dev?.code) setPwDevCode(res.data.dev.code);
       setPwCodeSent(true);
     } catch (err) {
-      setPwError(err?.message || "Doğrulama kodu gönderilemedi.");
+      setPwError(err?.message || t("profile.codeSendFailed"));
     }
     setPwLoading(false);
   };
@@ -123,10 +123,10 @@ export default function ProfilePage() {
   const handlePwSubmit = async () => {
     setPwError(null);
     setPwDone(false);
-    if (hasPassword && !pwCurrent) { setPwError("Mevcut şifrenizi girin."); return; }
-    if (!hasPassword && pwCode.length !== 6) { setPwError("6 haneli kodu girin."); return; }
-    if (pwNew.length < 8) { setPwError("Yeni şifre en az 8 karakter olmalı."); return; }
-    if (pwNew !== pwConfirm) { setPwError("Şifreler eşleşmiyor."); return; }
+    if (hasPassword && !pwCurrent) { setPwError(t("profile.enterCurrentPw")); return; }
+    if (!hasPassword && pwCode.length !== 6) { setPwError(t("profile.enterCode")); return; }
+    if (pwNew.length < 8) { setPwError(t("profile.pwMin")); return; }
+    if (pwNew !== pwConfirm) { setPwError(t("profile.pwMismatch")); return; }
     setPwLoading(true);
     // The server closes every socket of this user (4002); this device reconnects
     // with the fresh token instead of signing out.
@@ -143,7 +143,7 @@ export default function ProfilePage() {
       setTimeout(() => socket.expectSessionRevoke(false), 15000);
     } catch (err) {
       socket.expectSessionRevoke(false);
-      setPwError(err?.message || "Şifre güncellenemedi. Lütfen tekrar deneyin.");
+      setPwError(err?.message || t("profile.pwFailed"));
     }
     setPwLoading(false);
   };
@@ -170,15 +170,15 @@ export default function ProfilePage() {
       if (res.data?.dev?.code) setDeleteDevCode(res.data.dev.code);
       setDeleteStep("verify");
     } catch (err) {
-      setDeleteError(err?.message || "Doğrulama kodu gönderilemedi.");
+      setDeleteError(err?.message || t("profile.codeSendFailed"));
     }
     setDeleteLoading(false);
   };
 
   const handleDeleteConfirm = async () => {
     setDeleteError(null);
-    if (usesPassword && !deletePassword) { setDeleteError("Şifrenizi girin."); return; }
-    if (!usesPassword && deleteCode.length !== 6) { setDeleteError("6 haneli kodu girin."); return; }
+    if (usesPassword && !deletePassword) { setDeleteError(t("profile.enterPw")); return; }
+    if (!usesPassword && deleteCode.length !== 6) { setDeleteError(t("profile.enterCode")); return; }
     setDeleteLoading(true);
     try {
       await api.post("/users/me/delete", usesPassword
@@ -188,7 +188,7 @@ export default function ProfilePage() {
       useAuthStore.setState({ user: null, error: null });
       navigate("/login", { replace: true });
     } catch (err) {
-      setDeleteError(err?.message || "Hesap silinemedi. Lütfen tekrar deneyin.");
+      setDeleteError(err?.message || t("profile.deleteFailed"));
       setDeleteLoading(false);
     }
   };
@@ -227,12 +227,12 @@ export default function ProfilePage() {
     validate: (vals) => {
       const errs = {};
       if (!vals.displayName.trim()) {
-        errs.displayName = "Display name is required";
+        errs.displayName = t("profile.nameRequired");
       } else if (vals.displayName.trim().length > 100) {
-        errs.displayName = "Must be under 100 characters";
+        errs.displayName = t("profile.maxChars", { max: 100 });
       }
       if (vals.bio && vals.bio.length > 500) {
-        errs.bio = "Must be under 500 characters";
+        errs.bio = t("profile.maxChars", { max: 500 });
       }
       return errs;
     },
@@ -298,11 +298,11 @@ export default function ProfilePage() {
         <button
           className="icon-btn"
           onClick={() => navigate("/")}
-          title="Back to chats"
+          title={t("profile.backToChats")}
         >
           <ArrowLeft size={18} />
         </button>
-        <h2 style={{ fontSize: 16, fontWeight: 600 }}>Profile Settings</h2>
+        <h2 style={{ fontSize: 16, fontWeight: 600 }}>{t("profile.title")}</h2>
         <div style={{ flex: 1 }} />
         {saved && (
           <div
@@ -317,7 +317,7 @@ export default function ProfilePage() {
             }}
           >
             <Check size={16} />
-            Saved
+            {t("profile.saved")}
           </div>
         )}
       </div>
@@ -341,12 +341,12 @@ export default function ProfilePage() {
             <div
               style={{ position: "relative", cursor: "pointer", display: "inline-block" }}
               onClick={() => avatarInputRef.current?.click()}
-              title="Change avatar"
+              title={t("profile.changePhoto")}
             >
               {user?.avatarUrl ? (
                 <img
                   src={mediaUrl(user.avatarUrl)}
-                  alt="Avatar"
+                  alt={t("profile.photo")}
                   style={{ width: 80, height: 80, borderRadius: "50%", objectFit: "cover", display: "block" }}
                 />
               ) : (
@@ -375,11 +375,11 @@ export default function ProfilePage() {
             {user?.avatarUrl && (
               <button type="button" onClick={() => setViewingAvatar(true)}
                 style={{ marginTop: 6, background: "none", border: "none", color: "var(--accent)", fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
-                Görüntüle
+                {t("profile.view")}
               </button>
             )}
             {viewingAvatar && user?.avatarUrl && (
-              <ImageViewer src={mediaUrl(user.avatarUrl)} alt="Profil fotoğrafı" onClose={() => setViewingAvatar(false)} />
+              <ImageViewer src={mediaUrl(user.avatarUrl)} alt={t("profile.photo")} onClose={() => setViewingAvatar(false)} />
             )}
             <div className="profile-name">
               {values.displayName || user?.displayName}
@@ -401,7 +401,7 @@ export default function ProfilePage() {
               }}
             >
               <Globe size={14} />
-              {currentLang.flag} {currentLang.name}
+              {currentLang.flag} {t.langName(currentLang.code)}
             </div>
           </div>
 
@@ -426,14 +426,14 @@ export default function ProfilePage() {
             {/* Display Name */}
             <div className="form-group">
               <label className="form-label" htmlFor="displayName">
-                Display Name
+                {t("profile.displayName")}
               </label>
               <input
                 id="displayName"
                 name="displayName"
                 type="text"
                 className="form-input"
-                placeholder="Your display name"
+                placeholder={t("profile.displayNamePlaceholder")}
                 value={values.displayName}
                 onChange={handleChange}
                 onBlur={handleBlur}
@@ -447,13 +447,13 @@ export default function ProfilePage() {
             {/* Bio */}
             <div className="form-group">
               <label className="form-label" htmlFor="bio">
-                Bio
+                {t("profile.bio")}
               </label>
               <textarea
                 id="bio"
                 name="bio"
                 className="form-input"
-                placeholder="Tell others about yourself..."
+                placeholder={t("profile.bioPlaceholder")}
                 value={values.bio}
                 onChange={handleChange}
                 onBlur={handleBlur}
@@ -489,7 +489,7 @@ export default function ProfilePage() {
             {/* Language */}
             <div className="form-group">
               <label className="form-label" htmlFor="primaryLang">
-                Primary Language
+                {t("profile.primaryLang")}
               </label>
               <LanguageSelect
                 value={values.primaryLang}
@@ -503,7 +503,7 @@ export default function ProfilePage() {
                   marginTop: 4,
                 }}
               >
-                Incoming messages will be auto-translated to this language
+                {t("profile.primaryLangHint")}
               </div>
             </div>
 
@@ -536,16 +536,16 @@ export default function ProfilePage() {
             >
               {isSubmitting ? (
                 <>
-                  <Spinner size="sm" /> Saving...
+                  <Spinner size="sm" /> {t("forgot.saving")}
                 </>
               ) : (
-                "Save Changes"
+                t("profile.saveChanges")
               )}
             </button>
 
             {/* Online Status */}
             <div className="form-group">
-              <label className="form-label">Online Status</label>
+              <label className="form-label">{t("profile.onlineStatus")}</label>
               <div
                 style={{
                   display: "grid",
@@ -592,7 +592,7 @@ export default function ProfilePage() {
                           flexShrink: 0,
                         }}
                       />
-                      {config.label}
+                      {t(`status.${key}`)}
                     </button>
                   );
                 })}
@@ -626,24 +626,24 @@ export default function ProfilePage() {
                 }}
               >
                 <Bell size={14} />
-                Push Notifications
+                {t("profile.push")}
               </div>
 
               {!pushServerReady ? (
                 <div style={{ fontSize: 13, color: "var(--text-tertiary)", lineHeight: 1.5 }}>
-                  Bildirimler şu an kullanılamıyor
+                  {t("profile.pushUnavailable")}
                 </div>
               ) : (
                 <>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                     <div>
                       <div style={{ fontSize: 14, fontWeight: 500 }}>
-                        {pushEnabled ? "Notifications enabled" : "Notifications disabled"}
+                        {pushEnabled ? t("profile.pushOn") : t("profile.pushOff")}
                       </div>
                       <div style={{ fontSize: 12, color: "var(--text-tertiary)", marginTop: 2 }}>
                         {pushEnabled
-                          ? "You'll be notified when you receive messages while offline."
-                          : "Enable to get notified even when the app is closed."}
+                          ? t("profile.pushOnHint")
+                          : t("profile.pushOffHint")}
                       </div>
                     </div>
                     <button
@@ -663,7 +663,7 @@ export default function ProfilePage() {
                             else setPushError(result.reason);
                           }
                         } catch (err) {
-                          setPushError(err?.message || "Failed");
+                          setPushError(err?.message || t("common.error"));
                         }
                         setPushLoading(false);
                       }}
@@ -680,7 +680,7 @@ export default function ProfilePage() {
                         minWidth: 90,
                       }}
                     >
-                      {pushLoading ? "…" : pushEnabled ? "Disable" : "Enable"}
+                      {pushLoading ? "…" : pushEnabled ? t("profile.disable") : t("profile.enable")}
                     </button>
                   </div>
                   {pushError && (
@@ -707,11 +707,11 @@ export default function ProfilePage() {
               Plus
             </div>
             {user?.subscriptionStatus === "active" ? (
-              <div style={{ fontSize: 13, color: "var(--green)" }}>Plus üyeliğiniz aktif.</div>
+              <div style={{ fontSize: 13, color: "var(--green)" }}>{t("profile.plusActive")}</div>
             ) : (
               <>
                 <button className="btn btn-primary" onClick={handleGoPremium} disabled={premiumLoading}>
-                  {premiumLoading ? <Spinner size="sm" /> : "Plus'a Geç"}
+                  {premiumLoading ? <Spinner size="sm" /> : t("plus.upgrade")}
                 </button>
                 {premiumError && (
                   <div style={{ marginTop: 8, fontSize: 12, color: "var(--red)" }}>{premiumError}</div>
@@ -744,7 +744,7 @@ export default function ProfilePage() {
               }}
             >
               <Shield size={14} />
-              Account
+              {t("profile.account")}
             </div>
             <div
               style={{
@@ -755,7 +755,7 @@ export default function ProfilePage() {
                 borderBottom: "1px solid var(--border-subtle)",
               }}
             >
-              <span style={{ color: "var(--text-tertiary)" }}>Email</span>
+              <span style={{ color: "var(--text-tertiary)" }}>{t("profile.email")}</span>
               <span>{user?.email}</span>
             </div>
             <div
@@ -767,9 +767,9 @@ export default function ProfilePage() {
                 borderBottom: "1px solid var(--border-subtle)",
               }}
             >
-              <span style={{ color: "var(--text-tertiary)" }}>Role</span>
-              <span style={{ textTransform: "capitalize" }}>
-                {user?.role || "user"}
+              <span style={{ color: "var(--text-tertiary)" }}>{t("profile.role")}</span>
+              <span>
+                {user?.role === "admin" ? t("profile.roleAdmin") : t("profile.roleUser")}
               </span>
             </div>
             <div
@@ -781,11 +781,11 @@ export default function ProfilePage() {
               }}
             >
               <span style={{ color: "var(--text-tertiary)" }}>
-                Member since
+                {t("profile.memberSince")}
               </span>
               <span>
                 {user?.createdAt
-                  ? new Date(user.createdAt).toLocaleDateString("en-US", {
+                  ? new Date(user.createdAt).toLocaleDateString(t.locale, {
                       year: "numeric",
                       month: "long",
                       day: "numeric",
@@ -807,32 +807,32 @@ export default function ProfilePage() {
           >
             <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", textTransform: "uppercase", letterSpacing: "0.8px", marginBottom: 12 }}>
               <Shield size={14} />
-              {hasPassword ? "Şifreyi Değiştir" : "Şifre Belirle"}
+              {hasPassword ? t("profile.changePwTitle") : t("profile.setPwTitle")}
             </div>
 
             {!hasPassword && (
               <div style={{ fontSize: 12, color: "var(--text-tertiary)", marginBottom: 12, lineHeight: 1.5 }}>
-                Hesabınız SMS ile açıldı. Şifre belirlerseniz telefon numaranız ve şifrenizle de giriş yapabilirsiniz.
+                {t("profile.smsAccountHint")}
               </div>
             )}
 
             {hasPassword ? (
               <div className="form-group">
-                <label className="form-label" htmlFor="pw-current">Mevcut şifre</label>
+                <label className="form-label" htmlFor="pw-current">{t("profile.currentPw")}</label>
                 <input id="pw-current" type="password" className="form-input" autoComplete="current-password"
                   value={pwCurrent} onChange={(e) => setPwCurrent(e.target.value)} />
               </div>
             ) : !pwCodeSent ? (
               <button type="button" className="btn" onClick={handlePwSendCode} disabled={pwLoading} style={{ marginBottom: 12 }}>
-                {pwLoading ? <Spinner size="sm" /> : "Telefonuma kod gönder"}
+                {pwLoading ? <Spinner size="sm" /> : t("profile.sendCode")}
               </button>
             ) : (
               <div className="form-group">
-                <label className="form-label" htmlFor="pw-code">Telefonunuza gönderilen 6 haneli kod</label>
+                <label className="form-label" htmlFor="pw-code">{t("profile.codeLabel")}</label>
                 <input id="pw-code" type="text" inputMode="numeric" maxLength={6} className="form-input" autoComplete="one-time-code"
                   value={pwCode} onChange={(e) => setPwCode(e.target.value.replace(/\D/g, ""))} />
                 {pwDevCode && (
-                  <div style={{ marginTop: 6, fontSize: 11, color: "var(--text-tertiary)" }}>Geliştirme kodu: {pwDevCode}</div>
+                  <div style={{ marginTop: 6, fontSize: 11, color: "var(--text-tertiary)" }}>{t("profile.devCode", { code: pwDevCode })}</div>
                 )}
               </div>
             )}
@@ -840,17 +840,17 @@ export default function ProfilePage() {
             {(hasPassword || pwCodeSent) && (
               <>
                 <div className="form-group">
-                  <label className="form-label" htmlFor="pw-new">Yeni şifre</label>
+                  <label className="form-label" htmlFor="pw-new">{t("profile.newPw")}</label>
                   <input id="pw-new" type="password" className="form-input" autoComplete="new-password"
                     value={pwNew} onChange={(e) => setPwNew(e.target.value)} />
                 </div>
                 <div className="form-group">
-                  <label className="form-label" htmlFor="pw-confirm">Yeni şifre (tekrar)</label>
+                  <label className="form-label" htmlFor="pw-confirm">{t("profile.newPwAgain")}</label>
                   <input id="pw-confirm" type="password" className="form-input" autoComplete="new-password"
                     value={pwConfirm} onChange={(e) => setPwConfirm(e.target.value)} />
                 </div>
                 <button type="button" className="btn btn-primary" onClick={handlePwSubmit} disabled={pwLoading}>
-                  {pwLoading ? <Spinner size="sm" /> : hasPassword ? "Şifreyi değiştir" : "Şifreyi belirle"}
+                  {pwLoading ? <Spinner size="sm" /> : hasPassword ? t("profile.changePw") : t("profile.setPw")}
                 </button>
               </>
             )}
@@ -858,7 +858,7 @@ export default function ProfilePage() {
             {pwError && <div role="alert" style={{ marginTop: 8, fontSize: 12, color: "var(--red)" }}>{pwError}</div>}
             {pwDone && (
               <div style={{ marginTop: 8, fontSize: 12, color: "var(--green)" }}>
-                Şifreniz güncellendi. Diğer cihazlardaki oturumlar kapatıldı.
+                {t("profile.pwDone")}
               </div>
             )}
           </div>
@@ -876,29 +876,29 @@ export default function ProfilePage() {
           >
             <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, fontWeight: 600, color: "var(--red)", textTransform: "uppercase", letterSpacing: "0.8px", marginBottom: 12 }}>
               <Trash2 size={14} />
-              Hesabı Sil
+              {t("profile.deleteTitle")}
             </div>
 
             {deleteStep === "idle" && (
               <button type="button" className="btn" onClick={() => setDeleteStep("warning")}
                 style={{ background: "var(--red-soft)", color: "var(--red)", border: "1px solid var(--red)" }}>
-                Hesabımı sil
+                {t("profile.deleteMine")}
               </button>
             )}
 
             {deleteStep === "warning" && (
               <div style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.6 }}>
                 <ul style={{ margin: "0 0 12px 18px", padding: 0 }}>
-                  <li>Adınız, e-posta/telefonunuz, şifreniz, profil fotoğrafınız ve hakkınızda bilgisi silinir.</li>
-                  <li>Gönderdiğiniz mesajlar karşı tarafta <strong>"Silinmiş kullanıcı"</strong> adıyla kalır.</li>
-                  <li>Aktif aboneliğiniz iptal edilir. Sahibi olduğunuz gruplar başka bir üyeye devredilir.</li>
-                  <li><strong>Bu işlem geri alınamaz.</strong></li>
+                  <li>{t("profile.deleteInfo1")}</li>
+                  <li>{splitSlot(t("profile.deleteInfo2"), "name")[0]}<strong>{t("profile.deletedUser")}</strong>{splitSlot(t("profile.deleteInfo2"), "name")[1]}</li>
+                  <li>{t("profile.deleteInfo3")}</li>
+                  <li><strong>{t("profile.deleteInfo4")}</strong></li>
                 </ul>
                 <div style={{ display: "flex", gap: 8 }}>
-                  <button type="button" className="btn" onClick={resetDelete} disabled={deleteLoading}>Vazgeç</button>
+                  <button type="button" className="btn" onClick={resetDelete} disabled={deleteLoading}>{t("voice.discard")}</button>
                   <button type="button" className="btn" onClick={handleDeleteContinue} disabled={deleteLoading}
                     style={{ background: "var(--red)", color: "white", border: "1px solid var(--red)" }}>
-                    {deleteLoading ? <Spinner size="sm" /> : "Devam et"}
+                    {deleteLoading ? <Spinner size="sm" /> : t("profile.continue")}
                   </button>
                 </div>
               </div>
@@ -908,25 +908,25 @@ export default function ProfilePage() {
               <div style={{ fontSize: 13, color: "var(--text-secondary)" }}>
                 {usesPassword ? (
                   <>
-                    <label className="form-label" htmlFor="delete-password">Onaylamak için şifrenizi girin</label>
+                    <label className="form-label" htmlFor="delete-password">{t("profile.confirmWithPw")}</label>
                     <input id="delete-password" type="password" className="form-input" autoComplete="current-password"
                       value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} />
                   </>
                 ) : (
                   <>
-                    <label className="form-label" htmlFor="delete-code">Telefonunuza gönderilen 6 haneli kod</label>
+                    <label className="form-label" htmlFor="delete-code">{t("profile.codeLabel")}</label>
                     <input id="delete-code" type="text" inputMode="numeric" maxLength={6} className="form-input" autoComplete="one-time-code"
                       value={deleteCode} onChange={(e) => setDeleteCode(e.target.value.replace(/\D/g, ""))} />
                     {deleteDevCode && (
-                      <div style={{ marginTop: 6, fontSize: 11, color: "var(--text-tertiary)" }}>Geliştirme kodu: {deleteDevCode}</div>
+                      <div style={{ marginTop: 6, fontSize: 11, color: "var(--text-tertiary)" }}>{t("profile.devCode", { code: deleteDevCode })}</div>
                     )}
                   </>
                 )}
                 <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-                  <button type="button" className="btn" onClick={resetDelete} disabled={deleteLoading}>Vazgeç</button>
+                  <button type="button" className="btn" onClick={resetDelete} disabled={deleteLoading}>{t("voice.discard")}</button>
                   <button type="button" className="btn" onClick={handleDeleteConfirm} disabled={deleteLoading}
                     style={{ background: "var(--red)", color: "white", border: "1px solid var(--red)" }}>
-                    {deleteLoading ? <Spinner size="sm" /> : "Hesabı kalıcı olarak sil"}
+                    {deleteLoading ? <Spinner size="sm" /> : t("profile.deleteForever")}
                   </button>
                 </div>
               </div>

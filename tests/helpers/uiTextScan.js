@@ -7,7 +7,12 @@
  * Text without letters (emoji, numbers, punctuation) and the brand name are allowed.
  */
 const LETTER = /[A-Za-zÇĞİÖŞÜçğıöşü]/;
-const ALLOWED = new Set(["Interlisan", "TR", "EN", "Plus", "KVKK", "PDF", "OCR", "AI", "QR"]);
+// Brand and product names, the interface languages' own names (shown as is in the
+// language picker), a config variable name and the sample pairing code.
+const ALLOWED = new Set([
+  "Interlisan", "TR", "EN", "Plus", "KVKK", "PDF", "OCR", "AI", "QR", "Google",
+  "Türkçe", "English", "VITE_GOOGLE_CLIENT_ID", "ABCD1234",
+]);
 
 function stripComments(src) {
   return src

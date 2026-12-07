@@ -7,6 +7,7 @@
  */
 
 import api from "../api/client";
+import { t } from "../i18n";
 
 /**
  * Convert a base64url-encoded string (the VAPID public key the server
@@ -71,17 +72,17 @@ export async function fetchVapidPublicKey() {
  */
 export async function subscribeToPush() {
   if (!isPushSupported()) {
-    return { ok: false, reason: "Push not supported in this browser" };
+    return { ok: false, reason: t("push.unsupported") };
   }
 
   const permission = await Notification.requestPermission();
   if (permission !== "granted") {
-    return { ok: false, reason: "Notification permission denied" };
+    return { ok: false, reason: t("push.denied") };
   }
 
   const publicKey = await fetchVapidPublicKey();
   if (!publicKey) {
-    return { ok: false, reason: "Push not configured on this server" };
+    return { ok: false, reason: t("push.notConfigured") };
   }
 
   try {
@@ -103,7 +104,7 @@ export async function subscribeToPush() {
     return { ok: true };
   } catch (err) {
     console.error("[push] subscribe failed:", err);
-    return { ok: false, reason: err?.message || "Subscribe failed" };
+    return { ok: false, reason: err?.message || t("push.subscribeFailed") };
   }
 }
 
@@ -135,6 +136,6 @@ export async function unsubscribeFromPush() {
     return { ok: true };
   } catch (err) {
     console.error("[push] unsubscribe failed:", err);
-    return { ok: false, reason: err?.message || "Unsubscribe failed" };
+    return { ok: false, reason: err?.message || t("push.unsubscribeFailed") };
   }
 }
