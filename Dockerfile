@@ -39,6 +39,8 @@ ENV PORT=4000
 # (locked as a peer of @prisma/client); the entrypoint runs `prisma migrate deploy`.
 COPY package.json package-lock.json ./
 COPY vendor/ ./vendor/
+# The root postinstall runs `prisma generate` with this schema: copy it first.
+COPY server/db/prisma/schema.prisma ./server/db/prisma/
 RUN npm ci --omit=dev
 
 # Prisma client + schema (needed for migrations at runtime)
