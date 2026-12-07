@@ -1,15 +1,18 @@
-import { useEffect, useState } from "react";
-import { useSearchParams, useNavigate, Link } from "react-router-dom";
+import { useState } from "react";
+import { useSearchParams, useLocation, Link } from "react-router-dom";
 import api from "../api/client";
 import { useAuthStore } from "../store/authStore";
 import { useT, splitSlot } from "../i18n";
+import AuthLangSwitch from "../components/ui/AuthLangSwitch";
 
 /**
  * D8 — Mobile QR approval page.
  *
  * Flow:
  *  - Reads `?code=ABCDEFGH` from URL, or accepts manual code entry.
- *  - Requires the user to be logged in (route is wrapped in ProtectedRoute).
+ *  - Requires the user to be logged in. A signed-out visitor (e.g. who scanned
+ *    the QR with a phone that is not signed in) sees a short explanation and a
+ *    sign-in button that brings them back here, code included.
  *  - On Approve: POST /api/auth/pairing/approve { code } with the user's
  *    bearer token (already attached by api/client).
  *  - Shows success: "Desktop login approved. Return to your computer."
@@ -18,18 +21,13 @@ import { useT, splitSlot } from "../i18n";
 export default function ScanQRPage() {
   const t = useT();
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
+  const location = useLocation();
   const user = useAuthStore((s) => s.user);
 
   const initialCode = (searchParams.get("code") || "").toUpperCase();
   const [code, setCode] = useState(initialCode);
   const [status, setStatus] = useState("ready"); // ready | submitting | success | error
   const [error, setError] = useState(null);
-
-  // ProtectedRoute should keep unauthenticated users out, but double-guard.
-  useEffect(() => {
-    if (!user) navigate("/login", { replace: true });
-  }, [user, navigate]);
 
   const handleApprove = async (e) => {
     e?.preventDefault?.();
@@ -49,6 +47,30 @@ export default function ScanQRPage() {
       setStatus("error");
     }
   };
+
+  if (!user) {
+    return (
+      <div className="auth-page">
+        <AuthLangSwitch />
+        <div className="auth-card" style={{ maxWidth: 420 }}>
+          <div className="auth-header" style={{ textAlign: "center" }}>
+            <h1 style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-0.5px" }}>
+              🌐 Interlisan
+            </h1>
+            <p style={{ color: "var(--text-tertiary)", fontSize: 13, marginTop: 4 }}>
+              {t("scan.subtitle")}
+            </p>
+          </div>
+          <p className="scan-signed-out" style={{ fontSize: 14, color: "var(--text-secondary)", lineHeight: 1.6, textAlign: "center" }}>
+            {t("scan.signedOut")}
+          </p>
+          <Link to="/login" state={{ from: location }} className="btn btn-primary" style={{ width: "100%", marginTop: 18, display: "block", textAlign: "center" }}>
+            {t("login.signIn")}
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="auth-page">

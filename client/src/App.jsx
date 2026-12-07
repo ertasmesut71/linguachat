@@ -72,7 +72,8 @@ function AppInner() {
         <Route path="/forgot-password" element={user ? <Navigate to="/" replace /> : <ForgotPasswordPage />} />
         <Route path="/reset-password" element={user ? <Navigate to="/" replace /> : <ResetPasswordPage />} />
         <Route path="/qr-login" element={user ? <Navigate to="/" replace /> : <QRLoginPage />} />
-        <Route path="/scan" element={<ProtectedRoute><ScanQRPage /></ProtectedRoute>} />
+        {/* Signed out: ScanQRPage explains and offers sign-in (no silent redirect). */}
+        <Route path="/scan" element={<ScanQRPage />} />
         <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
         <Route path="/payment/success" element={<PaymentSuccess />} />
         <Route path="/payment/cancel" element={<PaymentCancel />} />

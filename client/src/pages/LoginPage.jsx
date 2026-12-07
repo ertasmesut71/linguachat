@@ -12,7 +12,10 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { login, error: authError, clearError } = useAuthStore();
-  const from = location.state?.from?.pathname || "/";
+  // Back to where the user came from, query included (e.g. /scan?code=…).
+  const from = location.state?.from?.pathname
+    ? location.state.from.pathname + (location.state.from.search || "")
+    : "/";
 
   // OTP flow state
   const [otpMode, setOtpMode] = useState(false);    // false = password, true = OTP

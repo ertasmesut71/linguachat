@@ -122,6 +122,7 @@ export default {
   "qr.approved": "✓ Approved — signing you in…",
   "qr.expired": "This QR code has expired or was already used.",
   "qr.newCode": "Generate new QR code",
+  "qr.slowDown": "Too many requests — waiting a few seconds before checking again.",
 
   // ─── Sidebar ───
   "sidebar.connected": "Connected",
@@ -638,6 +639,7 @@ export default {
   "scan.codeLabel": "Pairing code",
   "scan.approving": "Approving…",
   "scan.warning": "Only approve if you are trying to sign in on another device right now. Never share or approve codes from someone else.",
+  "scan.signedOut": "You need to approve this code with a device that is signed in to Interlisan. If you have an account, sign in and you will come back to the approval screen.",
 
   "errors.SESSION_EXPIRED": "Your session has expired. Please sign in again.",
   "errors.ALREADY_IN_CALL": "You are already in a call.",

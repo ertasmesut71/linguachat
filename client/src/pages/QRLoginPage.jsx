@@ -6,7 +6,10 @@ import { useAuthStore } from "../store/authStore";
 import { useT, splitSlot } from "../i18n";
 import AuthLangSwitch from "../components/ui/AuthLangSwitch";
 
-const POLL_INTERVAL_MS = 2000;
+// One status check at a time: the next one is scheduled after the answer.
+const POLL_INTERVAL_MS = 3000;
+// After 429 / server / network error: wait longer before the next check (last repeats).
+const BACKOFF_MS = [10000, 20000, 30000];
 
 /**
  * D8 — Desktop QR login page.
@@ -18,7 +21,8 @@ const POLL_INTERVAL_MS = 2000;
  *     can hit the approval page in one tap.
  *  3. Also display the 8-character code in plain text below the QR so the
  *     user can manually type it on the mobile if their camera fails.
- *  4. Poll POST /api/auth/pairing/poll every 2 seconds with { code, nonce }.
+ *  4. Poll POST /api/auth/pairing/poll every 3 seconds with { code, nonce };
+ *     on 429 / 5xx / network error wait 10, 20, then 30 s (no burst of requests).
  *  5. On { status: "approved" }, save tokens, set user in the auth store,
  *     and navigate to "/".
  *  6. On expiry/error, surface a refresh prompt.
@@ -31,6 +35,7 @@ export default function QRLoginPage() {
   const [pairing, setPairing] = useState(null);     // { code, nonce, expiresAt }
   const [error, setError] = useState(null);
   const [status, setStatus] = useState("loading"); // loading | waiting | approved | expired | error
+  const [slowDown, setSlowDown] = useState(false);  // true while waiting after a 429
   const pollRef = useRef(null);
   const cancelledRef = useRef(false);
 
@@ -64,7 +69,7 @@ export default function QRLoginPage() {
       mounted = false;
       cancelledRef.current = true;
       if (pollRef.current) {
-        clearInterval(pollRef.current);
+        clearTimeout(pollRef.current);
         pollRef.current = null;
       }
     };
@@ -73,32 +78,46 @@ export default function QRLoginPage() {
   // ─── Polling ───
   useEffect(() => {
     if (!pairing || status !== "waiting") return;
+    let failures = 0;
+    const schedule = (ms) => { pollRef.current = setTimeout(poll, ms); };
 
-    const poll = async () => {
+    async function poll() {
+      pollRef.current = null;
       if (cancelledRef.current) return;
+      // The code is past its expiry: no need to ask the server.
+      if (pairing.expiresAt && Date.now() >= new Date(pairing.expiresAt).getTime()) {
+        setStatus("expired");
+        return;
+      }
       try {
         const res = await api.post("/auth/pairing/poll", {
           code: pairing.code,
           nonce: pairing.nonce,
-        });
+        }, { silent: true });
         if (cancelledRef.current) return;
+        failures = 0;
+        setSlowDown(false);
 
         if (res.data?.status === "approved") {
-          // Stop polling immediately
-          if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
           setStatus("approved");
           // Persist tokens & user — same shape as a normal login
           setAccessToken(res.data.accessToken);
           useAuthStore.setState({ user: res.data.user, error: null });
           // Brief pause so the user sees the success state, then go home
           setTimeout(() => { navigate("/", { replace: true }); }, 600);
+          return;
         }
-        // status === "pending" → keep polling
+        // status === "pending" → check again a little later
+        schedule(POLL_INTERVAL_MS);
       } catch (err) {
         if (cancelledRef.current) return;
-        // Stop polling on terminal errors (expired, consumed, etc).
-        if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
-        // Match the server's own (English) message; err.message may be translated.
+        // Temporary (too many requests, server or network error): wait, then go on.
+        if (err?.status === 429 || err?.status === 0 || err?.status >= 500) {
+          setSlowDown(err.status === 429);
+          schedule(BACKOFF_MS[Math.min(failures++, BACKOFF_MS.length - 1)]);
+          return;
+        }
+        // Terminal errors (expired, consumed, wrong nonce, etc.): stop. Match the server's own (English) message; err.message may be translated.
         const msg = err?.message || t("qr.sessionError");
         if (/expired|completed|consumed/i.test(err?.serverMessage || msg)) {
           setStatus("expired");
@@ -109,12 +128,11 @@ export default function QRLoginPage() {
       }
     };
 
-    // Kick off immediately + then every POLL_INTERVAL_MS
-    poll();
-    pollRef.current = setInterval(poll, POLL_INTERVAL_MS);
+    // First check after one interval (the code was just created).
+    schedule(POLL_INTERVAL_MS);
 
     return () => {
-      if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
+      if (pollRef.current) { clearTimeout(pollRef.current); pollRef.current = null; }
     };
   }, [pairing, status, navigate]);
 
@@ -187,6 +205,12 @@ export default function QRLoginPage() {
               <li>{t("qr.step2")}</li>
               <li>{step3Before}<strong>{t("qr.approve")}</strong>{step3After}</li>
             </ol>
+
+            {slowDown && status === "waiting" && (
+              <p className="qr-slow-down" style={{ fontSize: 12, color: "var(--text-tertiary)", textAlign: "center", marginTop: 8 }}>
+                {t("qr.slowDown")}
+              </p>
+            )}
 
             {status === "approved" && (
               <div style={{

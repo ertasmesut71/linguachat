@@ -130,7 +130,8 @@ async function request(endpoint, options = {}) {
       code: data?.code || null,
     };
 
-    if (response.status !== 400 && error.code !== "PREMIUM_REQUIRED" && window.__linguachat_toast) {
+    // options.silent: the caller shows the error itself (e.g. QR status checks).
+    if (response.status !== 400 && error.code !== "PREMIUM_REQUIRED" && !options.silent && window.__linguachat_toast) {
       window.__linguachat_toast(error.message, "error");
     }
 

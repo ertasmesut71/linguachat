@@ -33,6 +33,20 @@ const authLimiter = createLimiter({
   message: "Too many authentication attempts. Try again in 15 minutes.",
 });
 
+// QR login (pairing): separate from authLimiter, so waiting for approval does not
+// use up the sign-in attempts. A status check needs the secret nonce, so it cannot
+// be used to guess codes; these limits only stop runaway clients.
+const pairingCreateLimiter = createLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  message: "Too many QR codes requested. Try again in a few minutes.",
+});
+const pairingPollLimiter = createLimiter({
+  windowMs: 60 * 1000,
+  max: 60,
+  message: "Too many QR status checks. Please slow down.",
+});
+
 // AI/Translation endpoints: 30 per minute per IP (expensive API calls)
 const aiLimiter = createLimiter({
   windowMs: 60 * 1000,
@@ -80,6 +94,8 @@ const billingLimiter = createLimiter({
 module.exports = {
   apiLimiter,
   authLimiter,
+  pairingCreateLimiter,
+  pairingPollLimiter,
   aiLimiter,
   uploadLimiter,
   voiceLimiter,

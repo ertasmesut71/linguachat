@@ -84,8 +84,10 @@ app.get("/api/health", (req, res) => {
 // previews, file downloads) happens far more often than uploads. A single chat
 // with 10 images triggers 10 GETs per viewer per load.
 app.use("/api/auth/otp", otpLimiter);
+// QR login has its own limits per route (pairing.routes). Mounted before /api/auth
+// so the sign-in limiter does not count its requests (it used to count each twice).
+app.use("/api/auth/pairing", pairingRoutes);
 app.use("/api/auth", authLimiter, authRoutes);
-app.use("/api/auth/pairing", authLimiter, pairingRoutes);
 app.use("/api/push", pushRoutes);
 app.use("/api/users", apiLimiter, usersRoutes);
 app.use("/api/chats", apiLimiter, chatsRoutes);

@@ -976,8 +976,8 @@ function buildApp() {
 
   // Mount with the real rate limiters. In tests we generally stay well below the
   // per-minute limits, and any test that hammers a route can be isolated.
+  app.use("/api/auth/pairing", pairingRoutes);
   app.use("/api/auth", authLimiter, authRoutes);
-  app.use("/api/auth/pairing", authLimiter, pairingRoutes);
   app.use("/api/push", pushRoutes);
   app.use("/api/users", apiLimiter, usersRoutes);
   app.use("/api/chats", apiLimiter, chatsRoutes);

@@ -2,6 +2,7 @@ const { Router } = require("express");
 const { z } = require("zod");
 const { validate } = require("../../middleware/validate");
 const { authenticate } = require("../../middleware/authenticate");
+const { authLimiter, pairingCreateLimiter, pairingPollLimiter } = require("../../middleware/rateLimit");
 const pairingService = require("./pairing.service");
 
 const router = Router();
@@ -36,6 +37,7 @@ const pollSchema = z.object({
  */
 router.post(
   "/create",
+  pairingCreateLimiter,
   validate(createSchema),
   async (req, res, next) => {
     try {
@@ -54,6 +56,7 @@ router.post(
  */
 router.post(
   "/approve",
+  authLimiter,
   authenticate,
   validate(approveSchema),
   async (req, res, next) => {
@@ -75,6 +78,7 @@ router.post(
  */
 router.post(
   "/poll",
+  pairingPollLimiter,
   validate(pollSchema),
   async (req, res, next) => {
     try {

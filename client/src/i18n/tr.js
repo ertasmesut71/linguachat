@@ -122,6 +122,7 @@ export default {
   "qr.approved": "✓ Onaylandı — giriş yapılıyor…",
   "qr.expired": "Bu QR kodun süresi doldu ya da zaten kullanıldı.",
   "qr.newCode": "Yeni QR kod oluştur",
+  "qr.slowDown": "Çok fazla istek gönderildi — birkaç saniye bekleyip tekrar kontrol edilecek.",
 
   // ─── Sol menü ───
   "sidebar.connected": "Bağlı",
@@ -638,6 +639,7 @@ export default {
   "scan.codeLabel": "Eşleştirme kodu",
   "scan.approving": "Onaylanıyor…",
   "scan.warning": "Yalnızca şu anda başka bir cihazda giriş yapmaya çalışıyorsanız onaylayın. Başkasından gelen kodları asla paylaşmayın veya onaylamayın.",
+  "scan.signedOut": "Bu kodu Interlisan'a giriş yapmış bir cihazla onaylamalısınız. Hesabınız varsa giriş yapın, sonra onay ekranına dönersiniz.",
 
   "errors.SESSION_EXPIRED": "Oturumunuzun süresi doldu. Lütfen tekrar giriş yapın.",
   "errors.ALREADY_IN_CALL": "Zaten bir aramadasınız.",
