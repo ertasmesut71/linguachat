@@ -33,7 +33,7 @@ async function _sendViaTwilioVerify(phone) {
   );
   if (status !== 201) {
     console.error("[otp:twilio] send failed:", body.message || body.code);
-    throw ApiError.internal("Could not send verification code. Please try again.");
+    throw ApiError.internal("Could not send verification code. Please try again.").withCode("OTP_SEND_FAILED");
   }
   return { sent: true, provider: "twilio-verify" };
 }
@@ -66,12 +66,12 @@ function generateOtp() {
 async function _sendViaTest(phone, purpose) {
   const recentCount = await store.countRecentOtps(phone, RATE_WINDOW_MS);
   if (recentCount >= MAX_REQUESTS_PER_WINDOW) {
-    throw ApiError.badRequest("Too many OTP requests. Try again in a few minutes.");
+    throw ApiError.badRequest("Too many OTP requests. Try again in a few minutes.").withCode("OTP_TOO_MANY_REQUESTS");
   }
   const code      = generateOtp();
   const expiresAt = new Date(Date.now() + OTP_TTL_MS).toISOString();
   const saved     = await store.createOtp(phone, code, purpose, expiresAt);
-  if (!saved) throw ApiError.internal("Could not create verification code. Please try again.");
+  if (!saved) throw ApiError.internal("Could not create verification code. Please try again.").withCode("OTP_SEND_FAILED");
   if (process.env.NODE_ENV === "production") {
     // Never log the code or the number in production: the code is a working credential.
     console.warn("[otp] SMS provider (Twilio Verify) is not configured — verification code was not sent by SMS.");
@@ -87,7 +87,7 @@ async function _checkViaTest(phone, code, purpose) {
 
 async function requestOtp(rawPhone, purpose = "verify") {
   const phone = normalizePhone(rawPhone);
-  if (!phone) throw ApiError.badRequest("Invalid phone number");
+  if (!phone) throw ApiError.badRequest("Invalid phone number").withCode("INVALID_PHONE");
 
   // "delete_account" is only requested internally (POST /api/users/me/delete/otp,
   // always to the signed-in user's own number); the public /auth/otp route's
@@ -101,11 +101,11 @@ async function requestOtp(rawPhone, purpose = "verify") {
 
   if (ACCOUNT_PURPOSES.includes(purpose)) {
     const user = await store.findUserByPhone(phone);
-    if (!user) throw ApiError.notFound("No account found with this phone number");
+    if (!user) throw ApiError.notFound("No account found with this phone number").withCode("NO_ACCOUNT_FOR_PHONE");
   }
   if (purpose === "signup") {
     const user = await store.findUserByPhone(phone);
-    if (user) throw ApiError.conflict("An account with this phone number already exists");
+    if (user) throw ApiError.conflict("An account with this phone number already exists").withCode("PHONE_TAKEN");
   }
 
   if (USE_TWILIO_VERIFY) {
@@ -121,7 +121,7 @@ async function requestOtp(rawPhone, purpose = "verify") {
 
 async function verifyOtp(rawPhone, code, purpose = "verify") {
   const phone = normalizePhone(rawPhone);
-  if (!phone) throw ApiError.badRequest("Invalid phone number");
+  if (!phone) throw ApiError.badRequest("Invalid phone number").withCode("INVALID_PHONE");
 
   const result = USE_TWILIO_VERIFY
     ? await _checkViaTwilioVerify(phone, code)
@@ -135,7 +135,12 @@ async function verifyOtp(rawPhone, code, purpose = "verify") {
       too_many_attempts: "Too many failed attempts. Request a new code.",
       error:             "Verification failed. Please try again.",
     };
-    throw ApiError.badRequest(messages[result.reason] || "Verification failed.");
+    const codes = {
+      no_code: "OTP_NO_CODE", expired: "OTP_EXPIRED", wrong_code: "OTP_WRONG_CODE",
+      too_many_attempts: "OTP_TOO_MANY_ATTEMPTS",
+    };
+    throw ApiError.badRequest(messages[result.reason] || "Verification failed.")
+      .withCode(codes[result.reason] || "OTP_FAILED");
   }
 
   return { verified: true };

@@ -16,6 +16,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import ErrorBoundary from "./components/ErrorBoundary";
 import Spinner from "./components/ui/Spinner";
 import KvkkPage from "./pages/KvkkPage";
+import { applyUserUiLang } from "./i18n";
 
 function AppInner() {
   const { user, isLoading, initialize } = useAuthStore();
@@ -23,6 +24,9 @@ function AppInner() {
   const [toast, setToast] = useState(null);
 
   useEffect(() => { initialize(); }, [initialize]);
+
+  // Interface language: the signed-in user's profile choice (null = device language).
+  useEffect(() => { if (user) applyUserUiLang(user.uiLang); }, [user?.id, user?.uiLang]);
 
   useEffect(() => {
     if (user) { initSocket(); fetchChats(); }

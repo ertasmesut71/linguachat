@@ -256,7 +256,7 @@ const authController = {
         const normalized = normalizePhone(phone);
         const user = await store.findUserByPhone(normalized);
         if (!user) {
-          return res.status(404).json({ status: "error", message: "No account with this phone number" });
+          return res.status(404).json({ status: "error", code: "NO_ACCOUNT_FOR_PHONE", message: "No account with this phone number" });
         }
         const accessToken = signAccessToken({ id: user.id, role: user.role, tokenVersion: user.tokenVersion });
         const refreshToken = signRefreshToken({ id: user.id, tokenVersion: user.tokenVersion });
@@ -279,7 +279,7 @@ const authController = {
         // Final guard: reject if phone was registered between OTP request and verify
         const existing = await store.findUserByPhone(normalized);
         if (existing) {
-          return res.status(409).json({ status: "error", message: "An account with this phone number already exists" });
+          return res.status(409).json({ status: "error", code: "PHONE_TAKEN", message: "An account with this phone number already exists" });
         }
 
         const authService = require("./auth.service");

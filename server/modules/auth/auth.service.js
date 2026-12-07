@@ -110,17 +110,17 @@ class AuthService {
     }
 
     if (!userWithPassword) {
-      throw ApiError.unauthorized("Invalid credentials");
+      throw ApiError.unauthorized("Invalid credentials").withCode("INVALID_CREDENTIALS");
     }
 
     // Passwordless accounts cannot use password login
     if (!userWithPassword.passwordHash) {
-      throw ApiError.unauthorized("This account uses passwordless login. Please sign in with SMS code.");
+      throw ApiError.unauthorized("This account uses passwordless login. Please sign in with SMS code.").withCode("PASSWORDLESS_ACCOUNT");
     }
 
     const valid = await comparePassword(password, userWithPassword.passwordHash);
     if (!valid) {
-      throw ApiError.unauthorized("Invalid credentials");
+      throw ApiError.unauthorized("Invalid credentials").withCode("INVALID_CREDENTIALS");
     }
 
     const user = await store.findUserById(userWithPassword.id);

@@ -14,6 +14,8 @@
 // and relative /api calls won't reach the real server. Use VITE_API_URL to
 // point at the production API. For the web app (Vite dev or nginx), "/api"
 // is proxied correctly and no env var is needed.
+import { errorText } from "../i18n";
+
 const BASE_URL = import.meta.env.VITE_API_URL || "/api";
 
 let isRefreshing = false;
@@ -98,7 +100,8 @@ async function request(endpoint, options = {}) {
   } catch (networkError) {
     throw {
       status: 0,
-      message: "Network error. Please check your connection.",
+      code: "NETWORK_ERROR",
+      message: errorText("NETWORK_ERROR", "Network error. Please check your connection."),
       isNetworkError: true,
     };
   }
@@ -116,9 +119,13 @@ async function request(endpoint, options = {}) {
   }
 
   if (!response.ok) {
+    // Server errors carry a stable code; show its text in the interface language
+    // when we have one, else the server's (English) message.
+    const serverMessage = data?.error || data?.message || `Request failed with status ${response.status}`;
     const error = {
       status: response.status,
-      message: data?.error || data?.message || `Request failed with status ${response.status}`,
+      message: errorText(data?.code, serverMessage),
+      serverMessage,
       details: data?.details || null,
       code: data?.code || null,
     };

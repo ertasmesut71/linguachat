@@ -28,9 +28,15 @@ function errorHandler(err, req, res, _next) {
         : "An unexpected error occurred";
   }
 
+  // Stable code for the client's translated text: only our own ApiError codes pass
+  // through (a library error's own code, e.g. Prisma "P2002", never reaches the client).
+  const code = (err instanceof ApiError && err.isOperational && err.code)
+    || ApiError.DEFAULT_CODES[statusCode] || "ERROR";
+
   const response = {
     status: "error",
     statusCode,
+    code,
     message,
   };
 

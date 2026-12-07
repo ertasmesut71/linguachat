@@ -4,8 +4,10 @@ import { useAuthStore } from "../store/authStore";
 import { useForm } from "../hooks/useForm";
 import Spinner from "../components/ui/Spinner";
 import api, { setAccessToken } from "../api/client";
+import { useT } from "../i18n";
 
 export default function LoginPage() {
+  const t = useT();
   const navigate = useNavigate();
   const location = useLocation();
   const { login, error: authError, clearError } = useAuthStore();
@@ -28,8 +30,8 @@ export default function LoginPage() {
     initialValues: { identifier: "", password: "" },
     validate: (vals) => {
       const errs = {};
-      if (!vals.identifier.trim()) errs.identifier = "Email or phone number is required";
-      if (!vals.password) errs.password = "Password is required";
+      if (!vals.identifier.trim()) errs.identifier = t("login.identifierRequired");
+      if (!vals.password) errs.password = t("login.passwordRequired");
       return errs;
     },
     onSubmit: async (vals) => {
@@ -41,7 +43,7 @@ export default function LoginPage() {
 
   // ─── OTP: request code ───
   const handleOtpRequest = async () => {
-    if (!otpPhone.trim()) { setOtpError("Phone number is required"); return; }
+    if (!otpPhone.trim()) { setOtpError(t("login.phoneRequired")); return; }
     setOtpLoading(true);
     setOtpError(null);
     setOtpDevCode(null);
@@ -51,14 +53,14 @@ export default function LoginPage() {
       // In dev/test mode, the server returns the code for convenience
       if (res.data?.dev?.code) setOtpDevCode(res.data.dev.code);
     } catch (err) {
-      setOtpError(err?.message || "Failed to send verification code");
+      setOtpError(err?.message || t("login.sendFailed"));
     }
     setOtpLoading(false);
   };
 
   // ─── OTP: verify code ───
   const handleOtpVerify = async () => {
-    if (otpCode.length !== 6) { setOtpError("Enter the 6-digit code"); return; }
+    if (otpCode.length !== 6) { setOtpError(t("login.enterCode")); return; }
     setOtpLoading(true);
     setOtpError(null);
     try {
@@ -68,10 +70,10 @@ export default function LoginPage() {
         useAuthStore.setState({ user: res.data.user, error: null });
         navigate(from, { replace: true });
       } else {
-        setOtpError("Verification succeeded but no login token received");
+        setOtpError(t("login.noToken"));
       }
     } catch (err) {
-      setOtpError(err?.message || "Verification failed");
+      setOtpError(err?.message || t("login.verifyFailed"));
     }
     setOtpLoading(false);
   };
@@ -85,9 +87,9 @@ export default function LoginPage() {
 
       <div className="auth-card">
         <img className="auth-logo-img" src="/icons/brand-logo-light.png" alt="Interlisan" width="224" height="56" />
-        <h1 className="auth-title">Welcome Back</h1>
+        <h1 className="auth-title">{t("login.title")}</h1>
         <p className="auth-desc">
-          Sign in to continue your multilingual conversations
+          {t("login.subtitle")}
         </p>
 
         {displayError && (
@@ -105,10 +107,10 @@ export default function LoginPage() {
           <>
             <form onSubmit={handleSubmit}>
               <div className="form-group">
-                <label className="form-label" htmlFor="identifier">Email or Phone Number</label>
+                <label className="form-label" htmlFor="identifier">{t("login.identifier")}</label>
                 <input
                   id="identifier" name="identifier" type="text" className="form-input"
-                  placeholder="you@example.com or +90 555 1234567"
+                  placeholder={t("login.identifierPlaceholder")}
                   value={values.identifier} onChange={handleChange} onBlur={handleBlur}
                   autoComplete="username" autoFocus
                 />
@@ -117,9 +119,9 @@ export default function LoginPage() {
 
               <div className="form-group">
                 <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 4 }}>
-                  <label className="form-label" htmlFor="password" style={{ marginBottom: 0 }}>Password</label>
+                  <label className="form-label" htmlFor="password" style={{ marginBottom: 0 }}>{t("login.password")}</label>
                   <Link to="/forgot-password" style={{ fontSize: 12, color: "var(--accent)", textDecoration: "none" }}>
-                    Forgot password?
+                    {t("login.forgotPassword")}
                   </Link>
                 </div>
                 <input
@@ -131,7 +133,7 @@ export default function LoginPage() {
               </div>
 
               <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={isSubmitting} style={{ marginTop: 8 }}>
-                {isSubmitting ? <><Spinner size="sm" /> Signing in...</> : "Sign In"}
+                {isSubmitting ? <><Spinner size="sm" /> {t("login.signingIn")}</> : t("login.signIn")}
               </button>
             </form>
 
@@ -143,7 +145,7 @@ export default function LoginPage() {
                   cursor: "pointer", fontFamily: "var(--font-sans)", fontSize: 13, fontWeight: 500,
                 }}
               >
-                Login with SMS code instead →
+                {t("login.useSms")}
               </button>
             </div>
           </>
@@ -153,7 +155,7 @@ export default function LoginPage() {
         {otpMode && otpStep === "phone" && (
           <div>
             <div className="form-group">
-              <label className="form-label" htmlFor="otpPhone">Phone Number</label>
+              <label className="form-label" htmlFor="otpPhone">{t("login.phone")}</label>
               <input
                 id="otpPhone" type="tel" className="form-input"
                 placeholder="+90 555 123 4567"
@@ -161,7 +163,7 @@ export default function LoginPage() {
                 autoComplete="tel" autoFocus
               />
               <div style={{ fontSize: 11, color: "var(--text-tertiary)", marginTop: 4 }}>
-                We'll send a 6-digit verification code to this number.
+                {t("login.smsHint")}
               </div>
             </div>
 
@@ -169,7 +171,7 @@ export default function LoginPage() {
               onClick={handleOtpRequest} disabled={otpLoading}
               className="btn btn-primary btn-block btn-lg" style={{ marginTop: 8 }}
             >
-              {otpLoading ? <><Spinner size="sm" /> Sending code...</> : "Send Verification Code"}
+              {otpLoading ? <><Spinner size="sm" /> {t("login.sendingCode")}</> : t("login.sendCode")}
             </button>
 
             <div style={{ textAlign: "center", margin: "14px 0 0", fontSize: 13 }}>
@@ -180,7 +182,7 @@ export default function LoginPage() {
                   cursor: "pointer", fontFamily: "var(--font-sans)", fontSize: 13,
                 }}
               >
-                ← Back to password login
+                {t("login.backToPassword")}
               </button>
             </div>
           </div>
@@ -189,7 +191,7 @@ export default function LoginPage() {
         {otpMode && otpStep === "code" && (
           <div>
             <div style={{ fontSize: 13, color: "var(--text-secondary)", marginBottom: 16, lineHeight: 1.5 }}>
-              Enter the 6-digit code sent to <strong>{otpPhone}</strong>
+              {t("login.codeSentTo")} <strong>{otpPhone}</strong>
             </div>
 
             {/* Dev mode: show the code for testing */}
@@ -199,7 +201,7 @@ export default function LoginPage() {
                 border: "1px solid var(--accent)", borderRadius: "var(--radius-md)",
                 fontSize: 12, color: "var(--accent)", marginBottom: 12, textAlign: "center",
               }}>
-                Test mode — your code is: <strong style={{ fontSize: 16, letterSpacing: 2 }}>{otpDevCode}</strong>
+                {t("login.testCode")} <strong style={{ fontSize: 16, letterSpacing: 2 }}>{otpDevCode}</strong>
               </div>
             )}
 
@@ -221,7 +223,7 @@ export default function LoginPage() {
               onClick={handleOtpVerify} disabled={otpLoading || otpCode.length !== 6}
               className="btn btn-primary btn-block btn-lg" style={{ marginTop: 8 }}
             >
-              {otpLoading ? <><Spinner size="sm" /> Verifying...</> : "Verify & Sign In"}
+              {otpLoading ? <><Spinner size="sm" /> {t("login.verifying")}</> : t("login.verifySignIn")}
             </button>
 
             <div style={{ display: "flex", justifyContent: "space-between", marginTop: 12 }}>
@@ -232,7 +234,7 @@ export default function LoginPage() {
                   cursor: "pointer", fontFamily: "var(--font-sans)", fontSize: 12,
                 }}
               >
-                ← Change number
+                {t("login.changeNumber")}
               </button>
               <button
                 onClick={() => { setOtpCode(""); setOtpDevCode(null); handleOtpRequest(); }}
@@ -242,15 +244,15 @@ export default function LoginPage() {
                   cursor: "pointer", fontFamily: "var(--font-sans)", fontSize: 12,
                 }}
               >
-                Resend code
+                {t("login.resendCode")}
               </button>
             </div>
           </div>
         )}
 
         <div className="auth-footer">
-          Don't have an account?{" "}
-          <Link to="/register">Create one</Link>
+          {t("login.noAccount")}{" "}
+          <Link to="/register">{t("login.createAccount")}</Link>
         </div>
 
         {/* D8 — QR-based desktop sign-in */}
@@ -259,9 +261,9 @@ export default function LoginPage() {
           borderTop: "1px solid var(--border-subtle)",
           textAlign: "center", fontSize: 13, color: "var(--text-tertiary)",
         }}>
-          On a desktop?{" "}
+          {t("login.onDesktop")}{" "}
           <Link to="/qr-login" style={{ color: "var(--accent)", fontWeight: 500 }}>
-            Sign in via QR code →
+            {t("login.qrSignIn")}
           </Link>
         </div>
       </div>

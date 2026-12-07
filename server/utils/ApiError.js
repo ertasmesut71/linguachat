@@ -1,15 +1,32 @@
 /**
  * Operational error that gets caught by the global error handler
  * and returned as a structured JSON response.
+ *
+ * Every error response carries a stable `code` the client turns into text in
+ * the user's interface language (client/src/i18n). Without an explicit code the
+ * handler sends a generic one for the status (see DEFAULT_CODES). The English
+ * `message` stays for logs and as the client's fallback.
  */
+const DEFAULT_CODES = {
+  400: "BAD_REQUEST", 401: "UNAUTHORIZED", 403: "FORBIDDEN", 404: "NOT_FOUND",
+  409: "CONFLICT", 422: "UNPROCESSABLE", 429: "RATE_LIMITED", 500: "INTERNAL", 503: "UNAVAILABLE",
+};
+
 class ApiError extends Error {
   constructor(statusCode, message, details = null) {
     super(message);
     this.name = "ApiError";
     this.statusCode = statusCode;
     this.details = details;
+    this.code = null;
     this.isOperational = true;
     Error.captureStackTrace(this, this.constructor);
+  }
+
+  /** Attach a stable error code, e.g. ApiError.unauthorized("Invalid credentials").withCode("INVALID_CREDENTIALS"). */
+  withCode(code) {
+    this.code = code;
+    return this;
   }
 
   static badRequest(message, details) {
@@ -40,5 +57,7 @@ class ApiError extends Error {
     return new ApiError(503, message);
   }
 }
+
+ApiError.DEFAULT_CODES = DEFAULT_CODES;
 
 module.exports = ApiError;

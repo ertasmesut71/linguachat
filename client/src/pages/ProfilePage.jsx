@@ -12,13 +12,30 @@ import { ArrowLeft, Check, Globe, Shield, Bell, Camera, Trash2 } from "lucide-re
 import { isPushSupported, getExistingSubscription, subscribeToPush, unsubscribeFromPush, fetchVapidPublicKey } from "../lib/push";
 import api, { mediaUrl, clearTokens, setAccessToken } from "../api/client";
 import socket from "../api/socket";
+import { useT, setUiLang } from "../i18n";
 
 export default function ProfilePage() {
+  const t = useT();
   const navigate = useNavigate();
   const { user, setUser } = useAuthStore();
   const { updateProfile, updateLanguage, updateStatus } = useUserStore();
   const [saved, setSaved] = useState(false);
   const [statusLoading, setStatusLoading] = useState(false);
+
+  // Interface language ("" = device language). Applies at once and is saved to the
+  // profile on its own, separate from the Save button and from primaryLang.
+  const handleUiLangChange = async (e) => {
+    const uiLang = e.target.value || null;
+    const previous = user?.uiLang ?? null;
+    setUiLang(uiLang);
+    setUser({ uiLang });
+    try {
+      await api.patch("/users/me/profile", { uiLang });
+    } catch {
+      setUiLang(previous); // the toast shows the error; go back to what is saved
+      setUser({ uiLang: previous });
+    }
+  };
 
   // Avatar upload
   const avatarInputRef = useRef(null);
@@ -487,6 +504,26 @@ export default function ProfilePage() {
                 }}
               >
                 Incoming messages will be auto-translated to this language
+              </div>
+            </div>
+
+            {/* Interface language (i18n) — separate from the translation language above */}
+            <div className="form-group">
+              <label className="form-label" htmlFor="uiLang">
+                {t("profile.uiLang")}
+              </label>
+              <select
+                id="uiLang"
+                className="form-input"
+                value={user?.uiLang || ""}
+                onChange={handleUiLangChange}
+              >
+                <option value="">{t("profile.uiLangDevice")}</option>
+                <option value="tr">Türkçe</option>
+                <option value="en">English</option>
+              </select>
+              <div style={{ fontSize: 11, color: "var(--text-tertiary)", marginTop: 4 }}>
+                {t("profile.uiLangHint")}
               </div>
             </div>
 

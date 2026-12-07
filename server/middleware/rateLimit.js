@@ -11,6 +11,7 @@ function createLimiter(opts) {
       res.status(429).json({
         status: "error",
         statusCode: 429,
+        code: "RATE_LIMITED",
         message: opts.message || "Too many requests. Please slow down.",
       });
     },

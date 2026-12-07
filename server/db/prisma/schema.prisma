@@ -62,6 +62,8 @@ model User {
   role         UserRole   @default(user)
   status       UserStatus @default(offline)
   primaryLang  String     @default("en") @map("primary_lang") @db.VarChar(10)
+  // Interface language ("tr" | "en"); null = device language. Separate from primaryLang (translation).
+  uiLang       String?    @map("ui_lang") @db.VarChar(10)
   subscriptionStatus String? @default("free") @map("subscription_status") @db.VarChar(20)
   kvkkAcceptedAt DateTime? @map("kvkk_accepted_at") @db.Timestamptz()
   kvkkVersion    String?   @map("kvkk_version")

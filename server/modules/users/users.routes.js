@@ -18,6 +18,9 @@ const SUPPORTED_LANGUAGES = [
   "vi", "id", "ms", "uk", "bg", "hr", "sk", "sl",
 ];
 
+// Interface languages the client has dictionaries for (client/src/i18n).
+const UI_LANGUAGES = ["tr", "en"];
+
 const updateProfileSchema = z.object({
   displayName: z
     .string()
@@ -39,6 +42,13 @@ const updateProfileSchema = z.object({
     .enum(SUPPORTED_LANGUAGES, {
       errorMap: () => ({ message: "Unsupported language" }),
     })
+    .optional(),
+  // Interface language; null = follow the device language. Separate from primaryLang.
+  uiLang: z
+    .enum(UI_LANGUAGES, {
+      errorMap: () => ({ message: "Unsupported interface language" }),
+    })
+    .nullable()
     .optional(),
 });
 

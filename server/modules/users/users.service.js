@@ -148,6 +148,7 @@ class UsersService {
       "bio",
       "avatarUrl",
       "primaryLang",
+      "uiLang",
     ];
 
     const updates = {};

@@ -20,7 +20,7 @@ function validate(schema, source = "body") {
           field: e.path.join("."),
           message: e.message,
         }));
-        next(ApiError.badRequest("Validation failed", details));
+        next(ApiError.badRequest("Validation failed", details).withCode("VALIDATION_FAILED"));
       } else {
         next(err);
       }
