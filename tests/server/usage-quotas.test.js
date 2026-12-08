@@ -96,7 +96,7 @@ describe("Translation quotas", () => {
 
   async function register(name, lang) {
     const r = await request(app).post("/api/auth/register")
-      .send({ kvkkAccepted: true, email: `${name}@q.io`, password: "Pass1234!", displayName: name, primaryLang: lang });
+      .send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true, email: `${name}@q.io`, password: "Pass1234!", displayName: name, primaryLang: lang });
     if (r.status !== 201) throw new Error(`register ${name}: ${r.status}`);
     const user = { token: r.body.data.accessToken, id: r.body.data.user.id };
     await store.updateUser(user.id, { primaryLang: lang });
@@ -301,7 +301,7 @@ describe("AI and grammar quotas (HTTP)", () => {
   const auth = (u) => ({ Authorization: `Bearer ${u.token}` });
   async function register(name) {
     const r = await request(app).post("/api/auth/register")
-      .send({ kvkkAccepted: true, email: `${name}@ai.io`, password: "Pass1234!", displayName: name });
+      .send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true, email: `${name}@ai.io`, password: "Pass1234!", displayName: name });
     return { token: r.body.data.accessToken, id: r.body.data.user.id };
   }
   const grammar = (u) => request(app).post("/api/ai/grammar").set(auth(u)).send({ text: "merhaba dunya", lang: "tr" });
@@ -371,7 +371,7 @@ describe("Voice quota and speech-to-text", () => {
   let app, store, usage, voice, today;
   async function register(name, lang) {
     const r = await request(app).post("/api/auth/register")
-      .send({ kvkkAccepted: true, email: `${name}@v.io`, password: "Pass1234!", displayName: name });
+      .send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true, email: `${name}@v.io`, password: "Pass1234!", displayName: name });
     const id = r.body.data.user.id;
     await store.updateUser(id, { primaryLang: lang });
     return { token: r.body.data.accessToken, id };

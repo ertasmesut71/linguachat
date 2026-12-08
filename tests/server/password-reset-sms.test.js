@@ -21,7 +21,7 @@ const PHONE = "+90 555 610 0001";
 const PHONE_N = "905556100001";
 
 async function registerPhonePw(app, phone = PHONE, password = "oldpassword1") {
-  const res = await request(app).post("/api/auth/register").send({ kvkkAccepted: true, phoneNumber: phone, password, displayName: "Phone User", primaryLang: "en" });
+  const res = await request(app).post("/api/auth/register").send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true, phoneNumber: phone, password, displayName: "Phone User", primaryLang: "en" });
   expect(res.status).toBe(201);
   return { token: res.body.data.accessToken, user: res.body.data.user, cookie: res.headers["set-cookie"] };
 }
@@ -175,7 +175,7 @@ describe("SMS password reset — confirm", () => {
 
   test("SMS-only account (no password) can set its first password, then log in with it", async () => {
     const signupCode = (await request(app).post("/api/auth/otp/request").send({ phone: PHONE, purpose: "signup" })).body.data.dev.code;
-    const signup = await request(app).post("/api/auth/otp/verify").send({ kvkkAccepted: true, phone: PHONE, code: signupCode, purpose: "signup", displayName: "Sms Only" });
+    const signup = await request(app).post("/api/auth/otp/verify").send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true, phone: PHONE, code: signupCode, purpose: "signup", displayName: "Sms Only" });
     expect(signup.body.data.user.hasPassword).toBe(false);
 
     const code = await getResetCode(app);
@@ -225,7 +225,7 @@ describe("Password change revokes all sessions", () => {
   });
 
   test("email reset revokes access tokens too — even one issued in the same second", async () => {
-    const reg = await request(app).post("/api/auth/register").send({ kvkkAccepted: true, email: "mail@reset.io", password: "oldpassword1", displayName: "Mail", primaryLang: "en" });
+    const reg = await request(app).post("/api/auth/register").send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true, email: "mail@reset.io", password: "oldpassword1", displayName: "Mail", primaryLang: "en" });
     const oldToken = reg.body.data.accessToken;
     const token = (await request(app).post("/api/auth/request-password-reset").send({ email: "mail@reset.io" })).body.dev.token;
 
@@ -234,7 +234,7 @@ describe("Password change revokes all sessions", () => {
   });
 
   test("an SMS reset also voids a pending email reset link", async () => {
-    const reg = await request(app).post("/api/auth/register").send({ kvkkAccepted: true, email: "both@reset.io", phoneNumber: PHONE, password: "oldpassword1", displayName: "Both", primaryLang: "en" });
+    const reg = await request(app).post("/api/auth/register").send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true, email: "both@reset.io", phoneNumber: PHONE, password: "oldpassword1", displayName: "Both", primaryLang: "en" });
     expect(reg.status).toBe(201);
     const mailToken = (await request(app).post("/api/auth/request-password-reset").send({ email: "both@reset.io" })).body.dev.token;
     const code = await getResetCode(app);

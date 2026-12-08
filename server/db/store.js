@@ -35,6 +35,8 @@ const store = {
         primaryLang: data.primaryLang || "en",
         kvkkAcceptedAt: data.kvkkAcceptedAt || null,
         kvkkVersion: data.kvkkVersion || null,
+        termsAcceptedAt: data.termsAcceptedAt || null,
+        termsVersion: data.termsVersion || null,
       },
     });
     return sanitizeUser(user);

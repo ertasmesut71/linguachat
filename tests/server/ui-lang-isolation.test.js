@@ -14,7 +14,7 @@ const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
 const auth = (t) => ({ Authorization: `Bearer ${t}` });
 
 async function register(app, body) {
-  const res = await request(app).post("/api/auth/register").send({ kvkkAccepted: true, password: "verysecure123", ...body });
+  const res = await request(app).post("/api/auth/register").send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true, password: "verysecure123", ...body });
   expect(res.status).toBe(201);
   return { token: res.body.data.accessToken, user: res.body.data.user };
 }

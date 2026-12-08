@@ -62,7 +62,7 @@ describe("SVG upload and serving", () => {
   beforeEach(async () => {
     ({ app } = buildApp());
     const r = await request(app).post("/api/auth/register")
-      .send({ kvkkAccepted: true, email: "svg@t.io", password: "Pass1234!", displayName: "Svg" });
+      .send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true, email: "svg@t.io", password: "Pass1234!", displayName: "Svg" });
     token = r.body.data.accessToken;
   });
   const auth = () => ({ Authorization: `Bearer ${token}` });

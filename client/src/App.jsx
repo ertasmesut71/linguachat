@@ -17,6 +17,8 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import Spinner from "./components/ui/Spinner";
 import KvkkPage from "./pages/KvkkPage";
 import PricingPage from "./pages/PricingPage";
+import TermsPage from "./pages/TermsPage";
+import TermsGate from "./components/TermsGate";
 import { applyUserUiLang, useT } from "./i18n";
 import api from "./api/client";
 
@@ -40,11 +42,15 @@ function AppInner() {
     }
   }, [user?.id, user?.uiLang]);
 
+  // Signed in but the current Terms of Use are not accepted yet: only the
+  // acceptance screen (and the public pages); no chats or socket until accepted.
+  const needsTerms = user?.termsRequired === true;
+
   useEffect(() => {
-    if (user) { initSocket(); fetchChats(); }
+    if (user && !needsTerms) { initSocket(); fetchChats(); }
     else { disconnectSocket(); }
     return () => { disconnectSocket(); };
-  }, [user?.id]);
+  }, [user?.id, needsTerms]);
 
   const showToast = useCallback((message, type = "error") => {
     setToast({ message, type });
@@ -81,14 +87,15 @@ function AppInner() {
         <Route path="/reset-password" element={user ? <Navigate to="/" replace /> : <ResetPasswordPage />} />
         <Route path="/qr-login" element={user ? <Navigate to="/" replace /> : <QRLoginPage />} />
         {/* Signed out: ScanQRPage explains and offers sign-in (no silent redirect). */}
-        <Route path="/scan" element={<ScanQRPage />} />
-        <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+        <Route path="/scan" element={needsTerms ? <TermsGate /> : <ScanQRPage />} />
+        <Route path="/profile" element={needsTerms ? <TermsGate /> : <ProtectedRoute><ProfilePage /></ProtectedRoute>} />
         <Route path="/payment/success" element={<PaymentSuccess />} />
         <Route path="/payment/cancel" element={<PaymentCancel />} />
         <Route path="/kvkk" element={<KvkkPage />} />
         {/* Public: no sign-in needed. */}
         <Route path="/pricing" element={<PricingPage />} />
-        <Route path="/*" element={<ProtectedRoute><AppLayout /></ProtectedRoute>} />
+        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/*" element={needsTerms ? <TermsGate /> : <ProtectedRoute><AppLayout /></ProtectedRoute>} />
       </Routes>
       {toast && (
         <div className={`toast toast-${toast.type}`} onClick={() => setToast(null)}>

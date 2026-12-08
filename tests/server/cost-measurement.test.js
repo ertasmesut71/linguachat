@@ -140,7 +140,7 @@ describe("Voice message length", () => {
   test("REST upload: 413 over the limit, Plus gets 2 minutes", async () => {
     const { app, store } = buildApp();
     const r = await request(app).post("/api/auth/register")
-      .send({ kvkkAccepted: true, email: "vl@t.io", password: "Pass1234!", displayName: "VL" });
+      .send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true, email: "vl@t.io", password: "Pass1234!", displayName: "VL" });
     const auth = { Authorization: `Bearer ${r.body.data.accessToken}` };
     const audio = Buffer.from("fake-audio").toString("base64");
     const up = (duration) => request(app).post("/api/voice/upload").set(auth).send({ audio, mimeType: "audio/webm", duration });

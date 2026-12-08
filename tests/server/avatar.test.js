@@ -14,7 +14,7 @@ const { buildApp } = require("../helpers/buildApp");
 const PNG_B64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 
 async function register(app, email, name = "User") {
-  const r = await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
+  const r = await request(app).post("/api/auth/register").send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true,
     email, password: "testpass123", displayName: name, primaryLang: "en",
   });
   return { token: r.body.data.accessToken, user: r.body.data.user };

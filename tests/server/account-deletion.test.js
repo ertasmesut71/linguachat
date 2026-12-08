@@ -17,14 +17,14 @@ const ROOT = path.resolve(__dirname, "../..");
 const DELETED_NAME = "Silinmiş kullanıcı";
 
 async function register(app, body) {
-  const res = await request(app).post("/api/auth/register").send({ kvkkAccepted: true, password: "verysecure123", primaryLang: "en", ...body });
+  const res = await request(app).post("/api/auth/register").send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true, password: "verysecure123", primaryLang: "en", ...body });
   expect(res.status).toBe(201);
   return { token: res.body.data.accessToken, user: res.body.data.user, cookie: res.headers["set-cookie"] };
 }
 
 async function registerSms(app, phone, displayName) {
   const code = (await request(app).post("/api/auth/otp/request").send({ phone, purpose: "signup" })).body.data.dev.code;
-  const res = await request(app).post("/api/auth/otp/verify").send({ kvkkAccepted: true, phone, code, purpose: "signup", displayName });
+  const res = await request(app).post("/api/auth/otp/verify").send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true, phone, code, purpose: "signup", displayName });
   expect(res.status).toBe(201);
   return { token: res.body.data.accessToken, user: res.body.data.user };
 }

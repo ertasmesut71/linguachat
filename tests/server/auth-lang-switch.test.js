@@ -194,7 +194,7 @@ describe("Sign-in responses carry the saved interface language", () => {
 
   test("sign-up returns uiLang null; after saving, sign-in returns it", async () => {
     const reg = await request(app).post("/api/auth/register").send({
-      kvkkAccepted: true, email: "sw1@t.io", password: "verysecure123", displayName: "Su", primaryLang: "tr",
+      kvkkAccepted: true, termsAccepted: true, ageConfirmed: true, email: "sw1@t.io", password: "verysecure123", displayName: "Su", primaryLang: "tr",
     });
     expect(reg.status).toBe(201);
     expect(reg.body.data.user.uiLang).toBeNull();

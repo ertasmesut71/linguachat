@@ -5,7 +5,7 @@ describe("Auth API", () => {
   let app;
 
   const VALID_USER = {
-    kvkkAccepted: true,
+    kvkkAccepted: true, termsAccepted: true, ageConfirmed: true,
     email: "alice@test.io",
     password: "verysecure123",
     displayName: "Alice",

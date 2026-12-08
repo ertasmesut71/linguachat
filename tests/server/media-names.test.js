@@ -69,7 +69,7 @@ describe("Upload and download keep the real file name", () => {
   beforeEach(async () => {
     ({ app, store } = buildApp());
     const r = await request(app).post("/api/auth/register")
-      .send({ kvkkAccepted: true, email: "names@t.io", password: "Pass1234!", displayName: "Names" });
+      .send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true, email: "names@t.io", password: "Pass1234!", displayName: "Names" });
     alice = { token: r.body.data.accessToken };
   });
 

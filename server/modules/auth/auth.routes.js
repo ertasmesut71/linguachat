@@ -46,6 +46,13 @@ const registerSchema = z.object({
   kvkkAccepted: z.literal(true, {
     errorMap: () => ({ message: "KVKK consent is required" }),
   }),
+  // Terms of Use and the 18+ confirmation: both mandatory, only a real true passes.
+  termsAccepted: z.literal(true, {
+    errorMap: () => ({ message: "Accepting the Terms of Use is required" }),
+  }),
+  ageConfirmed: z.literal(true, {
+    errorMap: () => ({ message: "You must be 18 or older" }),
+  }),
 }).refine((data) => data.email || data.phoneNumber, {
   message: "Email or phone number is required",
 });
@@ -111,10 +118,18 @@ const otpVerifySchema = z.object({
   displayName: z.string().min(1).max(100).optional(),
   primaryLang: z.string().max(10).optional(),
   kvkkAccepted: z.boolean().optional(),
+  termsAccepted: z.boolean().optional(),
+  ageConfirmed: z.boolean().optional(),
 }).refine((data) => data.purpose !== "signup" || data.kvkkAccepted === true, {
   // Checked here (before the OTP is consumed) so a missing consent does not burn the code.
   message: "KVKK consent is required",
   path: ["kvkkAccepted"],
+}).refine((data) => data.purpose !== "signup" || data.termsAccepted === true, {
+  message: "Accepting the Terms of Use is required",
+  path: ["termsAccepted"],
+}).refine((data) => data.purpose !== "signup" || data.ageConfirmed === true, {
+  message: "You must be 18 or older",
+  path: ["ageConfirmed"],
 });
 
 router.post("/otp/request", validate(otpRequestSchema), authController.requestOtp);

@@ -73,6 +73,8 @@ function createMemoryStore() {
         uiLang: null, // users.ui_lang (nullable, like the DB column)
         kvkkAcceptedAt: data.kvkkAcceptedAt ? new Date(data.kvkkAcceptedAt).toISOString() : null,
         kvkkVersion: data.kvkkVersion || null,
+        termsAcceptedAt: data.termsAcceptedAt ? new Date(data.termsAcceptedAt).toISOString() : null,
+        termsVersion: data.termsVersion || null,
         deletedAt: null,
         tokenVersion: 0,
         lastSeenAt: now,

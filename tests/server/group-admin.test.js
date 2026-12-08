@@ -13,7 +13,7 @@ const { signAccessToken } = require("../../server/utils/jwt");
 
 async function register(app, suffix) {
   const r = await request(app).post("/api/auth/register")
-    .send({ kvkkAccepted: true, email: `ga${suffix}@t.io`, password: "Pass1234!", displayName: `GA${suffix}` });
+    .send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true, email: `ga${suffix}@t.io`, password: "Pass1234!", displayName: `GA${suffix}` });
   if (r.status !== 201) throw new Error(`register failed: ${r.status}`);
   return { token: r.body.data.accessToken, userId: r.body.data.user.id };
 }

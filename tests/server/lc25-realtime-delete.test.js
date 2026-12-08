@@ -22,7 +22,7 @@ describe("LC25 realtime delete", () => {
   async function register(name) {
     const r = await request(app)
       .post("/api/auth/register")
-      .send({ kvkkAccepted: true, email: `lc25_${name}@test.dev`, password: "Pass1234!", displayName: name });
+      .send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true, email: `lc25_${name}@test.dev`, password: "Pass1234!", displayName: name });
     if (r.status !== 201) throw new Error(`register failed: ${r.status} ${JSON.stringify(r.body)}`);
     return { token: r.body.data.accessToken, id: r.body.data.user.id };
   }

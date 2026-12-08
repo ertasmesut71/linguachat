@@ -28,7 +28,7 @@ describe("Archive vs hidden on new messages and Contacts reopen", () => {
 
   async function register(suffix) {
     const r = await request(app).post("/api/auth/register")
-      .send({ kvkkAccepted: true, email: `arc${suffix}@t.io`, password: "Pass1234!", displayName: `Arc${suffix}` });
+      .send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true, email: `arc${suffix}@t.io`, password: "Pass1234!", displayName: `Arc${suffix}` });
     return { token: r.body.data.accessToken, userId: r.body.data.user.id };
   }
 

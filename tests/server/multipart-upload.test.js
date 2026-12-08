@@ -14,7 +14,7 @@ describe("Multipart upload robustness", () => {
   beforeEach(async () => {
     ({ app } = buildApp());
     const r = await request(app).post("/api/auth/register")
-      .send({ kvkkAccepted: true, email: "multi@t.io", password: "Pass1234!", displayName: "Multi" });
+      .send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true, email: "multi@t.io", password: "Pass1234!", displayName: "Multi" });
     token = r.body.data.accessToken;
   });
 

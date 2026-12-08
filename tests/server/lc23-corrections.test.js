@@ -19,7 +19,7 @@ const { buildApp } = require("../helpers/buildApp");
 async function register(app, suffix) {
   const r = await request(app)
     .post("/api/auth/register")
-    .send({ kvkkAccepted: true, email: `lc23_${suffix}@test.dev`, password: "Pass1234!", displayName: `LC23_${suffix}` });
+    .send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true, email: `lc23_${suffix}@test.dev`, password: "Pass1234!", displayName: `LC23_${suffix}` });
   if (r.status !== 201) throw new Error(`register failed ${r.status}: ${JSON.stringify(r.body)}`);
   return { token: r.body.data.accessToken, userId: r.body.data.user.id };
 }

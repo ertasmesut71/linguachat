@@ -59,7 +59,7 @@ describe("KVKK consent on signup (HTTP)", () => {
   test("email signup with kvkkAccepted true → 201, consent time and version recorded, /auth/me returns them", async () => {
     const before = Date.now();
     const res = await request(app).post("/api/auth/register").send({
-      email: "consent@t.io", password: "verysecure123", displayName: "Consent", kvkkAccepted: true,
+      email: "consent@t.io", password: "verysecure123", displayName: "Consent", kvkkAccepted: true, termsAccepted: true, ageConfirmed: true,
     });
     const after = Date.now();
     expect(res.status).toBe(201);
@@ -88,7 +88,7 @@ describe("KVKK consent on signup (HTTP)", () => {
   test("phone signup with kvkkAccepted true → 201 and consent recorded", async () => {
     const before = Date.now();
     const res = await request(app).post("/api/auth/register").send({
-      phoneNumber: "+90 555 700 2000", password: "verysecure123", displayName: "Phone", kvkkAccepted: true,
+      phoneNumber: "+90 555 700 2000", password: "verysecure123", displayName: "Phone", kvkkAccepted: true, termsAccepted: true, ageConfirmed: true,
     });
     const after = Date.now();
     expect(res.status).toBe(201);
@@ -109,7 +109,7 @@ describe("KVKK consent on signup (HTTP)", () => {
 
     const before = Date.now();
     const ok = await request(app).post("/api/auth/otp/verify").send({
-      phone, code, purpose: "signup", displayName: "SMS User", kvkkAccepted: true,
+      phone, code, purpose: "signup", displayName: "SMS User", kvkkAccepted: true, termsAccepted: true, ageConfirmed: true,
     });
     const after = Date.now();
     expect(ok.status).toBe(201);
@@ -131,7 +131,7 @@ describe("KVKK consent on signup (HTTP)", () => {
   test("OTP login and phone verify do not require kvkkAccepted", async () => {
     const phone = "+90 555 700 5000";
     await request(app).post("/api/auth/register").send({
-      phoneNumber: phone, password: "verysecure123", displayName: "Existing", kvkkAccepted: true,
+      phoneNumber: phone, password: "verysecure123", displayName: "Existing", kvkkAccepted: true, termsAccepted: true, ageConfirmed: true,
     });
 
     const loginCode = (await request(app).post("/api/auth/otp/request").send({ phone, purpose: "login" })).body.data.dev.code;
@@ -149,10 +149,10 @@ describe("KVKK consent on signup (HTTP)", () => {
 
   test("another user's profile does not expose kvkkAcceptedAt / kvkkVersion", async () => {
     const a = await request(app).post("/api/auth/register").send({
-      email: "a@kvkk.io", password: "verysecure123", displayName: "A", kvkkAccepted: true,
+      email: "a@kvkk.io", password: "verysecure123", displayName: "A", kvkkAccepted: true, termsAccepted: true, ageConfirmed: true,
     });
     const b = await request(app).post("/api/auth/register").send({
-      email: "b@kvkk.io", password: "verysecure123", displayName: "B", kvkkAccepted: true,
+      email: "b@kvkk.io", password: "verysecure123", displayName: "B", kvkkAccepted: true, termsAccepted: true, ageConfirmed: true,
     });
     const res = await request(app).get(`/api/users/${b.body.data.user.id}`)
       .set("Authorization", `Bearer ${a.body.data.accessToken}`);

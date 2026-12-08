@@ -13,7 +13,7 @@ const { buildApp } = require("../helpers/buildApp");
  */
 
 async function registerUser(app, email, password = "verysecure123") {
-  const r = await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
+  const r = await request(app).post("/api/auth/register").send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true,
     email, password, displayName: email.split("@")[0], primaryLang: "en",
   });
   return { token: r.body.data.accessToken, user: r.body.data.user };

@@ -2,6 +2,7 @@ const crypto = require("crypto");
 const store = require("../../db/store");
 const ApiError = require("../../utils/ApiError");
 const { signAccessToken, signRefreshToken } = require("../../utils/jwt");
+const { withTermsStatus } = require("../../utils/terms");
 
 // 5-minute TTL — long enough for the user to scan and approve, short enough to
 // limit the window for stolen-code abuse.
@@ -161,7 +162,7 @@ class PairingService {
         status: "approved",
         accessToken,
         refreshToken,
-        user,
+        user: withTermsStatus(user),
       };
     }
 

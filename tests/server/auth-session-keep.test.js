@@ -60,7 +60,7 @@ describe("Server: which answers mean the session is over", () => {
     const { app, store } = buildApp();
     const config = require("../../server/config");
     const reg = await request(app).post("/api/auth/register")
-      .send({ email: "keep1@t.io", password: "verysecure123", displayName: "Elif", kvkkAccepted: true });
+      .send({ email: "keep1@t.io", password: "verysecure123", displayName: "Elif", kvkkAccepted: true, termsAccepted: true, ageConfirmed: true });
     expect(reg.status).toBe(201);
     const token = reg.body.data.accessToken;
     const id = reg.body.data.user.id;

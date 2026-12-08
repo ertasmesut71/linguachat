@@ -72,7 +72,7 @@ describe("Server: QR status checks have their own limit", () => {
   test("approving (signed-in phone) still goes through the sign-in limiter, once per request", async () => {
     const { app } = buildApp();
     const reg = await request(app).post("/api/auth/register")
-      .send({ email: "qr1@t.io", password: "verysecure123", displayName: "Elif", kvkkAccepted: true });
+      .send({ email: "qr1@t.io", password: "verysecure123", displayName: "Elif", kvkkAccepted: true, termsAccepted: true, ageConfirmed: true });
     expect(reg.headers["ratelimit-remaining"]).toBe("9");
     const { code, nonce } = await startPairing(app);
     const ok = await request(app).post("/api/auth/pairing/approve")
@@ -135,7 +135,8 @@ describe("QR page: calm status checks", () => {
 describe("QR link opened while signed out", () => {
   test("/scan is not a silent redirect: the page explains and offers sign-in", () => {
     const app = read("client/src/App.jsx");
-    expect(app).toMatch(/<Route path="\/scan" element=\{<ScanQRPage \/>\} \/>/);
+    // Signed-in users who still have to accept the terms see the acceptance screen first.
+    expect(app).toContain('<Route path="/scan" element={needsTerms ? <TermsGate /> : <ScanQRPage />} />');
     const scan = read("client/src/pages/ScanQRPage.jsx");
     expect(scan).not.toMatch(/navigate\("\/login"/);
     expect(scan).toMatch(/if \(!user\) \{/);

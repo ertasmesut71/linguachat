@@ -55,7 +55,7 @@ export const useAuthStore = create((set, get) => ({
   /**
    * Register a new account.
    */
-  register: async ({ email, phoneNumber, password, displayName, primaryLang, kvkkAccepted }) => {
+  register: async ({ email, phoneNumber, password, displayName, primaryLang, kvkkAccepted, termsAccepted, ageConfirmed }) => {
     set({ error: null });
     try {
       const data = await api.post("/auth/register", {
@@ -65,6 +65,8 @@ export const useAuthStore = create((set, get) => ({
         displayName,
         primaryLang,
         kvkkAccepted: kvkkAccepted === true,
+        termsAccepted: termsAccepted === true,
+        ageConfirmed: ageConfirmed === true,
       });
       setAccessToken(data.data.accessToken);
       set({ user: data.data.user, error: null });

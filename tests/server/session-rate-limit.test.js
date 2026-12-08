@@ -22,7 +22,7 @@ function loadDict(lang) {
 
 async function register(app, email) {
   const res = await request(app).post("/api/auth/register")
-    .send({ email, password: "verysecure123", displayName: "Elif", kvkkAccepted: true });
+    .send({ email, password: "verysecure123", displayName: "Elif", kvkkAccepted: true, termsAccepted: true, ageConfirmed: true });
   expect(res.status).toBe(201);
   return res;
 }

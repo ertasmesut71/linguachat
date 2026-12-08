@@ -14,6 +14,10 @@ export default function RegisterPage() {
   const { register, error: authError, clearError } = useAuthStore();
   const [mode, setMode] = useState("sms"); // "email" | "phone" | "sms"
   const [kvkkAccepted, setKvkkAccepted] = useState(false);
+  // Terms of Use + 18+: both mandatory next to the KVKK box.
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
+  const allConsents = kvkkAccepted && termsAccepted && ageConfirmed;
 
   // ─── SMS passwordless state ───
   const [smsStep, setSmsStep] = useState("phone"); // "phone" | "code" | "profile"
@@ -60,6 +64,8 @@ export default function RegisterPage() {
         displayName: vals.displayName.trim(),
         primaryLang: vals.primaryLang,
         kvkkAccepted,
+        termsAccepted,
+        ageConfirmed,
       });
       navigate("/", { replace: true });
     },
@@ -88,7 +94,7 @@ export default function RegisterPage() {
     try {
       const res = await api.post("/auth/otp/verify", {
         phone: smsPhone.trim(), code: smsCode, purpose: "signup",
-        displayName: smsName.trim(), primaryLang: smsLang, kvkkAccepted,
+        displayName: smsName.trim(), primaryLang: smsLang, kvkkAccepted, termsAccepted, ageConfirmed,
       });
       if (res.data?.accessToken) {
         setAccessToken(res.data.accessToken);
@@ -124,6 +130,31 @@ export default function RegisterPage() {
       <a href="/kvkk" target="_blank" rel="noreferrer" style={{ color: "var(--accent)" }}>{t("register.kvkkLink")}</a>
       {kvkkAfter}
     </>
+  );
+  const [termsBefore, termsAfter] = splitSlot(t("register.termsAccept"), "link");
+
+  // KVKK, Terms of Use and 18+ boxes (same for the SMS and password forms).
+  const consentBoxes = (suffix) => (
+    <div className="register-consents" style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 12 }}>
+      {[
+        [`kvkk-${suffix}`, kvkkAccepted, setKvkkAccepted, kvkkLabel],
+        [`terms-${suffix}`, termsAccepted, setTermsAccepted, (
+          <>
+            {termsBefore}
+            <a href="/terms" target="_blank" rel="noreferrer" style={{ color: "var(--accent)" }}>{t("register.termsLink")}</a>
+            {termsAfter}
+          </>
+        )],
+        [`age-${suffix}`, ageConfirmed, setAgeConfirmed, t("register.ageConfirm")],
+      ].map(([id, checked, setChecked, label]) => (
+        <div key={id} style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
+          <input type="checkbox" id={id} checked={checked} onChange={e => setChecked(e.target.checked)} style={{ marginTop: 3, cursor: "pointer" }} />
+          <label htmlFor={id} style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.5, cursor: "pointer" }}>
+            {label}
+          </label>
+        </div>
+      ))}
+    </div>
   );
 
   return (
@@ -208,14 +239,9 @@ export default function RegisterPage() {
               </div>
             </div>
 
-            <div style={{ display: "flex", alignItems: "flex-start", gap: 8, marginBottom: 12 }}>
-              <input type="checkbox" id="kvkk-sms" checked={kvkkAccepted} onChange={e => setKvkkAccepted(e.target.checked)} style={{ marginTop: 3, cursor: "pointer" }} />
-              <label htmlFor="kvkk-sms" style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.5, cursor: "pointer" }}>
-                {kvkkLabel}
-              </label>
-            </div>
+            {consentBoxes("sms")}
             <button onClick={handleSmsVerify}
-              disabled={smsLoading || smsCode.length !== 6 || !smsName.trim() || !kvkkAccepted}
+              disabled={smsLoading || smsCode.length !== 6 || !smsName.trim() || !allConsents}
               className="btn btn-primary btn-block btn-lg" style={{ marginTop: 8 }}>
               {smsLoading ? <><Spinner size="sm" /> {t("register.creatingAccount")}</> : t("register.verifyCreate")}
             </button>
@@ -286,13 +312,8 @@ export default function RegisterPage() {
               </div>
             </div>
 
-            <div style={{ display: "flex", alignItems: "flex-start", gap: 8, marginBottom: 12 }}>
-              <input type="checkbox" id="kvkk-pw" checked={kvkkAccepted} onChange={e => setKvkkAccepted(e.target.checked)} style={{ marginTop: 3, cursor: "pointer" }} />
-              <label htmlFor="kvkk-pw" style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.5, cursor: "pointer" }}>
-                {kvkkLabel}
-              </label>
-            </div>
-            <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={isSubmitting || !kvkkAccepted} style={{ marginTop: 8 }}>
+            {consentBoxes("pw")}
+            <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={isSubmitting || !allConsents} style={{ marginTop: 8 }}>
               {isSubmitting ? <><Spinner size="sm" /> {t("register.creatingAccount")}</> : t("register.createAccount")}
             </button>
           </form>

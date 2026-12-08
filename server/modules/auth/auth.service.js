@@ -5,6 +5,7 @@ const ApiError = require("../../utils/ApiError");
 const crypto = require("crypto");
 const { normalizePhone } = require("../../utils/phone");
 const { KVKK_VERSION } = require("../../utils/kvkk");
+const { TERMS_VERSION } = require("../../utils/terms");
 const otpService = require("../../utils/otp");
 const { closeUserSockets, isTokenRevoked } = require("../../utils/sessions");
 
@@ -42,13 +43,20 @@ class AuthService {
    * Accepts email and/or phoneNumber. At least one identifier is required.
    * @returns {{ user, accessToken, refreshToken }}
    */
-  async register({ email, phoneNumber, password, displayName, primaryLang, kvkkAccepted }) {
+  async register({ email, phoneNumber, password, displayName, primaryLang, kvkkAccepted, termsAccepted, ageConfirmed }) {
     if (!email && !phoneNumber) {
       throw ApiError.badRequest("Email or phone number is required");
     }
-    // Second guard behind the route schemas: no account without KVKK consent.
+    // Second guard behind the route schemas: no account without KVKK consent,
+    // the Terms of Use and the 18+ confirmation.
     if (kvkkAccepted !== true) {
       throw ApiError.badRequest("KVKK consent is required");
+    }
+    if (termsAccepted !== true) {
+      throw ApiError.badRequest("Accepting the Terms of Use is required");
+    }
+    if (ageConfirmed !== true) {
+      throw ApiError.badRequest("You must be 18 or older");
     }
 
     // Check email uniqueness
@@ -76,6 +84,8 @@ class AuthService {
       primaryLang: primaryLang || "en",
       kvkkAcceptedAt: new Date(),
       kvkkVersion: KVKK_VERSION,
+      termsAcceptedAt: new Date(),
+      termsVersion: TERMS_VERSION,
     });
 
     const accessToken = signAccessToken({ id: user.id, role: user.role, tokenVersion: user.tokenVersion });

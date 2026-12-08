@@ -21,14 +21,14 @@ function advanceClock(ms) {
 const auth = (t) => ({ Authorization: `Bearer ${t}` });
 
 async function registerEmail(app) {
-  const res = await request(app).post("/api/auth/register").send({ kvkkAccepted: true, email: "pw@change.io", password: "oldpassword1", displayName: "Pw", primaryLang: "en" });
+  const res = await request(app).post("/api/auth/register").send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true, email: "pw@change.io", password: "oldpassword1", displayName: "Pw", primaryLang: "en" });
   expect(res.status).toBe(201);
   return { token: res.body.data.accessToken, user: res.body.data.user, cookie: res.headers["set-cookie"] };
 }
 
 async function registerSmsOnly(app) {
   const code = (await request(app).post("/api/auth/otp/request").send({ phone: PHONE, purpose: "signup" })).body.data.dev.code;
-  const res = await request(app).post("/api/auth/otp/verify").send({ kvkkAccepted: true, phone: PHONE, code, purpose: "signup", displayName: "Sms Only" });
+  const res = await request(app).post("/api/auth/otp/verify").send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true, phone: PHONE, code, purpose: "signup", displayName: "Sms Only" });
   expect(res.status).toBe(201);
   return { token: res.body.data.accessToken, user: res.body.data.user };
 }
@@ -95,7 +95,7 @@ describe("Refresh-token reuse detection vs. password change", () => {
   beforeEach(() => { ({ app } = buildApp()); });
 
   test("an old device refreshing after an SMS reset does NOT kill the session created after the reset", async () => {
-    const reg = await request(app).post("/api/auth/register").send({ kvkkAccepted: true, phoneNumber: PHONE, password: "oldpassword1", displayName: "Two Devices", primaryLang: "en" });
+    const reg = await request(app).post("/api/auth/register").send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true, phoneNumber: PHONE, password: "oldpassword1", displayName: "Two Devices", primaryLang: "en" });
     const oldDeviceCookie = reg.headers["set-cookie"];
     expect((await request(app).post("/api/auth/password-reset/sms/request").send({ phone: PHONE })).status).toBe(200);
     await require("../../server/modules/auth/auth.service")._flushBackgroundForTests();

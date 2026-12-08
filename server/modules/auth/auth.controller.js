@@ -6,6 +6,7 @@ const store = require("../../db/store");
 const { normalizePhone } = require("../../utils/phone");
 const { signAccessToken, signRefreshToken } = require("../../utils/jwt");
 const crypto = require("crypto");
+const { withTermsStatus } = require("../../utils/terms");
 
 // Cookie options for refresh token (httpOnly, secure in production)
 const REFRESH_COOKIE_OPTIONS = {
@@ -22,7 +23,7 @@ const authController = {
    */
   async register(req, res, next) {
     try {
-      const { email, phoneNumber, password, displayName, primaryLang, kvkkAccepted } = req.body;
+      const { email, phoneNumber, password, displayName, primaryLang, kvkkAccepted, termsAccepted, ageConfirmed } = req.body;
       const { user, accessToken, refreshToken } = await authService.register({
         email,
         phoneNumber,
@@ -30,6 +31,8 @@ const authController = {
         displayName,
         primaryLang,
         kvkkAccepted,
+        termsAccepted,
+        ageConfirmed,
       });
 
       // Set refresh token as httpOnly cookie
@@ -38,7 +41,7 @@ const authController = {
       res.status(201).json({
         status: "success",
         data: {
-          user,
+          user: withTermsStatus(user),
           accessToken,
         },
       });
@@ -66,7 +69,7 @@ const authController = {
       res.json({
         status: "success",
         data: {
-          user,
+          user: withTermsStatus(user),
           accessToken,
         },
       });
@@ -129,7 +132,7 @@ const authController = {
       const user = await authService.me(req.userId);
       res.json({
         status: "success",
-        data: { user },
+        data: { user: withTermsStatus(user) },
       });
     } catch (err) {
       next(err);
@@ -248,7 +251,7 @@ const authController = {
    */
   async verifyOtp(req, res, next) {
     try {
-      const { phone, code, purpose, displayName, primaryLang, kvkkAccepted } = req.body;
+      const { phone, code, purpose, displayName, primaryLang, kvkkAccepted, termsAccepted, ageConfirmed } = req.body;
       await otpService.verifyOtp(phone, code, purpose);
 
       if (purpose === "login") {
@@ -268,7 +271,7 @@ const authController = {
         res.cookie("refreshToken", refreshToken, REFRESH_COOKIE_OPTIONS);
         return res.json({
           status: "success",
-          data: { user, accessToken, verified: true, loginCompleted: true },
+          data: { user: withTermsStatus(user), accessToken, verified: true, loginCompleted: true },
         });
       }
 
@@ -289,12 +292,14 @@ const authController = {
           displayName: displayName || `+${normalized}`,
           primaryLang: primaryLang || "en",
           kvkkAccepted,
+          termsAccepted,
+          ageConfirmed,
         });
 
         res.cookie("refreshToken", refreshToken, REFRESH_COOKIE_OPTIONS);
         return res.status(201).json({
           status: "success",
-          data: { user, accessToken, verified: true, signupCompleted: true },
+          data: { user: withTermsStatus(user), accessToken, verified: true, signupCompleted: true },
         });
       }
 

@@ -7,7 +7,7 @@ describe("Bio Visibility", () => {
 
   test("other user's bio is included in chat member data", async () => {
     // Register Elif + set bio
-    const r1 = await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
+    const r1 = await request(app).post("/api/auth/register").send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true,
       email: "elif@t.io", password: "testpass123", displayName: "Elif", primaryLang: "tr",
     });
     const elifToken = r1.body.data.accessToken;
@@ -19,7 +19,7 @@ describe("Bio Visibility", () => {
     expect(bioUp.body.data.user.bio).toBe("İstanbul'dan selamlar");
 
     // Register Alex
-    const r2 = await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
+    const r2 = await request(app).post("/api/auth/register").send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true,
       email: "alex@t.io", password: "testpass123", displayName: "Alex", primaryLang: "en",
     });
     const alexToken = r2.body.data.accessToken;
@@ -43,10 +43,10 @@ describe("Bio Visibility", () => {
   });
 
   test("empty bio returns empty string, not undefined", async () => {
-    const r1 = await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
+    const r1 = await request(app).post("/api/auth/register").send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true,
       email: "a@t.io", password: "testpass123", displayName: "A",
     });
-    const r2 = await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
+    const r2 = await request(app).post("/api/auth/register").send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true,
       email: "b@t.io", password: "testpass123", displayName: "B",
     });
     await request(app).post("/api/chats/direct")
@@ -61,10 +61,10 @@ describe("Bio Visibility", () => {
   });
 
   test("password hash not exposed in member user data", async () => {
-    const r1 = await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
+    const r1 = await request(app).post("/api/auth/register").send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true,
       email: "c@t.io", password: "testpass123", displayName: "C",
     });
-    const r2 = await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
+    const r2 = await request(app).post("/api/auth/register").send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true,
       email: "d@t.io", password: "testpass123", displayName: "D",
     });
     await request(app).post("/api/chats/direct")

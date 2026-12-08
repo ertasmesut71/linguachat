@@ -95,6 +95,11 @@ router.post("/me/password/otp", otpLimiter, usersController.requestSetPasswordOt
 router.post("/me/password", authLimiter, validate(changePasswordSchema), usersController.changeMyPassword);
 router.post("/me/delete/otp", otpLimiter, usersController.requestDeleteOtp);
 router.post("/me/delete", authLimiter, validate(deleteAccountSchema), usersController.deleteMyAccount);
+// Terms of Use (current version) + 18+ confirmation, for accounts asked again on sign-in.
+router.post("/me/terms", validate(z.object({
+  termsAccepted: z.literal(true, { errorMap: () => ({ message: "Accepting the Terms of Use is required" }) }),
+  ageConfirmed: z.literal(true, { errorMap: () => ({ message: "You must be 18 or older" }) }),
+})), usersController.acceptTerms);
 
 // User discovery
 router.get("/search", usersController.searchUsers);

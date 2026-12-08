@@ -67,6 +67,9 @@ model User {
   subscriptionStatus String? @default("free") @map("subscription_status") @db.VarChar(20)
   kvkkAcceptedAt DateTime? @map("kvkk_accepted_at") @db.Timestamptz()
   kvkkVersion    String?   @map("kvkk_version")
+  // Terms of Use acceptance (with the 18+ confirmation): time + accepted version.
+  termsAcceptedAt DateTime? @map("terms_accepted_at") @db.Timestamptz()
+  termsVersion    String?   @map("terms_version")
   deletedAt      DateTime? @map("deleted_at") @db.Timestamptz()
   passwordChangedAt DateTime? @map("password_changed_at") @db.Timestamptz()
   tokenVersion   Int       @default(0) @map("token_version")

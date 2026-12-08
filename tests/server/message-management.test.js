@@ -10,7 +10,7 @@ const { buildApp } = require("../helpers/buildApp");
 // ─── Helpers ───
 
 async function register(app, { email, password = "Pass123!", displayName, primaryLang = "en" }) {
-  const res = await request(app).post("/api/auth/register").send({ kvkkAccepted: true, email, password, displayName, primaryLang });
+  const res = await request(app).post("/api/auth/register").send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true, email, password, displayName, primaryLang });
   if (res.status !== 201) throw new Error(`Register failed: ${JSON.stringify(res.body)}`);
   return res.body.data;
 }

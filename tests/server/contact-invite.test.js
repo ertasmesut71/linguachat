@@ -9,7 +9,7 @@ const request = require("supertest");
 const { buildApp } = require("../helpers/buildApp");
 
 async function registerUser(app, opts) {
-  const r = await request(app).post("/api/auth/register").send({ kvkkAccepted: true,
+  const r = await request(app).post("/api/auth/register").send({ kvkkAccepted: true, termsAccepted: true, ageConfirmed: true,
     email: opts.email || undefined,
     phoneNumber: opts.phone || undefined,
     password: "testpass123",

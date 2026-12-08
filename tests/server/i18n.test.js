@@ -89,7 +89,7 @@ describe("Error responses carry a stable code", () => {
 
   async function register(email, phone) {
     const res = await request(app).post("/api/auth/register").send({
-      kvkkAccepted: true, email, phoneNumber: phone, password: "verysecure123", displayName: "Ece", primaryLang: "tr",
+      kvkkAccepted: true, termsAccepted: true, ageConfirmed: true, email, phoneNumber: phone, password: "verysecure123", displayName: "Ece", primaryLang: "tr",
     });
     return res.body.data;
   }
@@ -148,7 +148,7 @@ describe("Interface language (users.ui_lang)", () => {
 
   async function signup(email, displayName) {
     const res = await request(app).post("/api/auth/register").send({
-      kvkkAccepted: true, email, password: "verysecure123", displayName, primaryLang: "tr",
+      kvkkAccepted: true, termsAccepted: true, ageConfirmed: true, email, password: "verysecure123", displayName, primaryLang: "tr",
     });
     return { token: res.body.data.accessToken, id: res.body.data.user.id };
   }

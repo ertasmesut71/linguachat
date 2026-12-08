@@ -4,10 +4,25 @@ const store = require("../../db/store");
 const ApiError = require("../../utils/ApiError");
 const pubsub = require("../../utils/pubsub");
 const { publicUser } = require("../../utils/publicUser");
+const { TERMS_VERSION, withTermsStatus } = require("../../utils/terms");
 
 const AVATAR_MIME = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 
 const usersController = {
+  /**
+   * POST /api/users/me/terms — accept the current Terms of Use (with the 18+
+   * confirmation; both checked by the route schema). Records time + version.
+   */
+  async acceptTerms(req, res, next) {
+    try {
+      const user = await store.updateUser(req.userId, { termsAcceptedAt: new Date(), termsVersion: TERMS_VERSION });
+      if (!user) throw ApiError.notFound("User");
+      res.json({ status: "success", data: { user: withTermsStatus(user) } });
+    } catch (err) {
+      next(err);
+    }
+  },
+
   /**
    * GET /api/users/me/profile
    */
