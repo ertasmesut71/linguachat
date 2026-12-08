@@ -1,7 +1,7 @@
 const { PrismaClient } = require("@prisma/client");
 const { normalizePhone } = require("../utils/phone");
 const { publicUser: stripPrivate } = require("../utils/publicUser");
-const { isSavedMessagesChat } = require("../utils/savedMessages");
+const { isSavedMessagesChat, SAVED_MESSAGES_NAME } = require("../utils/savedMessages");
 
 const prisma = new PrismaClient({
   log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
@@ -1345,6 +1345,92 @@ const store = {
   async listAdminActions({ limit = 50 } = {}) {
     const rows = await prisma.adminAction.findMany({ orderBy: { createdAt: "desc" }, take: limit });
     return rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }));
+  },
+
+  // ─────────────────────────────────────────────
+  // Expired disappearing messages (jobs/purgeExpiredMessages.js). The ONLY data this
+  // app deletes for good. Never touched: messages without expires_at, not yet expired,
+  // starred by anyone, or in a Saved Messages chat.
+  // ─────────────────────────────────────────────
+
+  /** Counts only (dry mode / Render Shell report). Reads, never writes. */
+  async expiredMessageStats(now = new Date()) {
+    const [r] = await prisma.$queryRawUnsafe(
+      `WITH expired AS (
+         SELECT m.id,
+                EXISTS (SELECT 1 FROM starred_messages s WHERE s.message_id = m.id) AS starred,
+                EXISTS (SELECT 1 FROM chats c WHERE c.id = m.chat_id AND c.type = 'direct' AND c.name = $2) AS saved
+           FROM messages m
+          WHERE m.expires_at IS NOT NULL AND m.expires_at < $1
+       ), eligible AS (SELECT id FROM expired WHERE NOT starred AND NOT saved)
+       SELECT (SELECT count(*) FROM eligible)::int AS "eligible",
+              (SELECT count(*) FROM expired WHERE starred)::int AS "keptStarred",
+              (SELECT count(*) FROM expired WHERE saved AND NOT starred)::int AS "keptSaved",
+              (SELECT count(*) FROM messages WHERE expires_at IS NOT NULL AND expires_at >= $1)::int AS "notYetExpired",
+              (SELECT count(*) FROM translations t JOIN eligible e ON e.id = t.message_id)::int AS "translations",
+              (SELECT count(*) FROM media_file_messages l JOIN eligible e ON e.id = l.message_id)::int AS "mediaLinks",
+              (SELECT count(DISTINCT l.file_id) FROM media_file_messages l JOIN eligible e ON e.id = l.message_id
+                WHERE NOT EXISTS (SELECT 1 FROM media_file_messages o
+                                   WHERE o.file_id = l.file_id AND o.message_id NOT IN (SELECT id FROM eligible)))::int AS "files"`,
+      now, SAVED_MESSAGES_NAME,
+    );
+    return r;
+  },
+
+  /**
+   * Live purge of ONE batch, in one transaction: the oldest `limit` eligible expired
+   * messages are deleted (translations, receipts, hidden / pinned marks and media links
+   * go with them by ON DELETE CASCADE; replies keep their row, reply_to_id becomes NULL).
+   * A media_files row is removed only when no other message links it AND no other
+   * message mentions its id; those files are returned for the caller to delete from storage.
+   * @returns {{ deletedMessageIds: string[], files: Array<{ fileId, kind }> }}
+   */
+  async purgeExpiredMessagesBatch({ now = new Date(), limit = 200 } = {}) {
+    return prisma.$transaction(async (tx) => {
+      const eligible = `m.expires_at IS NOT NULL AND m.expires_at < $1
+        AND NOT EXISTS (SELECT 1 FROM starred_messages s WHERE s.message_id = m.id)
+        AND NOT EXISTS (SELECT 1 FROM chats c WHERE c.id = m.chat_id AND c.type = 'direct' AND c.name = $2)`;
+      const picked = await tx.$queryRawUnsafe(
+        `SELECT m.id FROM messages m WHERE ${eligible} ORDER BY m.expires_at LIMIT $3 FOR UPDATE OF m SKIP LOCKED`,
+        now, SAVED_MESSAGES_NAME, limit,
+      );
+      const ids = picked.map((r) => r.id);
+      if (ids.length === 0) return { deletedMessageIds: [], files: [] };
+
+      const links = await tx.$queryRawUnsafe(
+        `SELECT file_id AS "fileId" FROM media_file_messages WHERE message_id = ANY($1::uuid[])`, ids,
+      );
+      const deleted = await tx.$queryRawUnsafe(
+        `DELETE FROM messages m WHERE m.id = ANY($3::uuid[]) AND ${eligible} RETURNING m.id`,
+        now, SAVED_MESSAGES_NAME, ids,
+      );
+      const deletedMessageIds = deleted.map((r) => r.id);
+
+      let candidates = [...new Set(links.map((l) => l.fileId))];
+      if (candidates.length) {
+        const still = await tx.$queryRawUnsafe(
+          `SELECT DISTINCT file_id AS "fileId" FROM media_file_messages WHERE file_id = ANY($1::text[])`, candidates,
+        );
+        const linked = new Set(still.map((l) => l.fileId));
+        candidates = candidates.filter((f) => !linked.has(f));
+      }
+      if (candidates.length) {
+        const patterns = candidates.map((f) => `%${f.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
+        const mentions = await tx.$queryRawUnsafe(
+          `SELECT metadata::text || ' ' || content AS t FROM messages WHERE metadata::text LIKE ANY($1::text[]) OR content LIKE ANY($1::text[])`,
+          patterns,
+        );
+        candidates = candidates.filter((f) => !mentions.some((r) => r.t.includes(f)));
+      }
+      let files = [];
+      if (candidates.length) {
+        files = await tx.$queryRawUnsafe(
+          `DELETE FROM media_files WHERE file_id = ANY($1::text[]) AND purpose = 'message' RETURNING file_id AS "fileId", kind`,
+          candidates,
+        );
+      }
+      return { deletedMessageIds, files };
+    }, { timeout: 30_000 });
   },
 
   // ─────────────────────────────────────────────

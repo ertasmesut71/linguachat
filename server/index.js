@@ -182,6 +182,9 @@ async function start() {
   purgeSmsRateLimits();
   setInterval(purgeSmsRateLimits, 60 * 60 * 1000).unref();
 
+  // Expired disappearing messages: every 10 min; PURGE_MODE=dry (default) only counts.
+  require("./modules/messages/purgeExpired").startPurgeSchedule();
+
   server.listen(config.port, () => {
     const t = config.anthropic.apiKey ? "Claude API" : "Mock";
     console.log(`

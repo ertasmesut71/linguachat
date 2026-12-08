@@ -734,6 +734,58 @@ function createMemoryStore() {
       return adminActions.slice().reverse().slice(0, limit).map((a) => ({ ...a }));
     },
 
+    // ─── Expired disappearing-message purge (mirrors store.js) ───
+    _purgeClass(m, now) {
+      if (!m.expiresAt || new Date(m.expiresAt) >= now) return null;
+      if ([...starredMessages].some((k) => k.startsWith(`${m.id}:`))) return "starred";
+      const c = chats.get(m.chatId);
+      if (c && c.type === "direct" && c.name === "Saved Messages") return "saved";
+      return "eligible";
+    },
+    async expiredMessageStats(now = new Date()) {
+      const all = [...messages.values()];
+      const eligible = new Set(all.filter((m) => store._purgeClass(m, now) === "eligible").map((m) => m.id));
+      const links = mediaFileLinks.filter((l) => eligible.has(l.messageId));
+      const files = new Set(links.map((l) => l.fileId)
+        .filter((f) => !mediaFileLinks.some((o) => o.fileId === f && !eligible.has(o.messageId))));
+      return {
+        eligible: eligible.size,
+        keptStarred: all.filter((m) => store._purgeClass(m, now) === "starred").length,
+        keptSaved: all.filter((m) => store._purgeClass(m, now) === "saved").length,
+        notYetExpired: all.filter((m) => m.expiresAt && new Date(m.expiresAt) >= now).length,
+        translations: [...translations.keys()].filter((k) => eligible.has(k.split(":")[0])).length,
+        mediaLinks: links.length,
+        files: files.size,
+      };
+    },
+    async purgeExpiredMessagesBatch({ now = new Date(), limit = 200 } = {}) {
+      const ids = [...messages.values()]
+        .filter((m) => store._purgeClass(m, now) === "eligible")
+        .sort((a, b) => new Date(a.expiresAt) - new Date(b.expiresAt))
+        .slice(0, limit).map((m) => m.id);
+      const idSet = new Set(ids);
+      const fileIds = [...new Set(mediaFileLinks.filter((l) => idSet.has(l.messageId)).map((l) => l.fileId))];
+      for (const id of ids) {
+        messages.delete(id);
+        for (const k of [...translations.keys()]) if (k.startsWith(`${id}:`)) translations.delete(k);
+        for (const k of [...receipts.keys()]) if (k.startsWith(`${id}:`)) receipts.delete(k);
+        for (const k of [...hiddenMessages]) if (k.startsWith(`${id}:`)) hiddenMessages.delete(k);
+        for (const pins of pinnedMessages.values()) pins.delete(id);
+        for (const m of messages.values()) if (m.replyToId === id) m.replyToId = null; // ON DELETE SET NULL
+      }
+      for (let i = mediaFileLinks.length - 1; i >= 0; i--) if (idSet.has(mediaFileLinks[i].messageId)) mediaFileLinks.splice(i, 1);
+      const files = [];
+      for (const f of fileIds) {
+        if (mediaFileLinks.some((l) => l.fileId === f)) continue;
+        if ([...messages.values()].some((m) => JSON.stringify(m.metadata || {}).includes(f) || String(m.content || "").includes(f))) continue;
+        const row = mediaFiles.get(f);
+        if (!row || row.purpose !== "message") continue;
+        mediaFiles.delete(f);
+        files.push({ fileId: f, kind: row.kind });
+      }
+      return { deletedMessageIds: ids, files };
+    },
+
     async countRecentSmsRateLimits(phoneHash, purpose, windowMs) {
       const since = Date.now() - windowMs;
       return smsRateLimits.filter((r) => r.phoneHash === phoneHash && r.purpose === purpose && r.createdAt.getTime() > since).length;

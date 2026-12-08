@@ -185,6 +185,7 @@ model Message {
 
   @@index([chatId, createdAt(sort: Desc)])
   @@index([senderId])
+  @@index([expiresAt], map: "idx_messages_expires_at")
   @@map("messages")
 }
 
