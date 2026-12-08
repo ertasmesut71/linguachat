@@ -103,6 +103,24 @@ describe("Claude response reading", () => {
     fetchMock.mockImplementation(() => reply([text("Merhaba")]));
     await translation.translate("Hello", "en", "tr");
     expect(bodyOf().output_config).toBeUndefined();
+    expect(bodyOf().thinking).toBeUndefined();
+  });
+
+  test("thinking is turned off only on models that accept it (docs table)", () => {
+    const { claude } = load();
+    for (const m of ["claude-haiku-5-5", "claude-opus-5", "claude-sonnet-5", "claude-opus-4-8", "claude-sonnet-4-6", "claude-haiku-4-5-20251001"]) {
+      expect(claude.acceptsThinkingDisabled(m)).toBe(true);
+    }
+    for (const m of ["claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-sonnet-4-20250514", ""]) {
+      expect(claude.acceptsThinkingDisabled(m)).toBe(false);
+    }
+  });
+
+  test("every call: thinking disabled and effort low, even without an effort argument", async () => {
+    const { claude } = load();
+    fetchMock.mockImplementation(() => reply([text("ok")]));
+    await claude.callClaude({ content: "x", maxTokens: 100, label: "doc-summary" });
+    expect(bodyOf()).toMatchObject({ thinking: { type: "disabled" }, output_config: { effort: "low" } });
   });
 
   test("diagnostic log has no prompt or answer text", async () => {
@@ -154,10 +172,10 @@ describe("Claude response reading", () => {
       await expect(ai.fixGrammar("merhaba dunya", "tr")).rejects.toMatchObject({ statusCode: 503 });
     });
 
-    test("chat summary: default effort; refusal → 422", async () => {
+    test("chat summary: thinking off, low effort; refusal → 422", async () => {
       fetchMock.mockImplementationOnce(() => reply([thinking, text("• 5'te buluşma")]));
       await expect(ai.summarizeChat(chat.id, alice.id)).resolves.toBe("• 5'te buluşma");
-      expect(bodyOf().output_config).toBeUndefined();
+      expect(bodyOf()).toMatchObject({ output_config: { effort: "low" }, thinking: { type: "disabled" } });
       fetchMock.mockImplementationOnce(() => reply([], "refusal"));
       await expect(ai.summarizeChat(chat.id, alice.id)).rejects.toMatchObject({ statusCode: 422 });
     });

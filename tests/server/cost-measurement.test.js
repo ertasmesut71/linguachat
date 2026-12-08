@@ -69,7 +69,17 @@ describe("measure-cost.js", () => {
   test("uses the same prompt wording as the app", () => {
     const translation = read("server/modules/translation/translation.service.js");
     const ai = read("server/modules/ai/ai.service.js");
+    const docs = read("server/modules/ai/documents.service.js");
+    // multi-line prompts: compare the whole template between the backticks
+    const template = (s, start) => { const i = s.indexOf(start); return s.slice(i, s.indexOf("`", i)); };
+    for (const start of ["Extract a list of action items", "You are summarizing a document", "You are answering questions about a document", "Extract ALL visible text from this image"]) {
+      const appText = template(docs, start).replace(/langName\(targetLang\)/g, "L").replace(/\$\{(body|question|text)\}/g, "$$$1");
+      const scriptText = template(src, start).replace(/LANG_NAMES\[lang\]/g, "L").replace(/\$\{(body|question|text)\}/g, "$$$1");
+      expect(appText.length).toBeGreaterThan(100);
+      expect(scriptText).toBe(appText);
+    }
     const pairs = [
+      [ai, "Write 3-5 concise bullet points covering the key topics, decisions, and action items. Be specific, not generic.\\n\\nConversation:\\n"],
       [translation, "Return ONLY the translated text, nothing else. Preserve tone, formality, and emoji.\\n\\n"],
       [ai, "short, natural reply suggestions that"],
       [ai, "No markdown, no explanation. Example: [\"reply1\",\"reply2\",\"reply3\"]"],
@@ -83,19 +93,27 @@ describe("measure-cost.js", () => {
     }
   });
 
-  test("loads nothing from the app, no DB, no dotenv; the key is only sent as a header", () => {
-    expect(src).not.toMatch(/require\(/);
+  test("loads nothing from the app, no DB, no dotenv; keys are only sent as headers", () => {
+    const requires = src.match(/require\([^)]*\)/g) || [];
+    expect(requires.every((r) => /^require\("node:[a-z]+"\)$/.test(r))).toBe(true);
     expect(src).not.toMatch(/prisma|DATABASE_URL|dotenv/i);
-    const keyUses = src.split("\n").filter((l) => l.includes("ANTHROPIC_API_KEY") && !l.trim().startsWith("*"));
-    expect(keyUses.every((l) => /"x-api-key"|!process\.env\.ANTHROPIC_API_KEY|is not set/.test(l))).toBe(true);
+    const keyUses = src.split("\n").filter((l) => /(ANTHROPIC|OPENAI)_API_KEY/.test(l) && !l.trim().startsWith("*"));
+    expect(keyUses.length).toBeGreaterThanOrEqual(6);
+    expect(keyUses.every((l) => /"x-api-key": process\.env|Bearer \$\{process\.env\.OPENAI_API_KEY\}`|if \(!process\.env\.|is not set/.test(l))).toBe(true);
+  });
+
+  test("measures with the app's settings: thinking disabled, effort low", () => {
+    expect(src).toMatch(/output_config: \{ effort: "low" \}/);
+    expect(src).toMatch(/off: \{ \.\.\.base, thinking: \{ type: "disabled" \} \}/);
   });
 
   test("without a key it sends nothing and exits with a short note", () => {
     const r = spawnSync(process.execPath, [path.join(ROOT, SCRIPT)], {
-      env: { ...process.env, ANTHROPIC_API_KEY: "" }, encoding: "utf8", timeout: 20000,
+      env: { ...process.env, ANTHROPIC_API_KEY: "", OPENAI_API_KEY: "" }, encoding: "utf8", timeout: 20000,
     });
     expect(r.status).toBe(1);
     expect(r.stdout).toMatch(/ANTHROPIC_API_KEY is not set/);
+    expect(r.stdout).toMatch(/OPENAI_API_KEY is not set/);
   });
 });
 

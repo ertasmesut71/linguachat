@@ -32,6 +32,15 @@ function supportsEffort(model) {
   return major >= 5 || (major === 4 && minor >= 6);
 }
 
+/**
+ * Models that accept thinking: {type: "disabled"} at effort high or below
+ * (platform.claude.com/docs/en/build-with-claude/thinking, "Configuring thinking" table).
+ * Opus 5.5, Sonnet 5.5, Fable and Mythos reject it with a 400, so they get no thinking field.
+ */
+function acceptsThinkingDisabled(model) {
+  return /^claude-(haiku-5-5|opus-5|sonnet-5|opus-4-[5-8]|sonnet-4-[56]|haiku-4-5)(?:$|-\d{8}$)/.test(String(model || ""));
+}
+
 function textOf(data) {
   return (Array.isArray(data?.content) ? data.content : [])
     .filter((b) => b && b.type === "text" && typeof b.text === "string")
@@ -82,7 +91,10 @@ function usageLine(label, model, data) {
 async function callClaude({ content, maxTokens, effort, label }) {
   const model = config.anthropic.model;
   const body = { model, max_tokens: maxTokens, messages: [{ role: "user", content }] };
-  if (effort && supportsEffort(model)) body.output_config = { effort };
+  // Every call runs with thinking off and effort low: measured on Haiku 5.5 (8 Dec 2026),
+  // same translation quality at lower cost. `effort` only overrides the level.
+  if (supportsEffort(model)) body.output_config = { effort: effort || "low" };
+  if (acceptsThinkingDisabled(model)) body.thinking = { type: "disabled" };
 
   let resp;
   try {
@@ -130,4 +142,4 @@ function toApiError(err, what) {
   return ApiError.unavailable(`${what}: the AI service is unavailable right now. Please try again.`);
 }
 
-module.exports = { callClaude, toApiError, textOf, supportsEffort, ClaudeError, estimateCostUsd, usageLine };
+module.exports = { callClaude, toApiError, textOf, supportsEffort, acceptsThinkingDisabled, ClaudeError, estimateCostUsd, usageLine };
