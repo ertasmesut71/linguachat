@@ -737,7 +737,6 @@ function createMemoryStore() {
     // ─── Expired disappearing-message purge (mirrors store.js) ───
     _purgeClass(m, now) {
       if (!m.expiresAt || new Date(m.expiresAt) >= now) return null;
-      if ([...starredMessages].some((k) => k.startsWith(`${m.id}:`))) return "starred";
       const c = chats.get(m.chatId);
       if (c && c.type === "direct" && c.name === "Saved Messages") return "saved";
       return "eligible";
@@ -750,7 +749,7 @@ function createMemoryStore() {
         .filter((f) => !mediaFileLinks.some((o) => o.fileId === f && !eligible.has(o.messageId))));
       return {
         eligible: eligible.size,
-        keptStarred: all.filter((m) => store._purgeClass(m, now) === "starred").length,
+        starred: [...eligible].filter((id) => [...starredMessages].some((k) => k.startsWith(`${id}:`))).length,
         keptSaved: all.filter((m) => store._purgeClass(m, now) === "saved").length,
         notYetExpired: all.filter((m) => m.expiresAt && new Date(m.expiresAt) >= now).length,
         translations: [...translations.keys()].filter((k) => eligible.has(k.split(":")[0])).length,
@@ -770,6 +769,7 @@ function createMemoryStore() {
         for (const k of [...translations.keys()]) if (k.startsWith(`${id}:`)) translations.delete(k);
         for (const k of [...receipts.keys()]) if (k.startsWith(`${id}:`)) receipts.delete(k);
         for (const k of [...hiddenMessages]) if (k.startsWith(`${id}:`)) hiddenMessages.delete(k);
+        for (const k of [...starredMessages]) if (k.startsWith(`${id}:`)) starredMessages.delete(k);
         for (const pins of pinnedMessages.values()) pins.delete(id);
         for (const m of messages.values()) if (m.replyToId === id) m.replyToId = null; // ON DELETE SET NULL
       }

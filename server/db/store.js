@@ -1348,9 +1348,10 @@ const store = {
   },
 
   // ─────────────────────────────────────────────
-  // Expired disappearing messages (jobs/purgeExpiredMessages.js). The ONLY data this
-  // app deletes for good. Never touched: messages without expires_at, not yet expired,
-  // starred by anyone, or in a Saved Messages chat.
+  // Expired disappearing messages (modules/messages/purgeExpired.js). The ONLY data this
+  // app deletes for good (CLAUDE.md exception). Starred expired messages are deleted too
+  // (their star marks go with them). Never touched: messages without expires_at, not yet
+  // expired, or in a Saved Messages chat.
   // ─────────────────────────────────────────────
 
   /** Counts only (dry mode / Render Shell report). Reads, never writes. */
@@ -1362,10 +1363,10 @@ const store = {
                 EXISTS (SELECT 1 FROM chats c WHERE c.id = m.chat_id AND c.type = 'direct' AND c.name = $2) AS saved
            FROM messages m
           WHERE m.expires_at IS NOT NULL AND m.expires_at < $1
-       ), eligible AS (SELECT id FROM expired WHERE NOT starred AND NOT saved)
+       ), eligible AS (SELECT id FROM expired WHERE NOT saved)
        SELECT (SELECT count(*) FROM eligible)::int AS "eligible",
-              (SELECT count(*) FROM expired WHERE starred)::int AS "keptStarred",
-              (SELECT count(*) FROM expired WHERE saved AND NOT starred)::int AS "keptSaved",
+              (SELECT count(*) FROM expired WHERE starred AND NOT saved)::int AS "starred",
+              (SELECT count(*) FROM expired WHERE saved)::int AS "keptSaved",
               (SELECT count(*) FROM messages WHERE expires_at IS NOT NULL AND expires_at >= $1)::int AS "notYetExpired",
               (SELECT count(*) FROM translations t JOIN eligible e ON e.id = t.message_id)::int AS "translations",
               (SELECT count(*) FROM media_file_messages l JOIN eligible e ON e.id = l.message_id)::int AS "mediaLinks",
@@ -1379,7 +1380,7 @@ const store = {
 
   /**
    * Live purge of ONE batch, in one transaction: the oldest `limit` eligible expired
-   * messages are deleted (translations, receipts, hidden / pinned marks and media links
+   * messages are deleted (translations, receipts, hidden / starred / pinned marks and media links
    * go with them by ON DELETE CASCADE; replies keep their row, reply_to_id becomes NULL).
    * A media_files row is removed only when no other message links it AND no other
    * message mentions its id; those files are returned for the caller to delete from storage.
@@ -1388,7 +1389,6 @@ const store = {
   async purgeExpiredMessagesBatch({ now = new Date(), limit = 200 } = {}) {
     return prisma.$transaction(async (tx) => {
       const eligible = `m.expires_at IS NOT NULL AND m.expires_at < $1
-        AND NOT EXISTS (SELECT 1 FROM starred_messages s WHERE s.message_id = m.id)
         AND NOT EXISTS (SELECT 1 FROM chats c WHERE c.id = m.chat_id AND c.type = 'direct' AND c.name = $2)`;
       const picked = await tx.$queryRawUnsafe(
         `SELECT m.id FROM messages m WHERE ${eligible} ORDER BY m.expires_at LIMIT $3 FOR UPDATE OF m SKIP LOCKED`,

@@ -14,9 +14,9 @@ const { purgeMode } = require("../modules/messages/purgeExpired");
 async function main() {
   const s = await store.expiredMessageStats(new Date());
   console.log(`PURGE_MODE on this service: ${purgeMode()} (only "live" deletes)`);
-  console.log(`Would be deleted now:   ${s.eligible} expired disappearing messages`);
+  console.log(`Would be deleted now:   ${s.eligible} expired disappearing messages (${s.starred} of them starred)`);
   console.log(`  with them:            ${s.translations} translations, ${s.mediaLinks} media links, at most ${s.files} files`);
-  console.log(`Kept (never deleted):   ${s.keptStarred} starred, ${s.keptSaved} in Saved Messages`);
+  console.log(`Kept (never deleted):   ${s.keptSaved} in Saved Messages`);
   console.log(`Not yet expired:        ${s.notYetExpired}`);
 }
 

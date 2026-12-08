@@ -8,11 +8,11 @@ const store = require("../../db/store");
  *   "dry" (default, also for any unknown value): counts and logs, deletes NOTHING.
  *   "live": deletes, in batches of BATCH_SIZE, at most MAX_BATCHES per run.
  *
- * Deleted: messages with expires_at < now, with their translations, receipts,
- * "delete for me" / pin marks and media links (ON DELETE CASCADE), and a media file
- * (DB row + storage object) only when no other message links or mentions it.
- * Never deleted: messages without expires_at, not yet expired, starred by anyone, or in
- * a Saved Messages chat; users, chats and every other table.
+ * Deleted: messages with expires_at < now (starred ones too), with their translations,
+ * receipts, "delete for me" / star / pin marks and media links (ON DELETE CASCADE), and a
+ * media file (DB row + storage object) only when no other message links or mentions it.
+ * Never deleted: messages without expires_at, not yet expired, or in a Saved Messages
+ * chat; avatar files; users, chats and every other table.
  * Logs carry counts only — never message text, names or ids.
  */
 const INTERVAL_MS = 10 * 60 * 1000;
@@ -37,10 +37,10 @@ async function runPurge({ mode = purgeMode(), now = new Date(), storage = requir
   running = true;
   try {
     const stats = await store.expiredMessageStats(now);
-    const kept = `kept: ${stats.keptStarred} starred, ${stats.keptSaved} in Saved Messages; ${stats.notYetExpired} not yet expired`;
+    const kept = `kept: ${stats.keptSaved} in Saved Messages; ${stats.notYetExpired} not yet expired`;
     if (mode !== "live") {
       log.log(`[purge] DRY RUN (PURGE_MODE is not "live"): ${stats.eligible} expired disappearing messages would be deleted `
-        + `(${stats.translations} translations, ${stats.mediaLinks} media links, at most ${stats.files} files); ${kept}. Nothing was deleted.`);
+        + `(${stats.starred} of them starred; ${stats.translations} translations, ${stats.mediaLinks} media links, at most ${stats.files} files); ${kept}. Nothing was deleted.`);
       return { mode: "dry", ...stats, deletedMessages: 0, deletedFiles: 0 };
     }
 

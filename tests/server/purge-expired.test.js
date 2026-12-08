@@ -8,7 +8,8 @@ const { createMemoryStore } = require("../helpers/buildApp");
  * - "live" deletes only messages with expires_at < now, in batches, with their
  *   translations / receipts / marks / media links, and a file only when no other
  *   message links or mentions it.
- * - Never: messages without expires_at, not yet expired, starred, or in Saved Messages;
+ * - Starred expired messages are deleted too (star marks go with them).
+ * - Never: messages without expires_at, not yet expired, or in Saved Messages;
  *   users, chats.
  */
 
@@ -44,13 +45,14 @@ async function fixture() {
   ids.expiredSharedFile = await msg("2", { expires: -HOUR, metadata: { fileId: "f2" } });
   ids.notYetExpired = await msg("3", { expires: +HOUR, metadata: { fileId: "f2" } });
   ids.noTimer = await msg("4", { content: "see /api/media/f3" });
-  ids.starred = await msg("5", { expires: -HOUR });
+  ids.expiredStarred = await msg("5", { expires: -HOUR });
   ids.inSaved = await msg("6", { chatId: saved.id, expires: -HOUR });
   ids.expiredMentionedFile = await msg("7", { expires: -HOUR, metadata: { fileId: "f3" } });
   ids.replyToExpired = await msg("8", { expires: +HOUR, replyToId: ids.expiredOwnFile });
   ids.expiredVoice = await msg("9", { expires: -2 * HOUR, metadata: { audioId: "a9" } });
 
-  await store.starMessage(ids.starred, b.id);
+  await store.starMessage(ids.expiredStarred, b.id);
+  await store.starMessage(ids.notYetExpired, b.id);
   store._raw.translations.set(`${ids.expiredOwnFile}:tr`, { messageId: ids.expiredOwnFile, targetLang: "tr", translatedText: "bir" });
   store._raw.translations.set(`${ids.notYetExpired}:tr`, { messageId: ids.notYetExpired, targetLang: "tr", translatedText: "üç" });
   await store.upsertReceipt(ids.expiredOwnFile, b.id, "delivered");
@@ -88,7 +90,7 @@ describe("Dry mode deletes nothing", () => {
     const out = quietLog();
     const r = await purge.runPurge({ mode: "dry", storage, log: out });
     expect(r).toMatchObject({
-      mode: "dry", eligible: 4, keptStarred: 1, keptSaved: 1, notYetExpired: 2,
+      mode: "dry", eligible: 5, starred: 1, keptSaved: 1, notYetExpired: 2,
       translations: 1, mediaLinks: 4, files: 3, deletedMessages: 0, deletedFiles: 0,
     });
     expect({
@@ -97,7 +99,7 @@ describe("Dry mode deletes nothing", () => {
     }).toEqual(before);
     expect(storage.keys).toEqual([]);
     expect(out.lines).toHaveLength(1);
-    expect(out.lines[0]).toMatch(/^\[purge\] DRY RUN .*: 4 expired disappearing messages would be deleted .*Nothing was deleted\.$/);
+    expect(out.lines[0]).toMatch(/^\[purge\] DRY RUN .*: 5 expired disappearing messages would be deleted \(1 of them starred; .*Nothing was deleted\.$/);
   });
 
   test("the default (no PURGE_MODE) is dry", async () => {
@@ -129,21 +131,24 @@ describe("Dry mode deletes nothing", () => {
 describe("Live mode deletes only expired disappearing messages", () => {
   beforeEach(load);
 
-  test("expired ones go with their translations / receipts; starred, Saved Messages, no timer, not yet expired stay", async () => {
+  test("expired ones (starred too) go with their translations / receipts / stars; Saved Messages, no timer, not yet expired stay", async () => {
     const { ids } = await fixture();
     const users = store._raw.users.size, chats = store._raw.chats.size;
     const storage = fakeStorage();
     const r = await purge.runPurge({ mode: "live", storage, log: quietLog() });
-    expect(r).toMatchObject({ mode: "live", deletedMessages: 4, deletedFiles: 2, storageErrors: 0 });
+    expect(r).toMatchObject({ mode: "live", deletedMessages: 5, deletedFiles: 2, storageErrors: 0 });
 
     const left = new Set(store._raw.messages.keys());
-    for (const k of ["expiredOwnFile", "expiredSharedFile", "expiredMentionedFile", "expiredVoice"]) expect([k, left.has(ids[k])]).toEqual([k, false]);
-    for (const k of ["notYetExpired", "noTimer", "starred", "inSaved", "replyToExpired"]) expect([k, left.has(ids[k])]).toEqual([k, true]);
+    for (const k of ["expiredOwnFile", "expiredSharedFile", "expiredMentionedFile", "expiredVoice", "expiredStarred"]) expect([k, left.has(ids[k])]).toEqual([k, false]);
+    for (const k of ["notYetExpired", "noTimer", "inSaved", "replyToExpired"]) expect([k, left.has(ids[k])]).toEqual([k, true]);
 
     expect([...store._raw.translations.keys()]).toEqual([`${ids.notYetExpired}:tr`]);
     expect([...store._raw.receipts.keys()].every((k) => !k.startsWith(ids.expiredOwnFile))).toBe(true);
     expect([...store._raw.receipts.keys()].some((k) => k.startsWith(ids.notYetExpired))).toBe(true);
     expect(store._raw.messages.get(ids.replyToExpired).replyToId).toBeNull(); // the reply stays, its quote link is cleared
+    // The expired message's star goes with it; a star on a live message stays.
+    expect([...store._raw.starredMessages].some((k) => k.startsWith(ids.expiredStarred))).toBe(false);
+    expect([...store._raw.starredMessages].some((k) => k.startsWith(ids.notYetExpired))).toBe(true);
     expect(store._raw.users.size).toBe(users);
     expect(store._raw.chats.size).toBe(chats);
   });
@@ -196,7 +201,7 @@ describe("Live mode deletes only expired disappearing messages", () => {
     await fixture();
     const storage = { delete: async () => { throw new Error("R2 down"); } };
     const r = await purge.runPurge({ mode: "live", storage, log: quietLog() });
-    expect(r).toMatchObject({ deletedMessages: 4, deletedFiles: 2, storageErrors: 4 });
+    expect(r).toMatchObject({ deletedMessages: 5, deletedFiles: 2, storageErrors: 4 });
   });
 
   test("storage keys per file kind", () => {
@@ -209,8 +214,12 @@ describe("Real store, schedule, migration and report (source-level)", () => {
   const storeSrc = read("server/db/store.js");
   const block = storeSrc.slice(storeSrc.indexOf("async expiredMessageStats"), storeSrc.indexOf("}, { timeout: 30_000 });"));
 
-  test("eligibility: expires_at set and passed, not starred, not in Saved Messages — checked again in the DELETE", () => {
-    expect(block).toMatch(/m\.expires_at IS NOT NULL AND m\.expires_at < \$1\s+AND NOT EXISTS \(SELECT 1 FROM starred_messages s WHERE s\.message_id = m\.id\)\s+AND NOT EXISTS \(SELECT 1 FROM chats c WHERE c\.id = m\.chat_id AND c\.type = 'direct' AND c\.name = \$2\)/);
+  test("eligibility: expires_at set and passed, not in Saved Messages (starred included) — checked again in the DELETE", () => {
+    expect(block).toMatch(/const eligible = `m\.expires_at IS NOT NULL AND m\.expires_at < \$1\s+AND NOT EXISTS \(SELECT 1 FROM chats c WHERE c\.id = m\.chat_id AND c\.type = 'direct' AND c\.name = \$2\)`;/);
+    // Starred no longer protects an expired message (its star rows go by ON DELETE CASCADE).
+    const batch = block.slice(block.indexOf("async purgeExpiredMessagesBatch"));
+    expect(batch).not.toMatch(/starred_messages/);
+    expect(block).toMatch(/eligible AS \(SELECT id FROM expired WHERE NOT saved\)/);
     expect(block).toMatch(/DELETE FROM messages m WHERE m\.id = ANY\(\$3::uuid\[\]\) AND \$\{eligible\} RETURNING m\.id/);
     expect(block).toMatch(/LIMIT \$3 FOR UPDATE OF m SKIP LOCKED/);
     // Deletes only messages and media_files rows; nothing else by name.
@@ -245,5 +254,19 @@ describe("Real store, schedule, migration and report (source-level)", () => {
     const src = read("server/scripts/purge-report.js");
     expect(src).toContain("store.expiredMessageStats(new Date())");
     expect(src).not.toMatch(/purgeExpiredMessagesBatch|runPurge|\$executeRaw|DELETE|\.delete\(/);
+  });
+});
+
+describe("Documentation", () => {
+  test("CLAUDE.md records the one approved deletion exception", () => {
+    const md = read("CLAUDE.md");
+    expect(md).toContain("- Mevcut kullanıcı, sohbet ve mesaj verisi silinemez\n  - Tek istisna (3 Aralık 2026 onaylı): süresi dolmuş kaybolan mesajlar (expires_at < şimdi) ve yalnızca onlara bağlı kayıt/dosyalar PURGE_MODE=live iken kalıcı silinebilir. Başka hiçbir veri silinmez.");
+  });
+
+  test("purge-report.js counts starred expired messages as to be deleted; only Saved Messages are kept", () => {
+    const src = read("server/scripts/purge-report.js");
+    expect(src).toContain("${s.eligible} expired disappearing messages (${s.starred} of them starred)");
+    expect(src).toContain("Kept (never deleted):   ${s.keptSaved} in Saved Messages");
+    expect(src).not.toMatch(/keptStarred/);
   });
 });
