@@ -232,6 +232,7 @@ export default {
   "errors.RATE_LIMITED": "Too many requests. Please wait a moment and try again.",
   "errors.VALIDATION_FAILED": "Some of the information entered is not valid.",
   "errors.PREMIUM_REQUIRED": "This feature is available to Plus members only.",
+  "errors.TERMS_REQUIRED": "Please accept the current Terms of Use to continue.",
   "errors.INVALID_CREDENTIALS": "Wrong email/phone or password.",
   "errors.PASSWORDLESS_ACCOUNT": "This account has no password. Please sign in with an SMS code.",
   "errors.INVALID_PHONE": "Invalid phone number.",

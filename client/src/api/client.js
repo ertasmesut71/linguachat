@@ -18,6 +18,10 @@ import { errorText } from "../i18n";
 
 const BASE_URL = import.meta.env.VITE_API_URL || "/api";
 
+// Server answered 403 TERMS_REQUIRED (HTTP) or closed the socket with 4005: the
+// app shows the Terms of Use acceptance screen. The session stays (no sign-out).
+export const TERMS_REQUIRED_EVENT = "linguachat:terms-required";
+
 let isRefreshing = false;
 let refreshQueue = [];
 
@@ -129,6 +133,11 @@ async function request(endpoint, options = {}) {
       details: data?.details || null,
       code: data?.code || null,
     };
+
+    if (error.code === "TERMS_REQUIRED") {
+      window.dispatchEvent(new CustomEvent(TERMS_REQUIRED_EVENT));
+      throw error; // no toast: the acceptance screen explains it
+    }
 
     // options.silent: the caller shows the error itself (e.g. QR status checks).
     if (response.status !== 400 && error.code !== "PREMIUM_REQUIRED" && !options.silent && window.__linguachat_toast) {

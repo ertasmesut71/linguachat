@@ -1,4 +1,4 @@
-import { getAccessToken, clearTokens } from "./client";
+import { getAccessToken, clearTokens, TERMS_REQUIRED_EVENT } from "./client";
 
 const SYNC_ANCHOR_KEY = "linguachat_sync_anchor";
 
@@ -141,6 +141,13 @@ class SocketClient {
         this.intentionalClose = true;
         clearTokens();
         if (window.location.pathname !== "/login") window.location.assign("/login");
+        return;
+      }
+      // 4005 = current Terms of Use not accepted: keep the session (no sign-out),
+      // show the acceptance screen, and do not reconnect until they are accepted.
+      if (ev.code === 4005) {
+        this.intentionalClose = true;
+        window.dispatchEvent(new CustomEvent(TERMS_REQUIRED_EVENT));
         return;
       }
       if (!this.intentionalClose && ev.code !== 4001) this.scheduleReconnect();

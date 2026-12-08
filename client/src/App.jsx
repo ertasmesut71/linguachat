@@ -20,7 +20,7 @@ import PricingPage from "./pages/PricingPage";
 import TermsPage from "./pages/TermsPage";
 import TermsGate from "./components/TermsGate";
 import { applyUserUiLang, useT } from "./i18n";
-import api from "./api/client";
+import api, { TERMS_REQUIRED_EVENT } from "./api/client";
 
 function AppInner() {
   const t = useT();
@@ -45,6 +45,17 @@ function AppInner() {
   // Signed in but the current Terms of Use are not accepted yet: only the
   // acceptance screen (and the public pages); no chats or socket until accepted.
   const needsTerms = user?.termsRequired === true;
+
+  // The server says the current terms are not accepted (403 TERMS_REQUIRED or
+  // socket close 4005), e.g. the version changed while the app was open: show the
+  // acceptance screen. The session stays open.
+  useEffect(() => {
+    const onTermsRequired = () => {
+      if (useAuthStore.getState().user) useAuthStore.getState().setUser({ termsRequired: true });
+    };
+    window.addEventListener(TERMS_REQUIRED_EVENT, onTermsRequired);
+    return () => window.removeEventListener(TERMS_REQUIRED_EVENT, onTermsRequired);
+  }, []);
 
   useEffect(() => {
     if (user && !needsTerms) { initSocket(); fetchChats(); }

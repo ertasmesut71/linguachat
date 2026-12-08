@@ -5,11 +5,11 @@
  *
  * Slots inside paragraphs: {company}, {email} → the values below;
  * {pricing}, {kvkk} → links to the pricing page and the KVKK notice.
- * TODO: company name and contact email are placeholders until confirmed.
+ * Company name: the owner's name until the company is founded (then update here).
  */
 export const TERMS_VERSION = "2026-12";
-export const COMPANY_NAME = "[Şirket adı]";
-export const CONTACT_EMAIL = "[iletişim e-postası]";
+export const COMPANY_NAME = "Mesut Ertaş (Interlisan)";
+export const CONTACT_EMAIL = "ertasmesut71@gmail.com";
 
 export const TERMS = {
   tr: {

@@ -74,6 +74,7 @@ Co-Authored-By: Claude <noreply@anthropic.com>
   - Adil kullanım sınırı: ücretsiz günde 500, Plus günde 3.000 çeviri (mesaj değil; grupta her farklı hedef dil ayrı bir çeviri sayılır)
   - Görünen ad Interlisan (repo, DB, bucket, env ve kod içi adlar değişmedi)
   - Arşivlenmiş sohbet arşivde kalır: yeni mesaj ya da gelen arama onu arşivden çıkarmaz; sadece gizlenmiş sohbet geri gelir
+- Kullanım Koşulları'nda şirket adı şimdilik "Mesut Ertaş (Interlisan)", iletişim ertasmesut71@gmail.com (client/src/legal/termsContent.js). Şirket kurulunca güncellenecek; metin değişirse sürüm hem orada hem server/utils/terms.js'te birlikte artırılır
 - Bekleyen (sonraya): zod 4, Sentry 11, uuid 11.1.1+; nodemailer 10 3. aşamada SMTP gelmeden önce yükseltilecek (şu an SMTP kullanılmıyor)
   - Client derleme açıkları (Capacitor CLI 6 → tar/glob, Vite 5 → esbuild): sadece build aşamasında, canlı imaja girmiyor; Capacitor 9 ve Vite büyük sürümüyle birlikte ele alınacak
   - prisma 6.19.3'te kaldı; açıklı effect ve deepmerge-ts package.json "overrides" ile yükseltildi (6.x'te düzeltilmiş sürüm yok). Prisma 7'ye geçilince bu override kaldırılır

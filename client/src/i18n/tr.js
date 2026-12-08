@@ -232,6 +232,7 @@ export default {
   "errors.RATE_LIMITED": "Çok fazla istek gönderildi. Biraz bekleyip tekrar deneyin.",
   "errors.VALIDATION_FAILED": "Girilen bilgiler geçersiz.",
   "errors.PREMIUM_REQUIRED": "Bu özellik yalnızca Plus üyeler için geçerlidir.",
+  "errors.TERMS_REQUIRED": "Devam etmek için güncel Kullanım Koşulları'nı kabul etmeniz gerekiyor.",
   "errors.INVALID_CREDENTIALS": "E-posta/telefon veya şifre hatalı.",
   "errors.PASSWORDLESS_ACCOUNT": "Bu hesabın şifresi yok. Lütfen SMS koduyla giriş yapın.",
   "errors.INVALID_PHONE": "Geçersiz telefon numarası.",

@@ -86,8 +86,11 @@ describe("Server: which answers mean the session is over", () => {
     expect(schema).not.toMatch(/suspend/i);
     const authenticate = read("server/middleware/authenticate.js");
     const body = authenticate.slice(authenticate.indexOf("async function authenticate"), authenticate.indexOf("async function optionalAuth"));
-    expect(body).not.toMatch(/suspend|forbidden/i);
-    expect(body.match(/ApiError\.(\w+)/g).every((m) => m === "ApiError.unauthorized")).toBe(true);
+    expect(body).not.toMatch(/suspend/i);
+    // The only non-401 answer is the Terms of Use gate (403 TERMS_REQUIRED, session kept).
+    const forbidden = body.match(/ApiError\.forbidden\([^)]*\)(\.withCode\("[A-Z_]+"\))?/g) || [];
+    expect(forbidden).toEqual(['ApiError.forbidden("Accept the current Terms of Use to continue").withCode("TERMS_REQUIRED")']);
+    expect(body.match(/ApiError\.(\w+)/g).every((m) => m === "ApiError.unauthorized" || m === "ApiError.forbidden")).toBe(true);
   });
 });
 

@@ -211,3 +211,148 @@ describe("Client (source-level)", () => {
     for (const slot of ["{pricing}", "{kvkk}", "{company}", "{email}"]) expect(content).toContain(slot);
   });
 });
+
+describe("Server enforcement: 403 TERMS_REQUIRED until the current terms are accepted", () => {
+  const { isTermsExempt } = require("../../server/utils/terms");
+  let app, store;
+  beforeEach(() => { ({ app, store } = buildApp()); });
+
+  async function userWithTerms(termsVersion, email = `gate${termsVersion || "none"}@t.io`) {
+    const agent = request.agent(app);
+    const reg = await agent.post("/api/auth/register").send({ email, password: "verysecure123", displayName: "Gate", ...ALL });
+    await store.updateUser(reg.body.data.user.id, { termsVersion, termsAcceptedAt: termsVersion ? new Date() : null });
+    return { agent, id: reg.body.data.user.id, auth: { Authorization: `Bearer ${reg.body.data.accessToken}` } };
+  }
+
+  test.each([["never accepted", null], ["an older version", "2025-01"]])("%s → app requests get 403 TERMS_REQUIRED", async (_l, version) => {
+    const { auth, id } = await userWithTerms(version);
+    for (const [method, url, body] of [
+      ["get", "/api/chats"],
+      ["get", "/api/users/me/profile"],
+      ["patch", "/api/users/me/profile", { displayName: "X" }],
+      ["get", "/api/usage/me"],
+      ["get", "/api/users/search?q=a"],
+    ]) {
+      const res = await request(app)[method](url).set(auth).send(body);
+      expect([url, res.status, res.body.code]).toEqual([url, 403, "TERMS_REQUIRED"]);
+    }
+    // Token in the query string (media links) is blocked the same way.
+    const token = auth.Authorization.slice(7);
+    const media = await request(app).get(`/api/media/00000000-0000-0000-0000-000000000000?token=${token}`);
+    expect([media.status, media.body.code]).toEqual([403, "TERMS_REQUIRED"]);
+    expect(store._raw.users.get(id).displayName).toBe("Gate"); // the blocked PATCH changed nothing
+  });
+
+  test("exempt: own record, accepting, sign-out, account deletion, token refresh, plan data", async () => {
+    const { agent, auth } = await userWithTerms(null);
+    expect((await request(app).get("/api/auth/me").set(auth)).status).toBe(200);
+    expect((await request(app).get("/api/usage/plans")).status).toBe(200);
+
+    const del = await request(app).post("/api/users/me/delete").set(auth).send({ password: "wrong-password", confirm: true });
+    // Reaches the deletion handler: a wrong password is its own 403 "Incorrect password".
+    expect(del.body.code).not.toBe("TERMS_REQUIRED");
+    expect(del.body.message || del.body.error).toMatch(/Incorrect password/);
+    const delOtp = await request(app).post("/api/users/me/delete/otp").set(auth).send({});
+    expect(delOtp.body.code).not.toBe("TERMS_REQUIRED");
+
+    const refresh = await agent.post("/api/auth/refresh");
+    expect(refresh.status).toBe(200);
+
+    const accepted = await request(app).post("/api/users/me/terms").set(auth).send({ termsAccepted: true, ageConfirmed: true });
+    expect(accepted.status).toBe(200);
+    expect((await request(app).get("/api/chats").set(auth)).status).toBe(200);
+
+    expect((await request(app).post("/api/auth/logout").set(auth)).status).toBe(200);
+  });
+
+  test("sign-out works while the terms are still not accepted", async () => {
+    const { auth } = await userWithTerms(null);
+    expect((await request(app).post("/api/auth/logout").set(auth)).status).toBe(200);
+  });
+
+  test("the exempt list matches method + path only (query and trailing slash ignored)", () => {
+    expect(isTermsExempt("GET", "/api/auth/me?x=1")).toBe(true);
+    expect(isTermsExempt("post", "/api/users/me/terms/")).toBe(true);
+    expect(isTermsExempt("GET", "/api/users/me/terms")).toBe(false);
+    expect(isTermsExempt("POST", "/api/users/me/profile")).toBe(false);
+    expect(isTermsExempt("GET", "/api/auth/me/extra")).toBe(false);
+  });
+});
+
+describe("Server enforcement: WebSocket", () => {
+  const http = require("http");
+  const WebSocket = require("ws");
+  const { createMemoryStore } = require("../helpers/buildApp");
+  let httpServer, wsAddress, store, signAccessToken;
+
+  beforeEach(async () => {
+    jest.resetModules();
+    store = createMemoryStore();
+    jest.doMock(path.resolve(__dirname, "../../server/db/store.js"), () => store, { virtual: false });
+    ({ signAccessToken } = require("../../server/utils/jwt"));
+    const { createSocketServer } = require("../../server/ws/socketServer");
+    httpServer = http.createServer();
+    createSocketServer(httpServer);
+    await new Promise((resolve) => httpServer.listen(0, "127.0.0.1", resolve));
+    wsAddress = `ws://127.0.0.1:${httpServer.address().port}/ws`;
+  });
+  afterEach(async () => {
+    if (httpServer && httpServer.listening) await new Promise((r) => httpServer.close(() => r()));
+  });
+
+  function connect(userId) {
+    const ws = new WebSocket(`${wsAddress}?token=${encodeURIComponent(signAccessToken({ id: userId, role: "user" }))}`);
+    const events = [];
+    ws.on("message", (raw) => events.push(JSON.parse(raw.toString())));
+    const closed = new Promise((resolve) => ws.on("close", (code) => resolve(code)));
+    const opened = new Promise((resolve, reject) => { ws.on("open", resolve); ws.on("error", reject); });
+    return { ws, events, opened, closed };
+  }
+
+  test.each([["never accepted", null], ["an older version", "2025-01"]])("%s → error TERMS_REQUIRED (403), closed with 4005", async (_l, version) => {
+    const u = await store.createUser({ email: "w@ws.io", passwordHash: "x", displayName: "W", termsVersion: version });
+    const s = connect(u.id);
+    expect(await s.closed).toBe(4005);
+    const err = s.events.find((e) => e.event === "error");
+    expect(err.payload).toMatchObject({ status: 403, code: "TERMS_REQUIRED" });
+    expect(s.events.some((e) => e.event === "presence:init")).toBe(false);
+  });
+
+  test("current terms accepted → the socket opens", async () => {
+    const u = await store.createUser({ email: "ok@ws.io", passwordHash: "x", displayName: "Ok", termsVersion: TERMS_VERSION });
+    const s = connect(u.id);
+    await s.opened;
+    expect(s.ws.readyState).toBe(WebSocket.OPEN);
+    s.ws.close();
+  });
+});
+
+describe("Client handles TERMS_REQUIRED without signing out (source-level)", () => {
+  test("HTTP 403 TERMS_REQUIRED → acceptance screen event, no toast", () => {
+    const client = read("client/src/api/client.js");
+    expect(client).toContain('export const TERMS_REQUIRED_EVENT = "linguachat:terms-required";');
+    const i = client.indexOf('if (error.code === "TERMS_REQUIRED") {');
+    expect(i).toBeGreaterThan(-1);
+    expect(i).toBeLessThan(client.indexOf("window.__linguachat_toast(error.message"));
+    expect(client.slice(i, i + 200)).toContain("window.dispatchEvent(new CustomEvent(TERMS_REQUIRED_EVENT));");
+  });
+
+  test("socket close 4005 → same event, no reconnect, tokens kept", () => {
+    const socket = read("client/src/api/socket.js");
+    const block = socket.slice(socket.indexOf("if (ev.code === 4005) {"), socket.indexOf("if (!this.intentionalClose && ev.code !== 4001)"));
+    expect(block).toContain("this.intentionalClose = true;");
+    expect(block).toContain("window.dispatchEvent(new CustomEvent(TERMS_REQUIRED_EVENT));");
+    expect(block).not.toContain("clearTokens");
+  });
+
+  test("App turns the event into the acceptance screen", () => {
+    const app = read("client/src/App.jsx");
+    expect(app).toContain("window.addEventListener(TERMS_REQUIRED_EVENT, onTermsRequired);");
+    expect(app).toContain("setUser({ termsRequired: true })");
+  });
+
+  test("error text exists in both languages", () => {
+    expect(read("client/src/i18n/tr.js")).toContain('"errors.TERMS_REQUIRED":');
+    expect(read("client/src/i18n/en.js")).toContain('"errors.TERMS_REQUIRED":');
+  });
+});

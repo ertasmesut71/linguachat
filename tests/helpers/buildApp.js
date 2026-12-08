@@ -74,7 +74,9 @@ function createMemoryStore() {
         kvkkAcceptedAt: data.kvkkAcceptedAt ? new Date(data.kvkkAcceptedAt).toISOString() : null,
         kvkkVersion: data.kvkkVersion || null,
         termsAcceptedAt: data.termsAcceptedAt ? new Date(data.termsAcceptedAt).toISOString() : null,
-        termsVersion: data.termsVersion || null,
+        // Test fixture default: users made directly in the store (not through sign-up)
+        // count as having accepted the current terms; pass termsVersion: null to opt out.
+        termsVersion: data.termsVersion !== undefined ? data.termsVersion : require(path.resolve(__dirname, "../../server/utils/terms")).TERMS_VERSION,
         deletedAt: null,
         tokenVersion: 0,
         lastSeenAt: now,

@@ -2,6 +2,7 @@ const { WebSocketServer } = require("ws");
 const crypto = require("crypto");
 const { verifyToken } = require("../utils/jwt");
 const { isTokenRevoked, WS_CLOSE_SESSION_REVOKED } = require("../utils/sessions");
+const { termsRequired, WS_CLOSE_TERMS_REQUIRED } = require("../utils/terms");
 const { sanitizeText } = require("../utils/sanitize");
 const store = require("../db/store");
 const { publicUser } = require("../utils/publicUser");
@@ -74,6 +75,13 @@ function createSocketServer(httpServer) {
     if (!user) { ws.close(4001, "User not found"); return; }
     if (user.deletedAt) { ws.close(4003, "Account deleted"); return; }
     if (isTokenRevoked(decoded, user)) { ws.close(WS_CLOSE_SESSION_REVOKED, "Session revoked"); return; }
+    // Current Terms of Use not accepted: no realtime until they are (403-like; the
+    // client keeps the session and shows the acceptance screen, no reconnect loop).
+    if (termsRequired(user)) {
+      send(ws, "error", { status: 403, code: "TERMS_REQUIRED", message: "Accept the current Terms of Use to continue" });
+      ws.close(WS_CLOSE_TERMS_REQUIRED, "TERMS_REQUIRED");
+      return;
+    }
 
     ws.userId = userId;
     ws.isAlive = true;

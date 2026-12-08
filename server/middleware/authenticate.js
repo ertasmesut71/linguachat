@@ -2,6 +2,7 @@ const { verifyToken } = require("../utils/jwt");
 const ApiError = require("../utils/ApiError");
 const store = require("../db/store");
 const { isTokenRevoked } = require("../utils/sessions");
+const { termsRequired, isTermsExempt } = require("../utils/terms");
 
 /**
  * Extracts JWT from (in order):
@@ -62,6 +63,13 @@ async function authenticate(req, res, next) {
     // Token issued before the last password reset/change → session revoked
     if (isTokenRevoked(decoded, user)) {
       throw ApiError.unauthorized("Session expired. Please log in again.");
+    }
+
+    // Current Terms of Use not accepted (never, or an older version): only the
+    // exempt requests pass (accept, own record, sign out, delete account).
+    // 403, not 401: the client keeps the session and shows the acceptance screen.
+    if (termsRequired(user) && !isTermsExempt(req.method, req.originalUrl)) {
+      throw ApiError.forbidden("Accept the current Terms of Use to continue").withCode("TERMS_REQUIRED");
     }
 
     // Attach to request
