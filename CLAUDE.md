@@ -74,7 +74,9 @@ Co-Authored-By: Claude <noreply@anthropic.com>
   - Adil kullanım sınırı: ücretsiz günde 500, Plus günde 3.000 çeviri (mesaj değil; grupta her farklı hedef dil ayrı bir çeviri sayılır)
   - Görünen ad Interlisan (repo, DB, bucket, env ve kod içi adlar değişmedi)
   - Arşivlenmiş sohbet arşivde kalır: yeni mesaj ya da gelen arama onu arşivden çıkarmaz; sadece gizlenmiş sohbet geri gelir
-- Bekleyen (sonraya): zod 4, Sentry 11; nodemailer 3. aşamada SMTP'den önce
+- Bekleyen (sonraya): zod 4, Sentry 11, uuid 11.1.1+; nodemailer 10 3. aşamada SMTP gelmeden önce yükseltilecek (şu an SMTP kullanılmıyor)
+  - Client derleme açıkları (Capacitor CLI 6 → tar/glob, Vite 5 → esbuild): sadece build aşamasında, canlı imaja girmiyor; Capacitor 9 ve Vite büyük sürümüyle birlikte ele alınacak
+  - prisma 6.19.3'te kaldı; açıklı effect ve deepmerge-ts package.json "overrides" ile yükseltildi (6.x'te düzeltilmiş sürüm yok). Prisma 7'ye geçilince bu override kaldırılır
 
 ## Aşamalar
 1. Güvenlik — tamamlandı (3 Aralık)
