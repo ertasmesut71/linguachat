@@ -8,6 +8,7 @@ const { publicUser } = require("../utils/publicUser");
 const messagesService = require("../modules/messages/messages.service");
 const translationService = require("../modules/translation/translation.service");
 const voiceService = require("../modules/voice/voice.service");
+const { checkVoiceLength } = require("../utils/voiceLimits");
 const pushService = require("../utils/push");
 const pubsub = require("../utils/pubsub");
 const { mediaPreviewText } = require("../utils/messagePreview");
@@ -279,6 +280,11 @@ async function handleVoiceSend(ws, userId, payload) {
     }
 
     const audioBuffer = Buffer.from(audio, "base64");
+    const tooLong = checkVoiceLength(await store.findUserById(userId), duration, audioBuffer.length);
+    if (tooLong) {
+      send(ws, "message:error", { tempId, error: `Voice messages can be up to ${tooLong.maxSeconds / 60} min`, code: "VOICE_TOO_LONG", maxSeconds: tooLong.maxSeconds, status: 413 });
+      return;
+    }
     const { message, recipientTranslations } = await voiceService.processVoiceMessage(
       audioBuffer, mimeType, duration, userId, chatId
     );

@@ -2,6 +2,7 @@ import { useEffect, useCallback } from "react";
 import { useVoiceRecorder } from "../../hooks/useVoiceRecorder";
 import { Mic, X, Send, Square } from "lucide-react";
 import { useT } from "../../i18n";
+import { useIsPlus } from "../PlusPromo";
 
 function formatDuration(s) {
   return `${Math.floor(s / 60).toString().padStart(2, "0")}:${(s % 60).toString().padStart(2, "0")}`;
@@ -9,7 +10,8 @@ function formatDuration(s) {
 
 export default function VoiceRecorder({ onSend, onCancel }) {
   const t = useT();
-  const { isRecording, duration, audioBlob, audioBase64, mimeType, error, start, stop, cancel } = useVoiceRecorder();
+  const maxSeconds = useIsPlus() ? 120 : 60; // free 1 min, Plus 2 min (server/utils/voiceLimits.js)
+  const { isRecording, duration, audioBlob, audioBase64, mimeType, error, start, stop, cancel } = useVoiceRecorder({ maxSeconds });
 
   // Auto-start recording on mount
   useEffect(() => { start(); }, []);
@@ -69,6 +71,7 @@ export default function VoiceRecorder({ onSend, onCancel }) {
               marginBottom: 6, color: "var(--text-primary)",
             }}>
               {formatDuration(duration)}
+              <span style={{ fontSize: 16, color: "var(--text-tertiary)" }}> / {formatDuration(maxSeconds)}</span>
             </div>
             <div style={{ fontSize: 13, color: "var(--text-secondary)", marginBottom: 28 }}>
               {t("voice.recording")}

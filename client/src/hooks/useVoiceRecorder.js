@@ -4,8 +4,9 @@ import { t } from "../i18n";
 /**
  * Hook for recording audio using the MediaRecorder API.
  * Returns { isRecording, duration, start, stop, cancel, audioBlob, audioBase64 }
+ * Recording stops by itself at `maxSeconds` (free 60, Plus 120; the server checks too).
  */
-export function useVoiceRecorder() {
+export function useVoiceRecorder({ maxSeconds = 60 } = {}) {
   const [isRecording, setIsRecording] = useState(false);
   const [duration, setDuration] = useState(0);
   const [audioBlob, setAudioBlob] = useState(null);
@@ -74,13 +75,15 @@ export function useVoiceRecorder() {
       setIsRecording(true);
 
       timerRef.current = setInterval(() => {
-        setDuration(Math.floor((Date.now() - startTimeRef.current) / 1000));
+        const seconds = Math.floor((Date.now() - startTimeRef.current) / 1000);
+        setDuration(Math.min(seconds, maxSeconds));
+        if (seconds >= maxSeconds) stopRef.current();
       }, 200);
     } catch (err) {
       setError(err?.name === "NotAllowedError" || !err?.message ? t("voice.micDenied") : err.message);
       cleanup();
     }
-  }, [cleanup]);
+  }, [cleanup, maxSeconds]);
 
   const stop = useCallback(() => {
     if (mediaRecorder.current && mediaRecorder.current.state !== "inactive") {
@@ -93,6 +96,8 @@ export function useVoiceRecorder() {
       stream.current = null;
     }
   }, []);
+  const stopRef = useRef(stop);
+  stopRef.current = stop;
 
   const cancel = useCallback(() => {
     stop();

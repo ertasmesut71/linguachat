@@ -4,6 +4,7 @@ const config = require("../../config");
 const ApiError = require("../../utils/ApiError");
 const store = require("../../db/store");
 const { assertCanReadFile } = require("../../utils/mediaAccess");
+const { checkVoiceLength } = require("../../utils/voiceLimits");
 
 function buildPublicSignedUrl(signedUrl) {
   if (!config.storage.publicUrl || !signedUrl) return null;
@@ -27,6 +28,10 @@ const voiceController = {
       const buffer = Buffer.from(audio, "base64");
       if (buffer.length > 25 * 1024 * 1024) {
         throw ApiError.badRequest("Audio file too large (max 25MB)");
+      }
+      const tooLong = checkVoiceLength(await store.findUserById(req.userId), duration, buffer.length);
+      if (tooLong) {
+        throw new ApiError(413, `Voice messages can be up to ${tooLong.maxSeconds / 60} min`);
       }
 
       const audioId = await voiceService.storeAudio(buffer, mimeType, duration, req.userId);

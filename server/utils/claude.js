@@ -47,6 +47,31 @@ function describe(label, data, extra = "") {
 }
 
 /**
+ * USD per million tokens, platform.claude.com/docs/en/about-claude/pricing (read 8 Dec 2026),
+ * prompts up to 100,000 tokens. A model not listed here is logged with cost_usd=?.
+ */
+const PRICES = {
+  "claude-haiku-5-5": { input: 0.10, output: 0.50, cacheWrite: 0.125, cacheRead: 0.01 },
+};
+
+/** Estimated cost of one call from its usage counts, or null for a model without a price. */
+function estimateCostUsd(model, u = {}) {
+  const p = PRICES[model];
+  if (!p) return null;
+  return ((u.input_tokens || 0) * p.input + (u.output_tokens || 0) * p.output
+    + (u.cache_creation_input_tokens || 0) * p.cacheWrite + (u.cache_read_input_tokens || 0) * p.cacheRead) / 1e6;
+}
+
+/** One usage line per answered call: numbers only, never prompt or answer text. */
+function usageLine(label, model, data) {
+  const u = data?.usage || {};
+  const cost = estimateCostUsd(model, u);
+  return `[claude-usage] label=${label} model=${model} in=${u.input_tokens ?? 0} out=${u.output_tokens ?? 0}`
+    + ` cache_write=${u.cache_creation_input_tokens ?? 0} cache_read=${u.cache_read_input_tokens ?? 0}`
+    + ` stop=${data?.stop_reason ?? "none"} cost_usd=${cost === null ? "?" : cost.toFixed(6)}`;
+}
+
+/**
  * @param {object} opts
  * @param {Array|string} opts.content  user message content (string or content blocks)
  * @param {number} opts.maxTokens
@@ -80,6 +105,8 @@ async function callClaude({ content, maxTokens, effort, label }) {
   }
 
   const data = await resp.json();
+  // Every answered call is billed (refusals and empty answers too), so log it before the checks.
+  console.log(usageLine(label, model, data));
   const text = textOf(data);
   if (data?.stop_reason === "refusal") {
     console.warn(describe(label, data, ` category=${data?.stop_details?.category ?? "none"}`));
@@ -103,4 +130,4 @@ function toApiError(err, what) {
   return ApiError.unavailable(`${what}: the AI service is unavailable right now. Please try again.`);
 }
 
-module.exports = { callClaude, toApiError, textOf, supportsEffort, ClaudeError };
+module.exports = { callClaude, toApiError, textOf, supportsEffort, ClaudeError, estimateCostUsd, usageLine };

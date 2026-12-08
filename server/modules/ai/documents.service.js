@@ -23,9 +23,9 @@ const LANG_NAMES = {
 function langName(code) { return LANG_NAMES[code] || code || "English"; }
 
 // Max characters of extracted text we'll pass to Claude in a single prompt.
-// Claude Sonnet handles 200K tokens; cap extraction to ~200K chars (~50K tokens)
-// for reliability and cost control. Truncate long docs with a clear marker.
-const MAX_EXTRACT_CHARS = 200_000;
+// ~150K chars keeps a prompt well under 100K tokens, where Haiku's long-prompt price
+// starts, and bounds the cost of one document. Truncate long docs with a clear marker.
+const MAX_EXTRACT_CHARS = 150_000;
 
 function truncateForModel(text) {
   if (!text) return "";
