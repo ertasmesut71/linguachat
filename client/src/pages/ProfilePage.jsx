@@ -44,23 +44,6 @@ export default function ProfilePage() {
   const [viewingAvatar, setViewingAvatar] = useState(false);
   const [avatarError, setAvatarError] = useState(null);
 
-  // Billing: start Stripe Checkout (api client adds the Bearer token from localStorage)
-  const [premiumLoading, setPremiumLoading] = useState(false);
-  const [premiumError, setPremiumError] = useState(null);
-  const handleGoPremium = async () => {
-    setPremiumLoading(true);
-    setPremiumError(null);
-    try {
-      const res = await api.post("/billing/create-checkout-session");
-      const url = res?.data?.url;
-      if (!url) throw new Error(t("profile.checkoutFailed"));
-      window.location.href = url;
-    } catch (err) {
-      setPremiumError(err?.message || t("profile.checkoutFailed"));
-      setPremiumLoading(false);
-    }
-  };
-
   const handleAvatarChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -713,14 +696,10 @@ export default function ProfilePage() {
             {user?.subscriptionStatus === "active" ? (
               <div style={{ fontSize: 13, color: "var(--green)" }}>{t("profile.plusActive")}</div>
             ) : (
-              <>
-                <button className="btn btn-primary" onClick={handleGoPremium} disabled={premiumLoading}>
-                  {premiumLoading ? <Spinner size="sm" /> : t("plus.upgrade")}
-                </button>
-                {premiumError && (
-                  <div style={{ marginTop: 8, fontSize: 12, color: "var(--red)" }}>{premiumError}</div>
-                )}
-              </>
+              // Purchase happens on the pricing page (monthly / yearly).
+              <button className="btn btn-primary" onClick={() => navigate("/pricing")}>
+                {t("pricing.seePlans")}
+              </button>
             )}
           </div>
 

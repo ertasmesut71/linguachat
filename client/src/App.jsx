@@ -16,6 +16,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import ErrorBoundary from "./components/ErrorBoundary";
 import Spinner from "./components/ui/Spinner";
 import KvkkPage from "./pages/KvkkPage";
+import PricingPage from "./pages/PricingPage";
 import { applyUserUiLang, useT } from "./i18n";
 import api from "./api/client";
 
@@ -85,6 +86,8 @@ function AppInner() {
         <Route path="/payment/success" element={<PaymentSuccess />} />
         <Route path="/payment/cancel" element={<PaymentCancel />} />
         <Route path="/kvkk" element={<KvkkPage />} />
+        {/* Public: no sign-in needed. */}
+        <Route path="/pricing" element={<PricingPage />} />
         <Route path="/*" element={<ProtectedRoute><AppLayout /></ProtectedRoute>} />
       </Routes>
       {toast && (

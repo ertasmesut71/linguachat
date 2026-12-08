@@ -6,7 +6,7 @@ const billingController = {
    */
   async createCheckoutSession(req, res, next) {
     try {
-      const session = await billingService.createCheckoutSession(req.userId, req.user?.email || null);
+      const session = await billingService.createCheckoutSession(req.userId, req.user?.email || null, req.body?.interval || "month");
       res.json({ status: "success", data: session });
     } catch (err) { next(err); }
   },

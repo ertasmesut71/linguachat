@@ -33,7 +33,7 @@ export default function PlusPromo({ onClose }) {
             </li>
           ))}
         </ul>
-        <button className="btn btn-primary btn-block" onClick={() => { onClose(); navigate("/profile"); }}>{t("plus.upgrade")}</button>
+        <button className="btn btn-primary btn-block" onClick={() => { onClose(); navigate("/pricing"); }}>{t("pricing.seePlans")}</button>
       </div>
     </div>
   );

@@ -271,6 +271,12 @@ export default function LoginPage() {
             {t("login.qrSignIn")}
           </Link>
         </div>
+
+        <div style={{ marginTop: 10, textAlign: "center", fontSize: 13 }}>
+          <Link to="/pricing" style={{ color: "var(--accent)", fontWeight: 500 }}>
+            {t("pricing.seePlans")} →
+          </Link>
+        </div>
       </div>
     </div>
   );

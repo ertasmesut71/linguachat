@@ -59,10 +59,10 @@ describe("Smart replies only on request (source-level)", () => {
     expect(chips).toContain("onClick={onRequest}");
   });
 
-  test("the promo names the plan Plus and links to the profile", () => {
+  test("the promo names the plan Plus and links to the pricing page", () => {
     const promo = read("components/PlusPromo.jsx");
     expect(promo).toContain("Interlisan Plus");
-    expect(promo).toContain('navigate("/profile")');
+    expect(promo).toContain('navigate("/pricing")');
     expect(promo).not.toMatch(/Premium/);
     expect(promo).not.toMatch(/api\./); // no request from the promo
   });

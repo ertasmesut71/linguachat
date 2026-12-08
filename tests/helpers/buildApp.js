@@ -1005,6 +1005,8 @@ function buildApp(opts = {}) {
   app.use("/api/push", pushRoutes);
   app.use("/api/users", apiLimiter, usersRoutes);
   app.use("/api/chats", apiLimiter, chatsRoutes);
+  // Before the bare "/api" mount (as in server/index.js): GET /api/usage/plans is public.
+  app.use("/api/usage", apiLimiter, require(path.resolve(__dirname, "../../server/modules/usage/usage.routes")));
   app.use("/api", apiLimiter, messagesRoutes);
   app.use("/api/translate", aiLimiter, translationRoutes);
   app.use("/api/voice", mediaReadLimiter, voiceRoutes);
@@ -1013,7 +1015,6 @@ function buildApp(opts = {}) {
   app.use("/api/contacts", apiLimiter, contactsRoutes);
   app.use("/api/admin", apiLimiter, adminRoutes);
   app.use("/api/ai", aiLimiter, aiRoutes);
-  app.use("/api/usage", apiLimiter, require(path.resolve(__dirname, "../../server/modules/usage/usage.routes")));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

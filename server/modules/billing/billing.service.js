@@ -1,6 +1,7 @@
 const Stripe = require("stripe");
 const store = require("../../db/store");
 const ApiError = require("../../utils/ApiError");
+const pricing = require("../../config/pricing");
 
 const BASE_URL    = process.env.CLIENT_URL || "https://linguachat-7pfh.onrender.com";
 const SUCCESS_URL = `${BASE_URL}/payment/success?session_id={CHECKOUT_SESSION_ID}`;
@@ -15,19 +16,37 @@ function getStripe() {
   return stripeClient;
 }
 
+const INTERVALS = ["month", "year"];
+
+/** Stripe price id for a plan and period (from config/pricing.js stripePriceEnv), or null. */
+function stripePriceFor(planId, interval) {
+  const plan = pricing.plans.find((p) => p.id === planId);
+  const envName = plan && !plan.comingSoon && plan.stripePriceEnv?.[interval];
+  return (envName && process.env[envName]) || null;
+}
+
+/** True only when real payment can be taken for this plan and period. */
+function checkoutAvailable(planId, interval) {
+  return process.env.BILLING_CHECKOUT_ENABLED === "true"
+    && !!process.env.STRIPE_SECRET_KEY
+    && !!stripePriceFor(planId, interval);
+}
+
 class BillingService {
   /**
-   * Start a Stripe Checkout session for the personal subscription.
+   * Start a Stripe Checkout session for the personal (Plus) subscription.
    * The userId is stored on the session and on the subscription so the
    * webhook can find the user again.
+   * @param {"month"|"year"} interval
    * @returns {{ id: string, url: string }}
    */
-  async createCheckoutSession(userId, email) {
-    if (!process.env.STRIPE_PRICE_PERSONAL) throw ApiError.unavailable("Billing is not configured");
+  async createCheckoutSession(userId, email, interval = "month") {
+    if (!INTERVALS.includes(interval)) throw ApiError.badRequest("Unknown billing period");
+    if (!checkoutAvailable("plus", interval)) throw ApiError.unavailable("Billing is not configured");
     const stripe = getStripe();
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
-      line_items: [{ price: process.env.STRIPE_PRICE_PERSONAL, quantity: 1 }],
+      line_items: [{ price: stripePriceFor("plus", interval), quantity: 1 }],
       success_url: SUCCESS_URL,
       cancel_url: CANCEL_URL,
       client_reference_id: userId,
@@ -99,3 +118,4 @@ class BillingService {
 }
 
 module.exports = new BillingService();
+module.exports.checkoutAvailable = checkoutAvailable;
