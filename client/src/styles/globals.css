@@ -780,6 +780,45 @@ a:hover {
   display: none;
 }
 
+/* Chat header on narrow phones (≤430px): the name stays on one line ("…"),
+   search and AI summary move into the "⋮" menu, the language button shows
+   only the flag, and every button is at least 44px. Wider screens unchanged. */
+.chat-header-more {
+  display: none;
+}
+@media (max-width: 430px) {
+  .chat-header {
+    gap: 4px !important;
+    padding: 8px 8px !important;
+  }
+  .chat-header > :not(.chat-header-info) {
+    flex-shrink: 0;
+  }
+  .chat-header-name,
+  .chat-header-status {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .chat-header-secondary {
+    display: none !important;
+  }
+  .chat-header-more {
+    display: block;
+  }
+  .chat-header-lang {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 0 8px !important;
+    font-size: 18px !important;
+  }
+  .chat-header-lang-globe,
+  .chat-header-lang-label {
+    display: none;
+  }
+}
+
 /* ─── Avatars ─── */
 .avatar-gradient-0 { background: linear-gradient(135deg, #6c5ce7, #a855f7); }
 .avatar-gradient-1 { background: linear-gradient(135deg, #e17055, #fdcb6e); }

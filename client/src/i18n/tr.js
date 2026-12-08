@@ -259,6 +259,7 @@ export default {
   "chat.aiSummary": "AI özeti",
   "chat.aiSummaryPlus": "AI özeti (Plus)",
   "chat.attach": "Ekle",
+  "chat.more": "Diğer",
   "chat.voiceCallTranslated": "Sesli arama (çevirili)",
   "chat.voiceCall": "Sesli arama",
   "chat.liveVoice": "Canlı ses",

@@ -259,6 +259,7 @@ export default {
   "chat.aiSummary": "AI Summary",
   "chat.aiSummaryPlus": "AI Summary (Plus)",
   "chat.attach": "Attach",
+  "chat.more": "More",
   "chat.voiceCallTranslated": "Voice call (translated)",
   "chat.voiceCall": "Voice call",
   "chat.liveVoice": "Live Voice",

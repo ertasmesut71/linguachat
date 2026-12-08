@@ -151,7 +151,7 @@ describe("Client: Saved Messages", () => {
   test("chat header: no call button and no translation language in Saved Messages; a settings button instead", () => {
     const view = read("client/src/components/chat/ChatView.jsx");
     expect(view).toMatch(/\{!isSelfChat && <button\s+onClick=\{\(\) => \(!isGroup \? startCall\(chat\.id\)/);
-    expect(view).toMatch(/\{isSelfChat \? <button onClick=\{\(\) => togglePanel\("settings"\)\}[^>]*><Settings size=\{15\} \/><\/button> : <div onClick=\{\(\) => togglePanel\("settings"\)\}/);
+    expect(view).toMatch(/\{isSelfChat \? <button onClick=\{\(\) => togglePanel\("settings"\)\}[^>]*><Settings size=\{15\} \/><\/button> : <div className="chat-header-lang" onClick=\{\(\) => togglePanel\("settings"\)\}/);
   });
 
   test("settings: translation language, auto-translate, bilingual view and disappearing messages hidden; remove says 'Remove from list'", () => {

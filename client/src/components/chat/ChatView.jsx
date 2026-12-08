@@ -15,7 +15,7 @@ import SearchPanel from "./SearchPanel";
 import SummaryPanel from "./SummaryPanel";
 import DocChatPanel from "./DocChatPanel";
 import PlusPromo, { useIsPlus } from "../PlusPromo";
-import { ArrowLeft, Globe, Phone, Search, Paperclip, Sparkles, Pin, Star, Trash2, X, ChevronDown, Lock, Settings } from "lucide-react";
+import { ArrowLeft, Globe, Phone, Search, Paperclip, Sparkles, Pin, Star, Trash2, X, ChevronDown, Lock, Settings, MoreVertical } from "lucide-react";
 import { useT } from "../../i18n";
 
 function fmtStatus(u, s, t) {
@@ -78,6 +78,7 @@ export default function ChatView({ onBack }) {
 
   const [showVoiceRec, setShowVoiceRec] = useState(false);
   const [showMedia, setShowMedia] = useState(false);
+  const [showMore, setShowMore] = useState(false); // "⋮" menu, narrow screens only
   const endRef = useRef(null);
   const prevCount = useRef(0);
 
@@ -91,6 +92,7 @@ export default function ChatView({ onBack }) {
     setRightPanel(null);
     setDocChatFile(null);
     setShowMedia(false);
+    setShowMore(false);
     setPinnedExpanded(false);
     setBulkResult(null);
     if (activeChatId) {
@@ -213,19 +215,20 @@ export default function ChatView({ onBack }) {
   return (
     <div style={{ display: "flex", height: "100%", minWidth: 0, flex: 1, ...themeStyle }}>
       <div style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
-        <div style={{ padding: "12px 16px", borderBottom: "1px solid var(--border)", background: "var(--bg-secondary)", display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
+        <div className="chat-header" style={{ padding: "12px 16px", borderBottom: "1px solid var(--border)", background: "var(--bg-secondary)", display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
           <button className="icon-btn chat-back-btn chat-touch-target" onClick={onBack} aria-label={t("lists.back")}><ArrowLeft size={18} /></button>
           {isSelfChat && <div style={{ width: 36, height: 36, borderRadius: 11, background: "linear-gradient(135deg, var(--accent), #7c3aed)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18 }}>📌</div>}
           {!isSelfChat && otherUser && <Avatar user={{ ...otherUser, status: otherStatus }} size={36} showStatus />}
           {isGroup && <div style={{ width: 36, height: 36, borderRadius: 11, background: "linear-gradient(135deg, var(--accent), #a855f7)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16 }}>👥</div>}
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 14, fontWeight: 600 }}>{chatName}</div>
-            <div style={{ fontSize: 11, color: "var(--text-secondary)", display: "flex", alignItems: "center", gap: 4 }}>
+          <div className="chat-header-info" style={{ flex: 1, minWidth: 0 }}>
+            <div className="chat-header-name" style={{ fontSize: 14, fontWeight: 600 }}>{chatName}</div>
+            <div className="chat-header-status" style={{ fontSize: 11, color: "var(--text-secondary)", display: "flex", alignItems: "center", gap: 4 }}>
               {typingNames.length > 0 ? <><span style={{ display: "inline-flex", gap: 2 }}>{[0,1,2].map(i => <span key={i} style={{ width:3,height:3,borderRadius:"50%",background:"var(--accent)",animation:`typingBounce 1.4s infinite ease-in-out`,animationDelay:`${i*.15}s` }}/>)}</span><span style={{ color: "var(--accent)" }}>{t("chat.isTyping", { name: typingNames[0] })}</span></> : isSelfChat ? t("chat.savedSubtitle") : isGroup ? t("chat.members", { count: chat.members?.length || 0 }) : otherStatus === "online" ? <><div style={{ width:5,height:5,borderRadius:"50%",background:"var(--green)",animation:"pulse 2s infinite" }} />{t("chat.online")}</> : fmtStatus(otherUser, otherStatus, t)}
             </div>
           </div>
-          <button onClick={() => togglePanel("search")} className={`icon-btn chat-touch-target${rightPanel === "search" ? " active" : ""}`} title={t("chat.search")}><Search size={15} /></button>
-          <button onClick={() => (isPlus ? togglePanel("summary") : setShowPlusPromo(true))} className={`icon-btn chat-touch-target${rightPanel === "summary" ? " active" : ""}`} title={isPlus ? t("chat.aiSummary") : t("chat.aiSummaryPlus")}>
+          {/* Narrow screens (≤430px): search and AI summary move into the "⋮" menu (see globals.css) */}
+          <button onClick={() => togglePanel("search")} className={`icon-btn chat-touch-target chat-header-secondary${rightPanel === "search" ? " active" : ""}`} title={t("chat.search")}><Search size={15} /></button>
+          <button onClick={() => (isPlus ? togglePanel("summary") : setShowPlusPromo(true))} className={`icon-btn chat-touch-target chat-header-secondary${rightPanel === "summary" ? " active" : ""}`} title={isPlus ? t("chat.aiSummary") : t("chat.aiSummaryPlus")}>
             {isPlus ? <Sparkles size={15} /> : (
               <span style={{ position: "relative", display: "inline-flex" }}>
                 <Sparkles size={15} />
@@ -242,9 +245,25 @@ export default function ChatView({ onBack }) {
             title={!isGroup ? t("chat.voiceCallTranslated") : t("chat.liveVoice")}
             aria-label={!isGroup ? t("chat.voiceCall") : t("chat.liveVoice")}
             style={{ background: "var(--green-soft)", color: "var(--green)" }}><Phone size={15} /></button>}
-          {isSelfChat ? <button onClick={() => togglePanel("settings")} className={`icon-btn chat-touch-target${rightPanel === "settings" ? " active" : ""}`} title={t("settings.title")} aria-label={t("settings.title")}><Settings size={15} /></button> : <div onClick={() => togglePanel("settings")} style={{ display: "flex", alignItems: "center", gap: 5, padding: "4px 10px", borderRadius: "var(--radius-full)", cursor: "pointer", fontSize: 11, fontWeight: 600, background: autoTr ? "var(--accent-soft)" : "var(--bg-tertiary)", border: `1px solid ${autoTr ? "var(--accent)" : "var(--border)"}`, color: autoTr ? "var(--accent)" : "var(--text-tertiary)" }}>
-            <Globe size={12} /> {rl?.flag} {rl && t.langName(rl.code)}
+          {isSelfChat ? <button onClick={() => togglePanel("settings")} className={`icon-btn chat-touch-target${rightPanel === "settings" ? " active" : ""}`} title={t("settings.title")} aria-label={t("settings.title")}><Settings size={15} /></button> : <div className="chat-header-lang" onClick={() => togglePanel("settings")} title={rl && t.langName(rl.code)} style={{ display: "flex", alignItems: "center", gap: 5, padding: "4px 10px", borderRadius: "var(--radius-full)", cursor: "pointer", fontSize: 11, fontWeight: 600, background: autoTr ? "var(--accent-soft)" : "var(--bg-tertiary)", border: `1px solid ${autoTr ? "var(--accent)" : "var(--border)"}`, color: autoTr ? "var(--accent)" : "var(--text-tertiary)" }}>
+            <Globe size={12} className="chat-header-lang-globe" /> {rl?.flag} <span className="chat-header-lang-label">{rl && t.langName(rl.code)}</span>
           </div>}
+          <div className="chat-header-more" style={{ position: "relative" }}>
+            <button onClick={() => setShowMore((v) => !v)} className={`icon-btn chat-touch-target${showMore ? " active" : ""}`} title={t("chat.more")} aria-label={t("chat.more")} aria-expanded={showMore}><MoreVertical size={16} /></button>
+            {showMore && <>
+              <div onClick={() => setShowMore(false)} style={{ position: "fixed", inset: 0, zIndex: 40 }} />
+              <div role="menu" style={{ position: "absolute", right: 0, top: "100%", marginTop: 4, zIndex: 41, minWidth: 180, padding: 4, background: "var(--surface-raised)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", boxShadow: "0 8px 24px rgba(0,0,0,0.3)" }}>
+                {[
+                  { key: "search", icon: <Search size={15} />, label: t("chat.search"), run: () => togglePanel("search") },
+                  { key: "summary", icon: isPlus ? <Sparkles size={15} /> : <Lock size={15} />, label: isPlus ? t("chat.aiSummary") : t("chat.aiSummaryPlus"), run: () => (isPlus ? togglePanel("summary") : setShowPlusPromo(true)) },
+                ].map((item) => (
+                  <button key={item.key} role="menuitem" onClick={() => { setShowMore(false); item.run(); }} style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", minHeight: 44, padding: "0 12px", background: "transparent", border: "none", borderRadius: "var(--radius-sm)", color: "var(--text-primary)", fontSize: 14, fontFamily: "var(--font-sans)", cursor: "pointer", textAlign: "left" }}>
+                    {item.icon}{item.label}
+                  </button>
+                ))}
+              </div>
+            </>}
+          </div>
         </div>
 
         {/* I — Pinned messages banner */}
