@@ -66,6 +66,7 @@ const AREAS = {
     "client/src/pages/PricingPage.jsx",
     "client/src/pages/TermsPage.jsx",
     "client/src/components/TermsGate.jsx",
+    "client/src/pages/AdminPage.jsx",
     "client/src/lib/push.js",
     "client/src/lib/deviceContacts.js",
     "client/src/store/authStore.js",

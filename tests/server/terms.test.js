@@ -277,6 +277,23 @@ describe("Server enforcement: 403 TERMS_REQUIRED until the current terms are acc
     expect(isTermsExempt("POST", "/api/users/me/profile")).toBe(false);
     expect(isTermsExempt("GET", "/api/auth/me/extra")).toBe(false);
   });
+
+  test("only the interface language may be saved before accepting; any other profile field is blocked", async () => {
+    const { auth, id } = await userWithTerms(null);
+    const lang = await request(app).patch("/api/users/me/profile").set(auth).send({ uiLang: "en" });
+    expect(lang.status).toBe(200);
+    expect(store._raw.users.get(id).uiLang).toBe("en");
+    for (const body of [{ uiLang: "tr", displayName: "X" }, { displayName: "X" }, { bio: "x" }, {}]) {
+      const res = await request(app).patch("/api/users/me/profile").set(auth).send(body);
+      expect([JSON.stringify(body), res.status, res.body.code]).toEqual([JSON.stringify(body), 403, "TERMS_REQUIRED"]);
+    }
+    expect(store._raw.users.get(id)).toMatchObject({ uiLang: "en", displayName: "Gate" });
+    expect(isTermsExempt("PATCH", "/api/users/me/profile", { uiLang: "en" })).toBe(true);
+    expect(isTermsExempt("PATCH", "/api/users/me/profile")).toBe(false);
+    expect(isTermsExempt("PATCH", "/api/users/me/profile", ["uiLang"])).toBe(false);
+    expect(isTermsExempt("PUT", "/api/users/me/profile", { uiLang: "en" })).toBe(false);
+    expect(isTermsExempt("PATCH", "/api/users/me/status", { uiLang: "en" })).toBe(false);
+  });
 });
 
 describe("Server enforcement: WebSocket", () => {

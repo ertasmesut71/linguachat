@@ -7,6 +7,7 @@ const { normalizePhone } = require("../../utils/phone");
 const { signAccessToken, signRefreshToken } = require("../../utils/jwt");
 const crypto = require("crypto");
 const { withTermsStatus } = require("../../utils/terms");
+const { assertAccountActive } = require("../../utils/accountStatus");
 
 // Cookie options for refresh token (httpOnly, secure in production)
 const REFRESH_COOKIE_OPTIONS = {
@@ -261,6 +262,7 @@ const authController = {
         if (!user) {
           return res.status(404).json({ status: "error", code: "NO_ACCOUNT_FOR_PHONE", message: "No account with this phone number" });
         }
+        assertAccountActive(user);
         const accessToken = signAccessToken({ id: user.id, role: user.role, tokenVersion: user.tokenVersion });
         const refreshToken = signRefreshToken({ id: user.id, tokenVersion: user.tokenVersion });
         const tokenHash = crypto.createHash("sha256").update(refreshToken).digest("hex");

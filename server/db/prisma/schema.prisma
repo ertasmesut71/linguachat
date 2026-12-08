@@ -71,6 +71,11 @@ model User {
   termsAcceptedAt DateTime? @map("terms_accepted_at") @db.Timestamptz()
   termsVersion    String?   @map("terms_version")
   deletedAt      DateTime? @map("deleted_at") @db.Timestamptz()
+  // Admin panel: suspended (until suspendedUntil; null = indefinite) or banned → 401 everywhere.
+  suspendedAt      DateTime? @map("suspended_at") @db.Timestamptz(6)
+  suspendedUntil   DateTime? @map("suspended_until") @db.Timestamptz(6)
+  suspensionReason String?   @map("suspension_reason") @db.VarChar(500)
+  bannedAt         DateTime? @map("banned_at") @db.Timestamptz(6)
   passwordChangedAt DateTime? @map("password_changed_at") @db.Timestamptz()
   tokenVersion   Int       @default(0) @map("token_version")
   lastSeenAt   DateTime   @default(now()) @map("last_seen_at") @db.Timestamptz()
@@ -497,4 +502,19 @@ model Call {
   @@index([chatId, startedAt(sort: Desc)], map: "idx_calls_chat")
   @@index([calleeId, startedAt(sort: Desc)], map: "idx_calls_callee")
   @@map("calls")
+}
+
+// Admin panel audit log: who did what to whom, when and why (never message content).
+model AdminAction {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  adminId      String   @map("admin_id") @db.Uuid
+  action       String   @db.VarChar(30)
+  targetUserId String?  @map("target_user_id") @db.Uuid
+  reason       String?  @db.VarChar(500)
+  details      Json?
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([createdAt(sort: Desc)], map: "idx_admin_actions_created")
+  @@index([targetUserId, createdAt(sort: Desc)], map: "idx_admin_actions_target")
+  @@map("admin_actions")
 }

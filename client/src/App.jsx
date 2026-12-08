@@ -18,6 +18,7 @@ import Spinner from "./components/ui/Spinner";
 import KvkkPage from "./pages/KvkkPage";
 import PricingPage from "./pages/PricingPage";
 import TermsPage from "./pages/TermsPage";
+import AdminPage from "./pages/AdminPage";
 import TermsGate from "./components/TermsGate";
 import { applyUserUiLang, useT } from "./i18n";
 import api, { TERMS_REQUIRED_EVENT } from "./api/client";
@@ -100,6 +101,7 @@ function AppInner() {
         {/* Signed out: ScanQRPage explains and offers sign-in (no silent redirect). */}
         <Route path="/scan" element={needsTerms ? <TermsGate /> : <ScanQRPage />} />
         <Route path="/profile" element={needsTerms ? <TermsGate /> : <ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+        <Route path="/admin" element={needsTerms ? <TermsGate /> : <ProtectedRoute>{user?.role === "admin" ? <AdminPage /> : <Navigate to="/" replace />}</ProtectedRoute>} />
         <Route path="/payment/success" element={<PaymentSuccess />} />
         <Route path="/payment/cancel" element={<PaymentCancel />} />
         <Route path="/kvkk" element={<KvkkPage />} />

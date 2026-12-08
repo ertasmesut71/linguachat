@@ -8,6 +8,7 @@ const { KVKK_VERSION } = require("../../utils/kvkk");
 const { TERMS_VERSION } = require("../../utils/terms");
 const otpService = require("../../utils/otp");
 const { closeUserSockets, isTokenRevoked } = require("../../utils/sessions");
+const { assertAccountActive } = require("../../utils/accountStatus");
 
 const SMS_RESET_PURPOSE = "reset_password";
 
@@ -134,6 +135,8 @@ class AuthService {
     }
 
     const user = await store.findUserById(userWithPassword.id);
+    // Only after the password is checked, so the status is not shown to anyone else.
+    assertAccountActive(user);
     const accessToken = signAccessToken({ id: user.id, role: user.role, tokenVersion: user.tokenVersion });
     const refreshToken = signRefreshToken({ id: user.id, tokenVersion: user.tokenVersion });
     await this._storeRefreshToken(user.id, refreshToken);
@@ -178,6 +181,7 @@ class AuthService {
     if (!user || user.deletedAt || isTokenRevoked(decoded, user)) {
       throw ApiError.unauthorized("User no longer exists");
     }
+    assertAccountActive(user);
 
     const accessToken = signAccessToken({ id: user.id, role: user.role, tokenVersion: user.tokenVersion });
     const refreshToken = signRefreshToken({ id: user.id, tokenVersion: user.tokenVersion });

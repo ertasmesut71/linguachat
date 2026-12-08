@@ -99,6 +99,8 @@ app.use("/api/voice", mediaReadLimiter, voiceRoutes);
 app.use("/api/media", mediaReadLimiter, mediaRoutes);
 app.use("/api/search", apiLimiter, searchRoutes);
 app.use("/api/contacts", apiLimiter, contactsRoutes);
+// Platform admin panel (role admin only, guarded per route) before the group-admin routes.
+app.use("/api/admin", apiLimiter, require("./modules/admin/platform.routes"));
 app.use("/api/admin", apiLimiter, adminRoutes);
 app.use("/api/ai", aiLimiter, aiRoutes);
 app.use("/api/usage", apiLimiter, usageRoutes);

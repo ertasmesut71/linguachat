@@ -42,6 +42,8 @@ function createMemoryStore() {
   const calls = new Map();               // id → call row
   const usageDaily = new Map();          // `${userId}|${day}|${metric}` → amount
   const apiSpend = new Map();            // `${day}|${provider}` → micro-USD
+  const apiSpendCalls = new Map();       // `${day}|${provider}` → number of calls
+  const adminActions = [];               // admin panel audit log, oldest first
   // Pack C: Custom Lists
   const chatLists = new Map();           // key: listId
   const chatListMembers = new Map();     // key: `${listId}:${chatId}`
@@ -78,6 +80,10 @@ function createMemoryStore() {
         // count as having accepted the current terms; pass termsVersion: null to opt out.
         termsVersion: data.termsVersion !== undefined ? data.termsVersion : require(path.resolve(__dirname, "../../server/utils/terms")).TERMS_VERSION,
         deletedAt: null,
+        suspendedAt: null,
+        suspendedUntil: null,
+        suspensionReason: null,
+        bannedAt: null,
         tokenVersion: 0,
         lastSeenAt: now,
         createdAt: now,
@@ -679,11 +685,53 @@ function createMemoryStore() {
     async addApiSpend(day, provider, microUsd) {
       const k = `${day}|${provider}`;
       apiSpend.set(k, (apiSpend.get(k) || 0) + Math.round(microUsd));
+      apiSpendCalls.set(k, (apiSpendCalls.get(k) || 0) + 1);
     },
     async getApiSpendMicroUsd(day) {
       let sum = 0;
       for (const [k, v] of apiSpend) if (k.startsWith(`${day}|`)) sum += v;
       return sum;
+    },
+    async listApiSpend(fromDay, toDay) {
+      const out = [];
+      for (const [k, microUsd] of apiSpend) {
+        const [day, provider] = k.split("|");
+        if (day >= fromDay && day <= toDay) out.push({ day, provider, microUsd, calls: apiSpendCalls.get(k) || 0 });
+      }
+      return out;
+    },
+
+    // ─── Admin panel (mirrors store.js) ───
+    async adminListUsers({ q, limit = 50, offset = 0 } = {}) {
+      const term = String(q || "").trim().toLowerCase();
+      const digits = term.replace(/[\s\-().]/g, "");
+      const all = [...users.values()]
+        .filter((u) => !term || u.displayName.toLowerCase().includes(term)
+          || (u.email || "").includes(term) || (u.phoneNumber || "").includes(digits))
+        .sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
+      return { users: all.slice(offset, offset + limit).map(sanitize), total: all.length };
+    },
+    async adminListUsage(userIds, fromDay, toDay) {
+      const out = [];
+      for (const [k, amount] of usageDaily) {
+        const [userId, day, metric] = k.split("|");
+        if (userIds.includes(userId) && day >= fromDay && day <= toDay) out.push({ userId, day, metric, amount });
+      }
+      return out;
+    },
+    async adminUpdateAccount(userId, data, { revokeSessions = false } = {}, audit) {
+      const u = users.get(userId);
+      if (!u) return null;
+      Object.assign(u, data, { updatedAt: new Date().toISOString() });
+      if (revokeSessions) {
+        u.tokenVersion = (u.tokenVersion || 0) + 1;
+        for (const t of refreshTokens.values()) if (t.userId === userId) t.revoked = true;
+      }
+      adminActions.push({ id: uuidv4(), reason: null, details: null, ...audit, targetUserId: userId, createdAt: new Date().toISOString() });
+      return sanitize(u);
+    },
+    async listAdminActions({ limit = 50 } = {}) {
+      return adminActions.slice().reverse().slice(0, limit).map((a) => ({ ...a }));
     },
 
     async countRecentSmsRateLimits(phoneHash, purpose, windowMs) {
@@ -946,7 +994,7 @@ function createMemoryStore() {
       return chatListMembers.delete(`${listId}:${chatId}`);
     },
 
-    _raw: { users, chats, chatMembers, messages, receipts, translations, refreshTokens, passwordResetTokens, pairingTokens, pushSubscriptions, blockedUsers, reports, otpCodes, smsRateLimits, mediaFiles, mediaFileLinks, calls, chatLists, chatListMembers, hiddenMessages, starredMessages },
+    _raw: { users, chats, chatMembers, messages, receipts, translations, refreshTokens, passwordResetTokens, pairingTokens, pushSubscriptions, blockedUsers, reports, otpCodes, smsRateLimits, mediaFiles, mediaFileLinks, calls, chatLists, chatListMembers, hiddenMessages, starredMessages, adminActions },
   };
 
   return store;
@@ -1017,6 +1065,7 @@ function buildApp(opts = {}) {
   app.use("/api/media", mediaReadLimiter, mediaRoutes);
   app.use("/api/search", apiLimiter, searchRoutes);
   app.use("/api/contacts", apiLimiter, contactsRoutes);
+  app.use("/api/admin", apiLimiter, require(path.resolve(__dirname, "../../server/modules/admin/platform.routes")));
   app.use("/api/admin", apiLimiter, adminRoutes);
   app.use("/api/ai", aiLimiter, aiRoutes);
 

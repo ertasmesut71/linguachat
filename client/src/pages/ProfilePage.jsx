@@ -703,6 +703,13 @@ export default function ProfilePage() {
             )}
           </div>
 
+          {/* Platform admin panel (role admin only; the server checks it again) */}
+          {user?.role === "admin" && (
+            <button className="btn btn-secondary btn-block" style={{ marginTop: 16 }} onClick={() => navigate("/admin")}>
+              {t("admin.open")}
+            </button>
+          )}
+
           {/* Account info */}
           <div
             style={{

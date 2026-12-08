@@ -1283,6 +1283,70 @@ const store = {
     return Number(r._sum.microUsd || 0);
   },
 
+  /** Rows { day, provider, microUsd, calls } for fromDay..toDay (inclusive). */
+  async listApiSpend(fromDay, toDay) {
+    const rows = await prisma.apiSpendDaily.findMany({
+      where: { day: { gte: new Date(`${fromDay}T00:00:00Z`), lte: new Date(`${toDay}T00:00:00Z`) } },
+    });
+    return rows.map((r) => ({ day: r.day.toISOString().slice(0, 10), provider: r.provider, microUsd: Number(r.microUsd), calls: r.calls }));
+  },
+
+  // ─────────────────────────────────────────────
+  // Admin panel (users and numbers only — never message content)
+  // ─────────────────────────────────────────────
+
+  /** Newest first. `q` matches name, e-mail or phone number (partial). */
+  async adminListUsers({ q, limit = 50, offset = 0 } = {}) {
+    const term = String(q || "").trim();
+    const where = term
+      ? { OR: [
+          { displayName: { contains: term, mode: "insensitive" } },
+          { email: { contains: term.toLowerCase(), mode: "insensitive" } },
+          { phoneNumber: { contains: term.replace(/[\s\-().]/g, "") } },
+        ] }
+      : {};
+    const [rows, total] = await Promise.all([
+      prisma.user.findMany({ where, orderBy: { createdAt: "desc" }, take: limit, skip: offset }),
+      prisma.user.count({ where }),
+    ]);
+    return { users: rows.map(sanitizeUser), total };
+  },
+
+  /** Usage rows { userId, day, metric, amount } of these users for fromDay..toDay. */
+  async adminListUsage(userIds, fromDay, toDay) {
+    if (!userIds.length) return [];
+    const rows = await prisma.usageDaily.findMany({
+      where: { userId: { in: userIds }, day: { gte: new Date(`${fromDay}T00:00:00Z`), lte: new Date(`${toDay}T00:00:00Z`) } },
+      select: { userId: true, day: true, metric: true, amount: true },
+    });
+    return rows.map((r) => ({ userId: r.userId, day: r.day.toISOString().slice(0, 10), metric: r.metric, amount: r.amount }));
+  },
+
+  /**
+   * One admin action in ONE transaction: change the user's account fields, and with
+   * `revokeSessions` also token_version + 1 and every refresh token revoked; then the
+   * audit row. @returns the sanitized user, or null when the user does not exist.
+   */
+  async adminUpdateAccount(userId, data, { revokeSessions = false } = {}, audit) {
+    return prisma.$transaction(async (tx) => {
+      const exists = await tx.user.findUnique({ where: { id: userId }, select: { id: true } });
+      if (!exists) return null;
+      const user = await tx.user.update({
+        where: { id: userId },
+        data: revokeSessions ? { ...data, tokenVersion: { increment: 1 } } : data,
+      });
+      if (revokeSessions) await tx.refreshToken.updateMany({ where: { userId }, data: { revoked: true } });
+      await tx.adminAction.create({ data: { ...audit, targetUserId: userId } });
+      return sanitizeUser(user);
+    });
+  },
+
+  /** Latest admin actions (audit log), newest first. */
+  async listAdminActions({ limit = 50 } = {}) {
+    const rows = await prisma.adminAction.findMany({ orderBy: { createdAt: "desc" }, take: limit });
+    return rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }));
+  },
+
   // ─────────────────────────────────────────────
   // Contacts — bulk phone matching
   // ─────────────────────────────────────────────

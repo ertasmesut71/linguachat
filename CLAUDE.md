@@ -19,7 +19,7 @@ Express + Prisma + React. PostgreSQL (Render). Stripe ödeme entegrasyonu.
 - Her migration önce yerel Docker DB'de, açıkça yazılmış yerel adresle denenir
 - Klasörleri toptan silme (rm -rf / Remove-Item -Recurse yok); sadece bu oturumda oluşturulan dosyaları tek tek sil
 - Mevcut kullanıcı, sohbet ve mesaj verisi silinemez
-- Hesap askıya alma (admin paneli) eklenince askıya alınan hesap server/middleware/authenticate.js'te 401 dönmeli. İstemci (authStore.initialize) oturumu sadece 401'de kapatır; 403, 429, 5xx ve ağ hatasında oturum açık kalır ve tekrar dener
+- Hesap askıya alma (admin paneli, eklendi): askıya alınan hesap server/middleware/authenticate.js'te 401 dönmeli; engellenen hesap da (ACCOUNT_SUSPENDED / ACCOUNT_BANNED, server/utils/accountStatus.js; giriş, yenileme, SMS girişi, eşleştirme ve socket 4003 de aynı). Panel /admin (users.role = admin; yetki: node server/scripts/set-admin.js <telefon veya e-posta>), her işlem admin_actions tablosuna yazılır, yönetici mesaj içeriği görmez. İstemci (authStore.initialize) oturumu sadece 401'de kapatır; 403, 429, 5xx ve ağ hatasında oturum açık kalır ve tekrar dener
 
 ## ASLA
 - .env dosyalarının içeriğini yazdırma (değişken adları okunabilir, değerler hayır)

@@ -30,9 +30,17 @@ const TERMS_EXEMPT = new Set([
   "POST /api/users/me/delete",
 ]);
 
-function isTermsExempt(method, url) {
+function isTermsExempt(method, url, body) {
   const path = String(url || "").split("?")[0].replace(/\/+$/, "");
-  return TERMS_EXEMPT.has(`${String(method).toUpperCase()} ${path}`);
+  const key = `${String(method).toUpperCase()} ${path}`;
+  if (TERMS_EXEMPT.has(key)) return true;
+  // The acceptance screen saves the chosen interface language: a profile update
+  // whose body is exactly { uiLang } passes; any other profile field does not.
+  if (key === "PATCH /api/users/me/profile") {
+    return !!body && typeof body === "object" && !Array.isArray(body)
+      && Object.keys(body).length === 1 && Object.keys(body)[0] === "uiLang";
+  }
+  return false;
 }
 
 // Socket close code when the current terms are not accepted (not a sign-out).

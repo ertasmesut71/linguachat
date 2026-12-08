@@ -3,6 +3,7 @@ const store = require("../../db/store");
 const ApiError = require("../../utils/ApiError");
 const { signAccessToken, signRefreshToken } = require("../../utils/jwt");
 const { withTermsStatus } = require("../../utils/terms");
+const { assertAccountActive } = require("../../utils/accountStatus");
 
 // 5-minute TTL — long enough for the user to scan and approve, short enough to
 // limit the window for stolen-code abuse.
@@ -143,6 +144,7 @@ class PairingService {
       if (!user || user.deletedAt) {
         throw ApiError.badRequest("Approving user no longer exists");
       }
+      assertAccountActive(user);
 
       // Mint a fresh access + refresh token pair for the desktop session.
       const accessToken = signAccessToken({ id: user.id, role: user.role, tokenVersion: user.tokenVersion });

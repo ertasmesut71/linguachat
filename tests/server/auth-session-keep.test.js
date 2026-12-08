@@ -81,12 +81,23 @@ describe("Server: which answers mean the session is over", () => {
     expect((await request(app).get("/api/auth/me").set(auth(fresh))).status).toBe(401);
   });
 
-  test("there is no separate suspended-account answer (no such account state exists)", () => {
-    const schema = read("server/db/prisma/schema.prisma");
-    expect(schema).not.toMatch(/suspend/i);
+  test("a suspended or banned account is a 401 (session over), never a 403", async () => {
+    const { app, store } = buildApp();
+    const reg = await request(app).post("/api/auth/register")
+      .send({ email: "keep2@t.io", password: "verysecure123", displayName: "Elif", kvkkAccepted: true, termsAccepted: true, ageConfirmed: true });
+    const { accessToken: token, user: { id } } = reg.body.data;
+    store._raw.users.get(id).suspendedAt = new Date().toISOString();
+    const s = await request(app).get("/api/auth/me").set(auth(token));
+    expect([s.status, s.body.code]).toEqual([401, "ACCOUNT_SUSPENDED"]);
+    Object.assign(store._raw.users.get(id), { suspendedAt: null, bannedAt: new Date().toISOString() });
+    const b = await request(app).get("/api/auth/me").set(auth(token));
+    expect([b.status, b.body.code]).toEqual([401, "ACCOUNT_BANNED"]);
+
+    // The check sits in authenticate and throws ApiError.unauthorized (utils/accountStatus.js).
     const authenticate = read("server/middleware/authenticate.js");
     const body = authenticate.slice(authenticate.indexOf("async function authenticate"), authenticate.indexOf("async function optionalAuth"));
-    expect(body).not.toMatch(/suspend/i);
+    expect(body).toMatch(/assertAccountActive\(user\)/);
+    expect(read("server/utils/accountStatus.js")).toMatch(/throw ApiError\.unauthorized\(BLOCK_MESSAGES\[code\]\)\.withCode\(code\)/);
     // The only non-401 answer is the Terms of Use gate (403 TERMS_REQUIRED, session kept).
     const forbidden = body.match(/ApiError\.forbidden\([^)]*\)(\.withCode\("[A-Z_]+"\))?/g) || [];
     expect(forbidden).toEqual(['ApiError.forbidden("Accept the current Terms of Use to continue").withCode("TERMS_REQUIRED")']);

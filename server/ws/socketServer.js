@@ -3,6 +3,7 @@ const crypto = require("crypto");
 const { verifyToken } = require("../utils/jwt");
 const { isTokenRevoked, WS_CLOSE_SESSION_REVOKED } = require("../utils/sessions");
 const { termsRequired, WS_CLOSE_TERMS_REQUIRED } = require("../utils/terms");
+const { accountBlockCode, WS_CLOSE_ACCOUNT_BLOCKED } = require("../utils/accountStatus");
 const { sanitizeText } = require("../utils/sanitize");
 const store = require("../db/store");
 const { publicUser } = require("../utils/publicUser");
@@ -74,6 +75,8 @@ function createSocketServer(httpServer) {
     const user = await store.findUserById(userId);
     if (!user) { ws.close(4001, "User not found"); return; }
     if (user.deletedAt) { ws.close(4003, "Account deleted"); return; }
+    const blocked = accountBlockCode(user);
+    if (blocked) { ws.close(WS_CLOSE_ACCOUNT_BLOCKED, blocked); return; }
     if (isTokenRevoked(decoded, user)) { ws.close(WS_CLOSE_SESSION_REVOKED, "Session revoked"); return; }
     // Current Terms of Use not accepted: no realtime until they are (403-like; the
     // client keeps the session and shows the acceptance screen, no reconnect loop).
