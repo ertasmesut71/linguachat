@@ -40,6 +40,8 @@ function createMemoryStore() {
   const mediaFiles = new Map();          // fileId → { fileId, kind, uploadedBy, purpose, createdAt }
   const mediaFileLinks = [];             // { fileId, messageId, chatId, createdAt }
   const calls = new Map();               // id → call row
+  const usageDaily = new Map();          // `${userId}|${day}|${metric}` → amount
+  const apiSpend = new Map();            // `${day}|${provider}` → micro-USD
   // Pack C: Custom Lists
   const chatLists = new Map();           // key: listId
   const chatListMembers = new Map();     // key: `${listId}:${chatId}`
@@ -658,6 +660,28 @@ function createMemoryStore() {
     },
 
     // ─── SMS rate limit (hashed numbers only) ───
+    async addUsage(userId, day, metric, amount) {
+      const k = `${userId}|${day}|${metric}`;
+      usageDaily.set(k, (usageDaily.get(k) || 0) + Math.round(amount));
+    },
+    async listUsage(userId, fromDay, toDay) {
+      const out = [];
+      for (const [k, amount] of usageDaily) {
+        const [uid, day, metric] = k.split("|");
+        if (uid === userId && day >= fromDay && day <= toDay) out.push({ day, metric, amount });
+      }
+      return out;
+    },
+    async addApiSpend(day, provider, microUsd) {
+      const k = `${day}|${provider}`;
+      apiSpend.set(k, (apiSpend.get(k) || 0) + Math.round(microUsd));
+    },
+    async getApiSpendMicroUsd(day) {
+      let sum = 0;
+      for (const [k, v] of apiSpend) if (k.startsWith(`${day}|`)) sum += v;
+      return sum;
+    },
+
     async countRecentSmsRateLimits(phoneHash, purpose, windowMs) {
       const since = Date.now() - windowMs;
       return smsRateLimits.filter((r) => r.phoneHash === phoneHash && r.purpose === purpose && r.createdAt.getTime() > since).length;
@@ -989,6 +1013,7 @@ function buildApp(opts = {}) {
   app.use("/api/contacts", apiLimiter, contactsRoutes);
   app.use("/api/admin", apiLimiter, adminRoutes);
   app.use("/api/ai", aiLimiter, aiRoutes);
+  app.use("/api/usage", apiLimiter, require(path.resolve(__dirname, "../../server/modules/usage/usage.routes")));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

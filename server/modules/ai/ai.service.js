@@ -2,7 +2,28 @@ const config = require("../../config");
 const store = require("../../db/store");
 const documentsService = require("./documents.service");
 const ApiError = require("../../utils/ApiError");
-const { callClaude, toApiError } = require("../../utils/claude");
+const { callClaude, toApiError, outputBudget } = require("../../utils/claude");
+
+// Input limits (cost): smart replies read each message up to 500 characters; summary
+// and tasks read the newest messages up to 30,000 characters in total.
+const SMART_REPLY_MSG_CHARS = 500;
+const CHAT_CONTEXT_CHARS = 30_000;
+
+/** The newest lines whose total length fits in maxChars, oldest first. */
+function newestLines(lines, maxChars = CHAT_CONTEXT_CHARS) {
+  const out = [];
+  let total = 0;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const len = lines[i].length + 1;
+    if (total + len > maxChars) {
+      if (!out.length) out.unshift(lines[i].slice(0, maxChars)); // a single line longer than the limit
+      break;
+    }
+    total += len;
+    out.unshift(lines[i]);
+  }
+  return out;
+}
 
 class AiService {
   /**
@@ -20,7 +41,7 @@ class AiService {
     const context = [];
     for (const msg of messages) {
       const sender = await store.findUserById(msg.senderId);
-      context.push(`${sender?.displayName || "Unknown"}: ${msg.content}`);
+      context.push(`${sender?.displayName || "Unknown"}: ${String(msg.content || "").slice(0, SMART_REPLY_MSG_CHARS)}`);
     }
 
     const prompt = `Given this chat conversation:\n${context.join("\n")}\n\nGenerate exactly ${count} short, natural reply suggestions that "${user?.displayName}" might send next. Write them in ${this._langName(userLang)}. Return ONLY a JSON array of ${count} strings. No markdown, no explanation. Example: ["reply1","reply2","reply3"]`;
@@ -32,7 +53,7 @@ class AiService {
     // Routine and frequent: low effort. With a key, never fall back to canned replies.
     let text;
     try {
-      text = await this._callClaude(prompt, 1024, { effort: "low", label: "smart-replies" });
+      text = await this._callClaude(prompt, 300, { effort: "low", label: "smart-replies" });
     } catch (err) {
       throw toApiError(err, "Smart replies");
     }
@@ -68,14 +89,14 @@ class AiService {
       lines.push(`${sender?.displayName || "Unknown"}${type}: ${msg.content}`);
     }
 
-    const prompt = `Summarize this chat conversation in ${this._langName(userLang)}. Write 3-5 concise bullet points covering the key topics, decisions, and action items. Be specific, not generic.\n\nConversation:\n${lines.join("\n")}`;
+    const prompt = `Summarize this chat conversation in ${this._langName(userLang)}. Write 3-5 concise bullet points covering the key topics, decisions, and action items. Be specific, not generic.\n\nConversation:\n${newestLines(lines).join("\n")}`;
 
     if (!config.anthropic.apiKey) {
       return `• ${messages.length} messages exchanged between participants\n• Topics discussed include the content of the conversation\n• [Set ANTHROPIC_API_KEY for real AI summaries]`;
     }
 
     try {
-      return await this._callClaude(prompt, 3000, { label: "chat-summary" });
+      return await this._callClaude(prompt, 800, { label: "chat-summary" }); // 3-5 bullet points
     } catch (err) {
       throw toApiError(err, "Summary");
     }
@@ -107,7 +128,7 @@ class AiService {
     }
 
     try {
-      return await this._callClaude(prompt, 2000, { label: "rewrite" });
+      return await this._callClaude(prompt, outputBudget(text), { label: "rewrite" }); // about as long as the input
     } catch (err) {
       throw toApiError(err, "Rewrite");
     }
@@ -127,7 +148,7 @@ class AiService {
 
     let corrected;
     try {
-      corrected = await this._callClaude(prompt, 2000, { effort: "low", label: "grammar" });
+      corrected = await this._callClaude(prompt, outputBudget(text), { effort: "low", label: "grammar" });
     } catch (err) {
       throw toApiError(err, "Grammar check");
     }
@@ -158,7 +179,7 @@ class AiService {
       lines.push(`${sender?.displayName || "Unknown"}: ${msg.content}`);
     }
 
-    return documentsService.extractTasksFromText(lines.join("\n"), userLang);
+    return documentsService.extractTasksFromText(newestLines(lines).join("\n"), userLang);
   }
 
   // ─── Internal ───
@@ -187,3 +208,4 @@ class AiService {
 }
 
 module.exports = new AiService();
+module.exports.newestLines = newestLines;

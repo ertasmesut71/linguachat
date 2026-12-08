@@ -1238,6 +1238,50 @@ const store = {
   },
 
   // ─────────────────────────────────────────────
+  // Usage quotas and daily API spend (numbers only). Days are "YYYY-MM-DD"
+  // Turkey dates. Increments are atomic (INSERT … ON CONFLICT … + amount).
+  // ─────────────────────────────────────────────
+
+  async addUsage(userId, day, metric, amount) {
+    await prisma.$executeRawUnsafe(
+      `INSERT INTO "usage_daily" ("user_id", "day", "metric", "amount", "updated_at")
+       VALUES ($1::uuid, $2::date, $3, $4, now())
+       ON CONFLICT ("user_id", "day", "metric")
+       DO UPDATE SET "amount" = "usage_daily"."amount" + EXCLUDED."amount", "updated_at" = now()`,
+      userId, day, metric, Math.round(amount),
+    );
+  },
+
+  /** Rows { day: "YYYY-MM-DD", metric, amount } for fromDay..toDay (inclusive). */
+  async listUsage(userId, fromDay, toDay) {
+    const rows = await prisma.usageDaily.findMany({
+      where: { userId, day: { gte: new Date(`${fromDay}T00:00:00Z`), lte: new Date(`${toDay}T00:00:00Z`) } },
+      select: { day: true, metric: true, amount: true },
+    });
+    return rows.map((r) => ({ day: r.day.toISOString().slice(0, 10), metric: r.metric, amount: r.amount }));
+  },
+
+  async addApiSpend(day, provider, microUsd) {
+    await prisma.$executeRawUnsafe(
+      `INSERT INTO "api_spend_daily" ("day", "provider", "micro_usd", "calls", "updated_at")
+       VALUES ($1::date, $2, $3, 1, now())
+       ON CONFLICT ("day", "provider")
+       DO UPDATE SET "micro_usd" = "api_spend_daily"."micro_usd" + EXCLUDED."micro_usd",
+                     "calls" = "api_spend_daily"."calls" + 1, "updated_at" = now()`,
+      day, provider, Math.round(microUsd),
+    );
+  },
+
+  /** Total micro-USD spent on `day` across providers. */
+  async getApiSpendMicroUsd(day) {
+    const r = await prisma.apiSpendDaily.aggregate({
+      where: { day: new Date(`${day}T00:00:00Z`) },
+      _sum: { microUsd: true },
+    });
+    return Number(r._sum.microUsd || 0);
+  },
+
+  // ─────────────────────────────────────────────
   // Contacts — bulk phone matching
   // ─────────────────────────────────────────────
 

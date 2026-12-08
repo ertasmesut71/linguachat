@@ -7,6 +7,29 @@ import { t } from "../i18n";
 const EXPIRY_CHECK_MS = 1000;
 let expiryTimer = null;
 
+/**
+ * Tell the sender why their message went untranslated (allowance used up, or paused
+ * for today), or that they crossed 80% of an allowance. Server: usage.quotaNotice().
+ */
+export function notifyQuota(quota) {
+  const toast = typeof window !== "undefined" && window.__linguachat_toast;
+  if (!toast || !quota) return;
+  if (quota.code) {
+    const key = quota.code === "DAILY_BUDGET_REACHED" ? "quota.paused"
+      : quota.metric === "voiceSeconds" ? "quota.voiceUsedUp" : "quota.translationUsedUp";
+    toast(t(key), "info");
+  } else if (quota.warning) {
+    const w = quota.warning;
+    const asMinutes = (n) => (w.metric === "voiceSeconds" ? Math.ceil(n / 60) : n);
+    toast(t("quota.warning", {
+      what: t(`usage.${w.metric}`),
+      used: asMinutes(w.used),
+      limit: asMinutes(w.limit),
+      period: t(w.period === "day" ? "usage.today" : "usage.thisMonth"),
+    }), "info");
+  }
+}
+
 export const useChatStore = create((set, get) => ({
   chats: [],
   archivedChats: [],
@@ -84,7 +107,8 @@ export const useChatStore = create((set, get) => ({
       }
     });
 
-    socket.on("message:sent", ({ message, tempId, translations }) => {
+    socket.on("message:sent", ({ message, tempId, translations, quota }) => {
+      if (quota) notifyQuota(quota);
       set((s) => {
         const cid = message.chatId;
         const ex = s.messages[cid] || [];

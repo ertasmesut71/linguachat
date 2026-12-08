@@ -80,7 +80,7 @@ const voiceController = {
       const { audioId, lang } = req.body;
       if (!audioId) throw ApiError.badRequest("audioId required");
       await assertCanReadFile(audioId, req.userId, "audio");
-      const result = await voiceService.transcribe(audioId, lang || "en");
+      const result = await voiceService.transcribe(audioId, lang || "en", req.userId); // the requester pays
       res.json({ status: "success", data: result });
     } catch (err) {
       next(err);

@@ -134,11 +134,11 @@ describe("Claude response reading", () => {
 
   // ─── Services ───
 
-  test("translation: low effort, 4096 tokens, reads text after thinking", async () => {
+  test("translation: low effort, max_tokens from the input length, reads text after thinking", async () => {
     const { translation } = load();
     fetchMock.mockImplementation(() => reply([thinking, text("Merhaba")]));
     await expect(translation.translate("Hello", "en", "tr")).resolves.toMatchObject({ translatedText: "Merhaba" });
-    expect(bodyOf()).toMatchObject({ model: "claude-haiku-5-5", max_tokens: 4096, output_config: { effort: "low" } });
+    expect(bodyOf()).toMatchObject({ model: "claude-haiku-5-5", max_tokens: 109, output_config: { effort: "low" } }); // "Hello": 3 est. tokens × 3 + 100
   });
 
   describe("ai.service", () => {
@@ -193,13 +193,13 @@ describe("Claude response reading", () => {
         : { buffer: Buffer.from("Meeting on 5 May. Budget 300 TL."), contentType: "text/plain", metadata: { originalName: "notes.txt" } }),
     };
 
-    test("summary: real text after thinking (no mock), 6000 tokens", async () => {
+    test("summary: real text after thinking (no mock), 1500 tokens", async () => {
       const { docs } = load("claude-haiku-5-5", { media });
       fetchMock.mockImplementation(() => reply([thinking, text("Toplantı 5 Mayıs'ta.")]));
       const r = await docs.summarizeFile("doc", "tr");
       expect(r.summary).toBe("Toplantı 5 Mayıs'ta.");
       expect(r.summary).not.toMatch(/Mock summary/);
-      expect(bodyOf().max_tokens).toBe(6000);
+      expect(bodyOf().max_tokens).toBe(1500);
     });
 
     test("summary: thinking only + max_tokens → 503 with a clear message, not the mock", async () => {

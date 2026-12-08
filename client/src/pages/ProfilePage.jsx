@@ -8,6 +8,7 @@ import LanguageSelect from "../components/ui/LanguageSelect";
 import Avatar from "../components/ui/Avatar";
 import Spinner from "../components/ui/Spinner";
 import ImageViewer from "../components/ui/ImageViewer";
+import UsageMeter from "../components/UsageMeter";
 import { ArrowLeft, Check, Globe, Shield, Bell, Camera, Trash2 } from "lucide-react";
 import { isPushSupported, getExistingSubscription, subscribeToPush, unsubscribeFromPush, fetchVapidPublicKey } from "../lib/push";
 import api, { mediaUrl, clearTokens, setAccessToken } from "../api/client";
@@ -692,6 +693,9 @@ export default function ProfilePage() {
               )}
             </div>
           )}
+
+          {/* Remaining allowances (today + this month) */}
+          <UsageMeter />
 
           {/* Plus (Stripe billing) */}
           <div

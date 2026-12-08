@@ -5,7 +5,9 @@
  * 24 KB per allowed second (192 kbps, above what browsers record voice at) plus 64 KB
  * for container headers. A longer recording cannot pass by sending a small duration.
  */
-const VOICE_MAX_SECONDS = { free: 60, plus: 120 };
+const { plans } = require("../config/quotas");
+
+const VOICE_MAX_SECONDS = { free: plans.free.voiceMaxSecondsPerMessage, plus: plans.plus.voiceMaxSecondsPerMessage };
 const BYTES_PER_SECOND = 24 * 1024;
 const HEADER_BYTES = 64 * 1024;
 const DURATION_SLACK_SECONDS = 2; // the client timer rounds; allow a little over

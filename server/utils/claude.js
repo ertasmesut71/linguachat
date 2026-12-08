@@ -41,6 +41,22 @@ function acceptsThinkingDisabled(model) {
   return /^claude-(haiku-5-5|opus-5|sonnet-5|opus-4-[5-8]|sonnet-4-[56]|haiku-4-5)(?:$|-\d{8}$)/.test(String(model || ""));
 }
 
+/**
+ * Rough, generous token count for a text before sending it: one token per CJK, kana,
+ * hangul or Thai character, one per 2 characters of anything else (real counts are
+ * lower for Latin scripts). Used only to size max_tokens, never for billing.
+ */
+function estimateTokens(text) {
+  const s = String(text || "");
+  const dense = (s.match(/[฀-๿぀-ヿ㐀-鿿가-힯豈-﫿]/g) || []).length;
+  return dense + Math.ceil((s.length - dense) / 2);
+}
+
+/** max_tokens tied to the input: estimated tokens × factor + base, at most cap. */
+function outputBudget(text, { factor = 3, base = 100, cap = 4096 } = {}) {
+  return Math.min(cap, Math.ceil(estimateTokens(text) * factor) + base);
+}
+
 function textOf(data) {
   return (Array.isArray(data?.content) ? data.content : [])
     .filter((b) => b && b.type === "text" && typeof b.text === "string")
@@ -119,6 +135,9 @@ async function callClaude({ content, maxTokens, effort, label }) {
   const data = await resp.json();
   // Every answered call is billed (refusals and empty answers too), so log it before the checks.
   console.log(usageLine(label, model, data));
+  // Today's API spend for the emergency brake (config/quotas.js). Never blocks the answer.
+  const cost = estimateCostUsd(model, data?.usage);
+  if (cost) require("../modules/usage/usage.service").recordSpend("anthropic", cost).catch(() => {});
   const text = textOf(data);
   if (data?.stop_reason === "refusal") {
     console.warn(describe(label, data, ` category=${data?.stop_details?.category ?? "none"}`));
@@ -142,4 +161,4 @@ function toApiError(err, what) {
   return ApiError.unavailable(`${what}: the AI service is unavailable right now. Please try again.`);
 }
 
-module.exports = { callClaude, toApiError, textOf, supportsEffort, acceptsThinkingDisabled, ClaudeError, estimateCostUsd, usageLine };
+module.exports = { callClaude, toApiError, textOf, supportsEffort, acceptsThinkingDisabled, ClaudeError, estimateCostUsd, usageLine, estimateTokens, outputBudget };

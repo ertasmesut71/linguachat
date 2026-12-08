@@ -50,27 +50,27 @@ const WITH_THINKING = ARGS.includes("--with-thinking");
 
 const LANG_NAMES = { en: "English", tr: "Turkish", ja: "Japanese" };
 
-// translation.service.js _claudeTranslate — maxTokens 4096
+// translation.service.js _claudeTranslate — maxTokens outputBudget(text, { cap: 8192 })
 const translatePrompt = (text, sourceLang, targetLang) =>
   `Translate from ${LANG_NAMES[sourceLang]} to ${LANG_NAMES[targetLang]}. Return ONLY the translated text, nothing else. Preserve tone, formality, and emoji.\n\n${text}`;
 
-// ai.service.js getSmartReplies — maxTokens 1024
+// ai.service.js getSmartReplies — maxTokens 300 (each message up to 500 chars)
 const smartRepliesPrompt = (context, userName, lang) =>
   `Given this chat conversation:\n${context.join("\n")}\n\nGenerate exactly 3 short, natural reply suggestions that "${userName}" might send next. Write them in ${LANG_NAMES[lang]}. Return ONLY a JSON array of 3 strings. No markdown, no explanation. Example: ["reply1","reply2","reply3"]`;
 
-// ai.service.js fixGrammar — maxTokens 2000
+// ai.service.js fixGrammar — maxTokens outputBudget(text)
 const grammarPrompt = (text, lang) =>
   `Fix any grammar, spelling, or punctuation errors in this ${LANG_NAMES[lang]} text. If the text is already correct, return it unchanged. Return ONLY the corrected text, nothing else. Do not add explanations.\n\nText: "${text}"`;
 
-// ai.service.js rewriteTone ("formal") — maxTokens 2000
+// ai.service.js rewriteTone ("formal") — maxTokens outputBudget(text)
 const rewritePrompt = (text, lang) =>
   `Rewrite this message in a formal and professional, suitable for business communication tone in ${LANG_NAMES[lang]}. Return ONLY the rewritten text, nothing else.\n\nOriginal: "${text}"`;
 
-// ai.service.js summarizeChat (last 50 messages) — maxTokens 3000
+// ai.service.js summarizeChat (last 50 messages, newest 30,000 chars) — maxTokens 800
 const chatSummaryPrompt = (lines, lang) =>
   `Summarize this chat conversation in ${LANG_NAMES[lang]}. Write 3-5 concise bullet points covering the key topics, decisions, and action items. Be specific, not generic.\n\nConversation:\n${lines.join("\n")}`;
 
-// documents.service.js extractTasksFromText (chat tasks: last 60 messages) — maxTokens 4000
+// documents.service.js extractTasksFromText (chat tasks: last 60 messages, newest 30,000 chars) — maxTokens 1500
 const tasksPrompt = (text, lang) => `Extract a list of action items (tasks, to-dos, follow-ups) from the text below.
 
 Return ONLY a JSON array. Each element must have:
@@ -86,7 +86,7 @@ Do NOT include explanations, preamble, or markdown. JSON only.
 Text:
 ${text}`;
 
-// documents.service.js summarizeFile — maxTokens 6000
+// documents.service.js summarizeFile — maxTokens 1500
 const docSummaryPrompt = (body, lang) => `You are summarizing a document for a chat user.
 
 Write a concise summary in ${LANG_NAMES[lang]}. Structure:
@@ -100,7 +100,7 @@ Be specific, not generic. Quote important numbers/dates/names verbatim. Do not i
 Document contents:
 ${body}`;
 
-// documents.service.js askFile — maxTokens 4000
+// documents.service.js askFile — maxTokens 1000
 const docAskPrompt = (body, question, lang) => `You are answering questions about a document on behalf of a chat user.
 
 RULES:
@@ -115,7 +115,7 @@ ${body}
 User's question:
 ${question}`;
 
-// documents.service.js ocrImage — maxTokens 6000
+// documents.service.js ocrImage — maxTokens 4000
 const ocrPrompt = (lang) => `Extract ALL visible text from this image exactly as it appears, preserving line breaks where meaningful.
 
 Then, on a new section after a line of three dashes (---), translate the extracted text into ${LANG_NAMES[lang]}. If the original text is already in ${LANG_NAMES[lang]}, write "(already in ${LANG_NAMES[lang]})" in the translation section.
@@ -206,6 +206,17 @@ function samplePagePng() {
 
 // ─── Claude ───
 
+// Same as utils/claude.js estimateTokens / outputBudget (checked by the tests).
+function estimateTokens(text) {
+  const s = String(text || "");
+  const dense = (s.match(/[\u0E00-\u0E7F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF]/g) || []).length;
+  return dense + Math.ceil((s.length - dense) / 2);
+}
+function outputBudget(text, { factor = 3, base = 100, cap = 4096 } = {}) {
+  return Math.min(cap, Math.ceil(estimateTokens(text) * factor) + base);
+}
+
+
 async function callClaude(body) {
   const resp = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -256,19 +267,19 @@ async function measureClaude() {
   const cases = [];
   const add = (name, content, maxTokens, kind = "ai") => cases.push({ name, kind, maxTokens, ...bodies(content, maxTokens) });
   for (const [size, text] of Object.entries(SAMPLES)) {
-    for (const target of ["en", "ja"]) add(`translate ${size} (${text.length} chars) TR→${target.toUpperCase()}`, translatePrompt(text, "tr", target), 4096, "translate");
+    for (const target of ["en", "ja"]) add(`translate ${size} (${text.length} chars) TR→${target.toUpperCase()}`, translatePrompt(text, "tr", target), outputBudget(text, { cap: 8192 }), "translate");
   }
-  add("smart replies (8 messages)", smartRepliesPrompt(CHAT, "Elif", "tr"), 1024);
-  add(`grammar (${GRAMMAR_SAMPLE.length} chars)`, grammarPrompt(GRAMMAR_SAMPLE, "tr"), 2000);
-  add(`tone formal (${SAMPLES.medium.length} chars)`, rewritePrompt(SAMPLES.medium, "tr"), 2000);
-  add("chat summary (50 messages)", chatSummaryPrompt(chatLines(50), "tr"), 3000);
-  add("tasks (60 messages)", tasksPrompt(chatLines(60).join("\n"), "tr"), 4000);
-  add(`document summary (${DOC_SAMPLE.length} chars)`, docSummaryPrompt(DOC_SAMPLE, "tr"), 6000);
-  add(`document question (${DOC_SAMPLE.length} chars)`, docAskPrompt(DOC_SAMPLE, "Teslim gecikirse ceza oranı nedir?", "tr"), 4000);
+  add("smart replies (8 messages)", smartRepliesPrompt(CHAT, "Elif", "tr"), 300);
+  add(`grammar (${GRAMMAR_SAMPLE.length} chars)`, grammarPrompt(GRAMMAR_SAMPLE, "tr"), outputBudget(GRAMMAR_SAMPLE));
+  add(`tone formal (${SAMPLES.medium.length} chars)`, rewritePrompt(SAMPLES.medium, "tr"), outputBudget(SAMPLES.medium));
+  add("chat summary (50 messages)", chatSummaryPrompt(chatLines(50), "tr"), 800);
+  add("tasks (60 messages)", tasksPrompt(chatLines(60).join("\n"), "tr"), 1500);
+  add(`document summary (${DOC_SAMPLE.length} chars)`, docSummaryPrompt(DOC_SAMPLE, "tr"), 1500);
+  add(`document question (${DOC_SAMPLE.length} chars)`, docAskPrompt(DOC_SAMPLE, "Teslim gecikirse ceza oranı nedir?", "tr"), 1000);
   add("OCR + translation (A4 page image)", [
     { type: "image", source: { type: "base64", media_type: "image/png", data: samplePagePng().toString("base64") } },
     { type: "text", text: ocrPrompt("en") },
-  ], 6000);
+  ], 4000);
 
   const rows = [];
   for (const c of cases) {

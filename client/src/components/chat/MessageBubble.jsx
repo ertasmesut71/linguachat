@@ -125,7 +125,7 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
     pinMessage, unpinMessage, pinnedMessages,
     editMessage, activeChatId,
     enterSelectionMode, toggleMessageSelection,
-    highlightedMessageId, getBilingualMode,
+    highlightedMessageId, getBilingualMode, mySettings,
   } = useChatStore();
   const isMine = message.senderId === me?.id || message.senderId === "__self__";
   const isStarred = starredMessageIds?.has(message.id);
@@ -186,6 +186,11 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
   const isFile = message.type === "file";
   const isSystem = message.type === "system";
   const hasTranslation = translation?.translatedText && translation.translatedText !== message.content;
+  // Sender's allowance (or today's budget) ran out: a neutral label, only for recipients
+  // whose language needed a translation (server: usage.untranslatedMeta).
+  const myLang = mySettings?.[message.chatId]?.receiveLang || me?.primaryLang;
+  const notTranslated = !isMine && !isDeleted && !!meta.untranslated && !translation?.translatedText &&
+    (Array.isArray(meta.untranslatedLangs) ? meta.untranslatedLangs.includes(myLang) : myLang !== meta.senderLang);
   const sentTransEntries = allTrans ? Object.values(allTrans) : [];
 
   // Build auth-bearing URLs (Part 1 fix preserved).
@@ -784,12 +789,21 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
               </div>
             )}
 
+            {/* Not transcribed: the sender's voice allowance (or today's budget) ran out */}
+            {isMine && sttStatus === "quota" && (
+              <div style={{ fontSize: 11, display: "flex", alignItems: "center", gap: 4, opacity: 0.7, marginBottom: 4 }}>
+                <AlertCircle size={11} /> <span>{t("bubble.notTranscribed")}</span>
+              </div>
+            )}
+
             {/* Transcript area — Feature B: show translation by default, toggle to original */}
+            {sttStatus !== "quota" && (
             <div style={{ fontSize: 13, fontStyle: "italic", opacity: 0.8 }}>
               {!isMine && hasVoiceTranslation && !showOriginal
                 ? effectiveVoiceTranslation.translatedText
                 : (meta.originalTranscript || message.content)}
             </div>
+            )}
 
             {/* Feature B: Original/Translation toggle (receiver side) */}
             {!isMine && hasVoiceTranslation && (
@@ -908,6 +922,7 @@ export default function MessageBubble({ message, showSender, isGroup, onOpenDocC
         {/* Edited indicator — Feature J */}
         {message.editedAt && !isDeleted && <span style={{ fontSize: 10, color: "var(--text-tertiary)", fontStyle: "italic" }}>{t("bubble.edited")}</span>}
         {!isMine && hasTranslation && <span style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 10, fontWeight: 500, padding: "1px 6px", borderRadius: "var(--radius-full)", color: "var(--accent)", background: "var(--accent-soft)" }}><Globe size={9} /> {translation.sourceLang?.toUpperCase()} → {translation.targetLang?.toUpperCase()}</span>}
+        {notTranslated && <span className="bubble-not-translated" style={{ fontSize: 10, color: "var(--text-tertiary)", padding: "1px 6px", borderRadius: "var(--radius-full)", background: "var(--bg-tertiary)" }}>{t("bubble.notTranslated")}</span>}
         {isVoice && <Mic size={10} style={{ color: "var(--text-tertiary)" }} />}
         {isImage && <Image size={10} style={{ color: "var(--text-tertiary)" }} />}
         {isVideo && <Video size={10} style={{ color: "var(--text-tertiary)" }} />}

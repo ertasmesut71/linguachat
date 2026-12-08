@@ -26,6 +26,7 @@ const contactsRoutes = require("./modules/contacts/contacts.routes");
 const adminRoutes = require("./modules/admin/admin.routes");
 const aiRoutes = require("./modules/ai/ai.routes");
 const billingRoutes = require("./modules/billing/billing.routes");
+const usageRoutes = require("./modules/usage/usage.routes");
 const { createSocketServer } = require("./ws/socketServer");
 const { seed } = require("./db/seed");
 
@@ -100,6 +101,7 @@ app.use("/api/search", apiLimiter, searchRoutes);
 app.use("/api/contacts", apiLimiter, contactsRoutes);
 app.use("/api/admin", apiLimiter, adminRoutes);
 app.use("/api/ai", aiLimiter, aiRoutes);
+app.use("/api/usage", apiLimiter, usageRoutes);
 app.use("/api", apiLimiter, messagesRoutes);
 
 // ─── Serve React SPA (production only) ───

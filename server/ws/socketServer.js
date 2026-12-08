@@ -9,6 +9,7 @@ const messagesService = require("../modules/messages/messages.service");
 const translationService = require("../modules/translation/translation.service");
 const voiceService = require("../modules/voice/voice.service");
 const { checkVoiceLength } = require("../utils/voiceLimits");
+const { untranslatedMeta, quotaNotice } = require("../modules/usage/usage.service");
 const pushService = require("../utils/push");
 const pubsub = require("../utils/pubsub");
 const { mediaPreviewText } = require("../utils/messagePreview");
@@ -201,11 +202,18 @@ async function handleSendMessage(ws, userId, payload) {
     // Pass senderId explicitly so sender is skipped. Photo/video/file messages carry
     // only the file name as content: nothing to translate.
     const mediaText = mediaPreviewText(message.type, message.metadata?.originalName || message.content);
+    const quota = { skipped: [] };
     const recipientTranslations = mediaText ? {} : await translationService.translateForRecipients(
-      message.id, message.content, senderLang, chatId, userId
+      message.id, message.content, senderLang, chatId, userId, { quota }
     );
+    // Sender's quota/budget used up: recipients get the original with a neutral "Çevrilmedi" label.
+    const untranslated = untranslatedMeta(quota);
+    if (untranslated.untranslated) {
+      message.metadata = { ...(message.metadata || {}), ...untranslated };
+      try { await store.updateMessageMetadata(message.id, untranslated); } catch (_) { /* best-effort */ }
+    }
 
-    send(ws, "message:sent", { message, tempId, translations: recipientTranslations });
+    send(ws, "message:sent", { message, tempId, translations: recipientTranslations, quota: quotaNotice(quota) });
 
     const members = await store.getChatMembers(chatId);
     for (const m of members) {
@@ -285,11 +293,11 @@ async function handleVoiceSend(ws, userId, payload) {
       send(ws, "message:error", { tempId, error: `Voice messages can be up to ${tooLong.maxSeconds / 60} min`, code: "VOICE_TOO_LONG", maxSeconds: tooLong.maxSeconds, status: 413 });
       return;
     }
-    const { message, recipientTranslations } = await voiceService.processVoiceMessage(
+    const { message, recipientTranslations, quota } = await voiceService.processVoiceMessage(
       audioBuffer, mimeType, duration, userId, chatId
     );
 
-    send(ws, "message:sent", { message, tempId, translations: recipientTranslations });
+    send(ws, "message:sent", { message, tempId, translations: recipientTranslations, quota });
 
     const sender = await store.findUserById(userId);
     const members = await store.getChatMembers(chatId);
@@ -362,7 +370,9 @@ async function handleLiveChunk(ws, userId, payload) {
   for (const m of members) {
     if (m.userId === userId) continue;
     const membership = await store.findChatMember(chatId, m.userId);
-    if (!membership?.autoTranslate) {
+    // Only final captions are translated (and counted, paid by the speaker); interim
+    // parts are relayed as spoken and replaced by the translated final.
+    if (!membership?.autoTranslate || !isFinal) {
       sendToUser(m.userId, "voice:live:subtitle", {
         chatId, userId, userName: sender?.displayName,
         originalText: cleanTranscript, translatedText: cleanTranscript,
@@ -371,7 +381,7 @@ async function handleLiveChunk(ws, userId, payload) {
       continue;
     }
     try {
-      const { translatedText, targetLang } = await voiceService.translateLiveChunk(cleanTranscript, senderLang, chatId, m.userId);
+      const { translatedText, targetLang } = await voiceService.translateLiveChunk(cleanTranscript, senderLang, chatId, m.userId, userId);
       sendToUser(m.userId, "voice:live:subtitle", {
         chatId, userId, userName: sender?.displayName,
         originalText: cleanTranscript, translatedText, sourceLang: senderLang, targetLang, isFinal,

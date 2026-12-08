@@ -4,6 +4,11 @@ const store = require("../../db/store");
 const storage = require("../../utils/storage");
 const translationService = require("../translation/translation.service");
 const { publicUser } = require("../../utils/publicUser");
+const usage = require("../usage/usage.service");
+const { untranslatedMeta, quotaNotice } = usage;
+
+// USD per minute, developers.openai.com/api/docs/pricing (read 8 Dec 2026).
+const STT_PRICE_PER_MINUTE = { "gpt-transcribe": 0.0045, "whisper-1": 0.006 };
 
 const LANG_NAMES = {
   en: "English", tr: "Turkish", es: "Spanish", fr: "French", de: "German",
@@ -65,10 +70,20 @@ class VoiceService {
   /**
    * Transcribe stored audio. Dispatches on STT_PROVIDER env.
    */
-  async transcribe(audioId, senderLang) {
+  async transcribe(audioId, senderLang, payerId = null) {
     const audio = await this.getAudio(audioId);
     if (!audio) return { transcript: "[Audio not found]", lang: senderLang };
+    // Whoever asks for the transcript pays in voice seconds (429 when used up).
+    if (payerId) await usage.assertAvailable(payerId, "voiceSeconds");
+    const result = await this._transcribeAudio(audio, senderLang);
+    if (payerId && result.transcript && !result.transcript.startsWith("[")) {
+      const seconds = Math.max(1, Math.ceil(result.seconds || audio.duration || 0));
+      result.quotaWarning = await usage.charge(payerId, "voiceSeconds", seconds);
+    }
+    return result;
+  }
 
+  async _transcribeAudio(audio, senderLang) {
     const provider = (process.env.STT_PROVIDER || "").toLowerCase();
     if (provider === "whisper" && process.env.OPENAI_API_KEY) {
       return this._transcribeWithWhisper(audio, senderLang);
@@ -98,16 +113,31 @@ class VoiceService {
     const sender = await store.findUserById(senderId);
     const senderLang = sender?.primaryLang || "en";
 
-    // STT — failure is non-fatal; audio remains playable
+    // STT — failure is non-fatal; audio remains playable. The sender pays in voice
+    // seconds; when they are used up (or today's budget is reached) the audio is still
+    // delivered, without a transcript or translation (sttStatus "quota").
     let transcript, sttStatus;
-    try {
-      const result = await this.transcribe(audioId, senderLang);
-      transcript = result.transcript;
-      sttStatus = transcript.startsWith("[") ? "placeholder" : "ok";
-    } catch (err) {
-      console.error("STT pipeline error:", err.message);
-      transcript = `[Voice message in ${LANG_NAMES[senderLang] || senderLang} — transcription unavailable]`;
-      sttStatus = "failed";
+    const quota = { skipped: [] };
+    const sttGate = await usage.check(senderId, "voiceSeconds");
+    if (!sttGate.ok) {
+      transcript = "[Voice message — not transcribed]";
+      sttStatus = "quota";
+      quota.code = sttGate.code;
+      quota.voice = true;
+    } else {
+      try {
+        const result = await this.transcribe(audioId, senderLang);
+        transcript = result.transcript;
+        sttStatus = transcript.startsWith("[") ? "placeholder" : "ok";
+        if (sttStatus === "ok") {
+          const seconds = Math.max(1, Math.ceil(result.seconds || Number(duration) || 0));
+          quota.warning = await usage.charge(senderId, "voiceSeconds", seconds);
+        }
+      } catch (err) {
+        console.error("STT pipeline error:", err.message);
+        transcript = `[Voice message in ${LANG_NAMES[senderLang] || senderLang} — transcription unavailable]`;
+        sttStatus = "failed";
+      }
     }
 
     const message = await store.createMessage({
@@ -139,26 +169,33 @@ class VoiceService {
     // translated into their own chat-level receiveLang.
     let recipientTranslations = {};
     let translationStatus = "ok";
-    try {
-      const failures = [];
-      recipientTranslations = await translationService.translateForRecipients(
-        message.id, transcript, senderLang, chatId, senderId, { forceTranslate: true, failures }
-      );
-      if (failures.length) translationStatus = "failed"; // client offers Retry
-    } catch (err) {
-      console.error("Voice translation pipeline error:", err.message);
-      translationStatus = "failed";
+    if (sttStatus === "quota") {
+      translationStatus = "skipped";
+    } else {
+      try {
+        const failures = [];
+        recipientTranslations = await translationService.translateForRecipients(
+          message.id, transcript, senderLang, chatId, senderId, { forceTranslate: true, failures, quota }
+        );
+        if (failures.length) translationStatus = "failed"; // client offers Retry
+        if (quota.skipped.length) translationStatus = "skipped";
+      } catch (err) {
+        console.error("Voice translation pipeline error:", err.message);
+        translationStatus = "failed";
+      }
     }
 
-    // Update translationStatus in metadata (non-blocking; message already saved)
+    // Update translationStatus (and the "Çevrilmedi" marker) in metadata (non-blocking; message already saved)
+    const metaUpdate = { translationStatus, ...untranslatedMeta(quota) };
     try {
-      await store.updateMessageMetadata(message.id, { translationStatus });
+      await store.updateMessageMetadata(message.id, metaUpdate);
     } catch (_) { /* best-effort */ }
 
     const senderInfo = await store.findUserById(senderId);
     return {
-      message: { ...message, sender: publicUser(senderInfo), metadata: { ...message.metadata, translationStatus } },
+      message: { ...message, sender: publicUser(senderInfo), metadata: { ...message.metadata, ...metaUpdate } },
       recipientTranslations,
+      quota: quotaNotice(quota),
     };
   }
 
@@ -185,7 +222,7 @@ class VoiceService {
       return { translatedText: originalTranscript, sourceLang: senderLang, targetLang };
     }
 
-    const { translatedText } = await translationService.translate(originalTranscript, senderLang, targetLang);
+    const { translatedText } = await translationService.translate(originalTranscript, senderLang, targetLang, requestingUserId);
 
     // Upsert the translation row so refresh/reconnect returns the new result
     await store.upsertTranslation({ messageId, sourceLang: senderLang, targetLang, translatedText });
@@ -213,7 +250,7 @@ class VoiceService {
     if (!audioId) throw new Error("No audio ID stored for this message");
 
     // Re-run STT with the new source language hint
-    const { transcript } = await this.transcribe(audioId, newSourceLang);
+    const { transcript } = await this.transcribe(audioId, newSourceLang, requestingUserId); // the requester pays
 
     // Update the message's originalTranscript and senderLang in metadata
     const updatedMeta = {
@@ -228,7 +265,7 @@ class VoiceService {
     const targetLang = await store.getEffectiveReceiveLang(chatId, requestingUserId);
     let translatedText = transcript;
     if (targetLang !== newSourceLang) {
-      const result = await translationService.translate(transcript, newSourceLang, targetLang);
+      const result = await translationService.translate(transcript, newSourceLang, targetLang, requestingUserId);
       translatedText = result.translatedText;
       await store.upsertTranslation({ messageId, sourceLang: newSourceLang, targetLang, translatedText });
     }
@@ -238,12 +275,12 @@ class VoiceService {
 
   /**
    * Translate a single live voice chunk for one recipient, honoring the
-   * persistent per-conversation receiveLang rule.
+   * persistent per-conversation receiveLang rule. The speaker (payerId) pays.
    */
-  async translateLiveChunk(text, senderLang, chatId, recipientUserId) {
+  async translateLiveChunk(text, senderLang, chatId, recipientUserId, payerId) {
     const receiveLang = await store.getEffectiveReceiveLang(chatId, recipientUserId);
     if (receiveLang === senderLang) return { translatedText: text, targetLang: receiveLang };
-    const { translatedText } = await translationService.translate(text, senderLang, receiveLang);
+    const { translatedText } = await translationService.translate(text, senderLang, receiveLang, payerId);
     return { translatedText, targetLang: receiveLang };
   }
 
@@ -255,32 +292,47 @@ class VoiceService {
    */
   async _transcribeWithWhisper(audio, senderLang) {
     try {
-      const form = new FormData();
-      const mimeType = audio.mimeType || "audio/webm";
-      const filename = "audio." + (mimeType.includes("wav") ? "wav"
-        : mimeType.includes("mp3") ? "mp3"
-        : mimeType.includes("mp4") ? "mp4"
-        : "webm");
-      // Node 18+ has built-in FormData + Blob.
-      form.append("file", new Blob([audio.buffer], { type: mimeType }), filename);
-      form.append("model", process.env.OPENAI_WHISPER_MODEL || "whisper-1");
-      if (senderLang) form.append("language", senderLang);
-      form.append("response_format", "json");
+      // gpt-transcribe by default (whisper-1 shuts down 26 Feb 2027). gpt-transcribe takes the
+      // language hint as `languages` (an array) instead of `language`; never both.
+      // developers.openai.com/api/docs/guides/speech-to-text
+      const model = process.env.OPENAI_STT_MODEL || "gpt-transcribe";
+      const send = (withHint) => {
+        const form = new FormData();
+        const mimeType = audio.mimeType || "audio/webm";
+        const filename = "audio." + (mimeType.includes("wav") ? "wav"
+          : mimeType.includes("mp3") ? "mp3"
+          : mimeType.includes("mp4") ? "mp4"
+          : "webm");
+        // Node 18+ has built-in FormData + Blob.
+        form.append("file", new Blob([audio.buffer], { type: mimeType }), filename);
+        form.append("model", model);
+        if (withHint && senderLang) form.append(model === "whisper-1" ? "language" : "languages[]", senderLang);
+        form.append("response_format", "json");
+        return fetch("https://api.openai.com/v1/audio/transcriptions", {
+          method: "POST",
+          headers: { "Authorization": `Bearer ${process.env.OPENAI_API_KEY}` },
+          body: form,
+        });
+      };
 
-      const resp = await fetch("https://api.openai.com/v1/audio/transcriptions", {
-        method: "POST",
-        headers: { "Authorization": `Bearer ${process.env.OPENAI_API_KEY}` },
-        body: form,
-      });
+      let resp = await send(true);
+      if (resp.status === 400 && senderLang) {
+        console.warn(`STT ${model}: language hint rejected (400); retrying without it`);
+        resp = await send(false);
+      }
       if (!resp.ok) {
         const errText = await resp.text().catch(() => "");
-        console.error("Whisper STT failed:", resp.status, errText.slice(0, 200));
+        console.error("STT failed:", resp.status, errText.slice(0, 200));
         return this._placeholderTranscribe(senderLang);
       }
       const data = await resp.json();
       const text = (data.text || "").trim();
       if (!text) return this._placeholderTranscribe(senderLang);
-      return { transcript: text, lang: senderLang };
+      // Billed per minute: record the cost for the daily budget (brake).
+      const seconds = Math.max(Number(data.usage?.seconds) || 0, Number(data.duration) || 0, Number(audio.duration) || 0);
+      const perMinute = STT_PRICE_PER_MINUTE[model];
+      if (perMinute && seconds > 0) usage.recordSpend("openai", (seconds / 60) * perMinute).catch(() => {});
+      return { transcript: text, lang: senderLang, seconds };
     } catch (err) {
       console.error("Whisper STT error:", err.message);
       return this._placeholderTranscribe(senderLang);

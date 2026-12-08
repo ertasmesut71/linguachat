@@ -165,7 +165,7 @@ ${body}`;
 
     let summary;
     try {
-      summary = await callClaudeText(prompt, 6000, "doc-summary");
+      summary = await callClaudeText(prompt, 1500, "doc-summary"); // headline, 4–7 bullets, action items
     } catch (err) {
       throw toApiError(err, "Summary");
     }
@@ -223,7 +223,7 @@ ${question}`;
 
     let answer;
     try {
-      answer = await callClaudeText(prompt, 4000, "doc-ask");
+      answer = await callClaudeText(prompt, 1000, "doc-ask"); // "focused and short"
     } catch (err) {
       throw toApiError(err, "Answer");
     }
@@ -271,7 +271,7 @@ TRANSLATION (${langName(targetLang)}):
     let full;
     try {
       const base64 = file.buffer.toString("base64");
-      full = await callClaudeVision(prompt, base64, mediaType, 6000, "doc-ocr");
+      full = await callClaudeVision(prompt, base64, mediaType, 4000, "doc-ocr"); // page text + its translation
     } catch (err) {
       throw toApiError(err, "OCR");
     }
@@ -311,7 +311,7 @@ ${text}`;
 
     let raw;
     try {
-      raw = await callClaudeText(prompt, 4000, "tasks");
+      raw = await callClaudeText(prompt, 1500, "tasks"); // a JSON list
     } catch (err) {
       throw toApiError(err, "Tasks");
     }

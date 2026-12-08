@@ -4,7 +4,7 @@ const translationController = {
   async translateText(req, res, next) {
     try {
       const { text, sourceLang, targetLang } = req.body;
-      const result = await translationService.translate(text, sourceLang, targetLang);
+      const result = await translationService.translate(text, sourceLang, targetLang, req.userId); // the requester pays
       res.json({ status: "success", data: result });
     } catch (err) { next(err); }
   },

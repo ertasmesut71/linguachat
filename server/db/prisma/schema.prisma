@@ -418,6 +418,32 @@ model SmsRateLimit {
   @@map("sms_rate_limits")
 }
 
+// Usage per user, per Turkey day, per metric (translation units, voiceSeconds, ai,
+// aiDoc, grammar). Monthly usage = sum of the month's days. Only numbers, no content.
+model UsageDaily {
+  userId    String   @map("user_id") @db.Uuid
+  day       DateTime @db.Date
+  metric    String   @db.VarChar(20)
+  amount    Int      @default(0)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@id([userId, day, metric])
+  @@map("usage_daily")
+}
+
+// What the paid APIs cost per Turkey day (all users together), in millionths of a USD.
+// Read by the emergency brake (config/quotas.js).
+model ApiSpendDaily {
+  day       DateTime @db.Date
+  provider  String   @db.VarChar(20)
+  microUsd  BigInt   @default(0) @map("micro_usd")
+  calls     Int      @default(0)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@id([day, provider])
+  @@map("api_spend_daily")
+}
+
 // Who may read an uploaded file. kind "media" = /api/media/<fileId> (thumbnails and
 // posters share the base id), kind "audio" = /api/voice/audio/<audioId>.
 // purpose "avatar" = readable by any signed-in user; "message" = only members of
